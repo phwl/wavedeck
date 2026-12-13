@@ -18,6 +18,7 @@ enum CIVCodec {
     }
 
     static func body(for command: RadioCommand) -> [UInt8] {
+        let main = [CIVCode.mainReceiver]
         switch command {
         case .readFrequency:
             return CIVCode.readFrequency
@@ -31,12 +32,33 @@ enum CIVCodec {
             return level.code
         case .setLevel(let level, let value):
             return level.code + BCD.levelBytes(value)
-        case .readSMeter:
-            return CIVCode.sMeter
+        case .readMeter(let meter):
+            return meter.code
+        case .readTransmit:
+            return CIVCode.transmit
+        case .setTransmit(let on):
+            return CIVCode.transmit + [on ? 0x01 : 0x00]
         case .scope(let on):
             return CIVCode.scopeOnOff + [on ? 0x01 : 0x00]
         case .scopeDataOutput(let on):
             return CIVCode.scopeDataOutput + [on ? 0x01 : 0x00]
+        case .readScopeMode:
+            return CIVCode.scopeMode + main
+        case .setScopeMode(let mode):
+            return CIVCode.scopeMode + main + [mode.rawValue]
+        case .readScopeSpan:
+            return CIVCode.scopeSpan + main
+        case .setScopeSpan(let halfSpanHz):
+            return CIVCode.scopeSpan + main + BCD.frequencyBytes(halfSpanHz)
+        case .readScopeRef:
+            return CIVCode.scopeRef + main
+        case .setScopeRef(let dB):
+            let tenths = Int((abs(dB) * 10).rounded())
+            return CIVCode.scopeRef + main + BCD.levelBytes(tenths, max: 9999) + [dB < 0 ? 0x01 : 0x00]
+        case .readScopeSpeed:
+            return CIVCode.scopeSpeed + main
+        case .setScopeSpeed(let speed):
+            return CIVCode.scopeSpeed + main + [speed.rawValue]
         case .raw(let bytes):
             return bytes
         }
@@ -62,13 +84,44 @@ enum CIVCodec {
             let d = frame.data(after: level.code)
             if d.count >= 2 { return .level(level, value: BCD.level(d[0], d[1])) }
         }
-        if frame.matches(CIVCode.sMeter) {
-            let d = frame.data(after: CIVCode.sMeter)
-            if d.count >= 2 { return .sMeter(raw: BCD.level(d[0], d[1])) }
+        for meter in Meter.allCases where frame.matches(meter.code) {
+            let d = frame.data(after: meter.code)
+            if d.count >= 2 { return .meter(meter, raw: BCD.level(d[0], d[1])) }
+        }
+        if frame.matches(CIVCode.transmit) {
+            let d = frame.data(after: CIVCode.transmit)
+            if let on = d.first { return .transmitting(on != 0) }
+        }
+        if let message = decodeScopeSetting(frame) {
+            return message
         }
         if frame.matches(CIVCode.ok) { return .ok }
         if frame.matches(CIVCode.notGood) { return .notGood }
         return .other(frame)
+    }
+
+    /// Scope setting replies: code, main/sub byte, data.
+    private static func decodeScopeSetting(_ frame: CIVFrame) -> RadioMessage? {
+        if frame.matches(CIVCode.scopeMode) {
+            let d = frame.data(after: CIVCode.scopeMode)
+            if d.count >= 2, let mode = ScopeMode(rawValue: d[1]) { return .scopeMode(mode) }
+        }
+        if frame.matches(CIVCode.scopeSpan) {
+            let d = frame.data(after: CIVCode.scopeSpan)
+            if d.count >= 2 { return .scopeSpan(halfSpanHz: BCD.frequency(d.dropFirst().prefix(5))) }
+        }
+        if frame.matches(CIVCode.scopeRef) {
+            let d = frame.data(after: CIVCode.scopeRef)
+            if d.count >= 4 {
+                let dB = Double(BCD.level(d[1], d[2])) / 10
+                return .scopeRef(dB: d[3] != 0 ? -dB : dB)
+            }
+        }
+        if frame.matches(CIVCode.scopeSpeed) {
+            let d = frame.data(after: CIVCode.scopeSpeed)
+            if d.count >= 2, let speed = ScopeSpeed(rawValue: d[1]) { return .scopeSpeed(speed) }
+        }
+        return nil
     }
 
     /// True if `frame` is the radio's answer to `command`.

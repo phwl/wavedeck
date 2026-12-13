@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>IC-705 Scope sends your microphone to the radio while you transmit (push to talk).</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>IC-705 Scope connects to your Icom IC-705 over Wi-Fi to show its band scope.</string>
 </dict>

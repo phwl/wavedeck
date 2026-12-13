@@ -69,8 +69,7 @@ final class AudioPlayer {
         engine.disconnectNodeOutput(player)
         engine.connect(player, to: engine.mainMixerNode, format: newFormat)
         #if os(iOS)
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
-        try? AVAudioSession.sharedInstance().setActive(true)
+        AudioSessionSetup.activate()
         #endif
         do {
             try engine.start()
@@ -102,3 +101,16 @@ private final class QueuedSeconds: @unchecked Sendable {
         lock.lock(); value = 0; lock.unlock()
     }
 }
+
+#if os(iOS)
+/// One audio session for both playback and the microphone, so starting to transmit
+/// does not interrupt receive audio.
+enum AudioSessionSetup {
+    static func activate() {
+        let session = AVAudioSession.sharedInstance()
+        try? session.setCategory(.playAndRecord, mode: .default,
+                                 options: [.defaultToSpeaker, .allowBluetoothA2DP, .allowBluetooth])
+        try? session.setActive(true)
+    }
+}
+#endif

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Quick bracket-balance check for every Swift file (no compiler needed).
 # Run from the project folder:  python3 scripts/check-brackets.py
-import os; os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "IC705Scope"))
+import os; os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import re, sys, glob
 def strip(src):
     # remove block comments, line comments, and string literals (incl. multi-line) roughly
@@ -31,7 +31,7 @@ def strip(src):
         out.append(c); i+=1
     return ''.join(out)
 bad=0
-for f in sorted(glob.glob('**/*.swift', recursive=True)):
+for f in sorted(glob.glob('IC705Scope/**/*.swift', recursive=True) + glob.glob('IC705ScopeTests/**/*.swift', recursive=True)):
     s=strip(open(f).read())
     depth={'{':0,'(':0,'[':0}; pairs={'}':'{',')':'(',']':'['}
     topCloses=0; line=1; problem=None

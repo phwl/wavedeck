@@ -6,7 +6,7 @@
 //
 // Channels
 //   CI-V   control bytes, both directions
-//   Audio  received audio as mono samples (transmit audio will be added here later)
+//   Audio  received audio as mono samples; transmit audio sent the same way
 
 import Foundation
 
@@ -39,4 +39,11 @@ protocol RadioLink: AnyObject {
 
     /// Sends one complete CI-V frame (FE FE <to> <from> ... FD). Safe from any thread.
     func sendCIV(_ frame: [UInt8])
+
+    /// Sample rate that sendAudio expects.
+    var transmitSampleRate: Double { get }
+
+    /// Sends microphone audio (mono, -1...1, at transmitSampleRate) for transmission.
+    /// The radio only transmits it while PTT is on. Safe from any thread.
+    func sendAudio(_ audio: LinkAudio)
 }

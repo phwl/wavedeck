@@ -1,9 +1,9 @@
 # IC-705 Scope (iPad)
 
-A SwiftUI app (iPad and Mac) that connects to an Icom IC-705 over Wi-Fi. It shows the
-frequency and mode, lets you change band, mode and frequency (including by tapping the
-scope), plays the receive audio, and shows the band scope as a spectrum trace and a
-scrolling waterfall. It is built as the base for full two-way rig control.
+A SwiftUI app (iPad and Mac) that connects to an Icom IC-705 over Wi-Fi: band scope
+and waterfall, Icom-style tuning, bands, modes, filters, receiver levels, S-meter,
+receive audio, transmit (push to talk with microphone audio), and a keyboard map you
+can customise.
 
 ## Using it
 
@@ -14,13 +14,35 @@ scrolling waterfall. It is built as the base for full two-way rig control.
   Like the radio's dial, tuning snaps to the step (14.074 350 + 1 kHz -> 14.075 000).
   Tap the spectrum or waterfall to tune there, rounded to the step (at most 1 kHz).
   The red line marks where the radio is tuned.
-- **Keyboard** (Mac, or iPad with a keyboard): ← / → move the ▼ step marker to a
-  coarser / finer digit; ↑ / ↓ go to the next band up / down.
+- **Keyboard** (Mac, or iPad with a keyboard): every command has a key, and you can
+  change them with the keyboard button in the connection bar (click a command's key,
+  then press the new one; modifiers allowed). Defaults:
+
+  | Key | Command | Key | Command |
+  |---|---|---|---|
+  | ← / → | step marker coarser / finer | [ / ] | tune down / up one step |
+  | ↑ / ↓ | next band up / down | ⇧↑ / ⇧↓ | volume up / down |
+  | M / ⇧M | next / previous mode | F | next filter |
+  | = / - | wider / narrower span | . / , | reference level up / down |
+  | C | centre / fixed scope | S | mute / unmute |
+  | Space | push to talk (hold) | ⌘K | connect / disconnect |
 - **Frequency axis:** labels at round frequencies across the scope (e.g. every 50 kHz on
   a 300 kHz span), with matching faint grid lines on the spectrum.
 - **Receiver:** the S-meter updates four times a second (green to S9, red above). The
   AF, RF and SQL sliders set audio gain, RF gain and squelch; FIL1–FIL3 choose the
   filter for the current mode. Turning the knobs on the radio updates the sliders.
+- **Scope controls:** centre / fixed / scroll modes, span (±2.5 kHz to ±500 kHz, centre
+  modes), reference level (±20 dB) and sweep speed are set on the radio. Floor, contrast
+  and colours change only the app's waterfall and are remembered.
+- **Transmit:** switch **TX** on first (it starts off). Then hold **PTT** (or Space) to
+  talk, or turn on **Latch** to press once to start and again to stop. PWR sets RF
+  power, MIC sets microphone gain; Po, SWR (red at 2:1 or more) and ALC show while
+  transmitting. Safeguards: transmit stops after 3 minutes, when the app stops being
+  the active app, when the connection drops, and before any disconnect; PTT off is
+  sent twice in case one is lost. Check that your licence allows remote operation.
+- **Reconnect:** if the connection drops after it has worked, the app reconnects by
+  itself (after 2, 4, 8, 16 then every 30 s). On iPad it releases the radio when sent
+  to the background and reconnects on return.
 - **Audio:** receive audio plays automatically; use the speaker button to mute and the
   slider for volume. It is 8 kHz 16-bit audio, which suits SSB/CW and weak Wi-Fi; set
   `rxSampleRate` in `IcomPacket.AudioOptions` to 16000 for better quality.
@@ -91,39 +113,44 @@ threads are `@Sendable`, so the code is valid under Swift 6 checking.
 **Radio/**
 | File | Contents |
 |---|---|
-| `RadioController.swift` | Connect, refresh, tune, set mode, scope on/off |
+| `RadioController.swift` | Connect, tune, modes, levels, scope settings, transmit with safeguards |
 | `CommandQueue.swift` | One command at a time; waits for each reply |
 | `RigState.swift` | What we know about the radio |
 | `RigProfile.swift` | Facts about the IC-705 (address, modes, bands, scope size, timing) |
 | `Band.swift` | Band list and per-band memory of frequency and mode |
-| `SMeter.swift` | S-meter reading in S-units and dB over S9 |
-| `AudioBlock.swift` | Received audio as passed to the GUI |
+| `SMeter.swift` | Meter calibration (`MeterScale`) and S-meter labels |
+| `AudioBlock.swift` | Audio blocks passed between the GUI and the controller |
 | `ScopeAssembler.swift` | Joins scope parts into sweeps |
 
 **GUI/**
 | File | Contents |
 |---|---|
-| `RadioStore.swift` | Owns the controller; publishes `RigState` |
+| `RadioStore.swift` | Owns the controller; publishes `RigState`; reconnect; transmit and microphone |
 | `PasswordStore.swift` | Keychain storage for the radio password |
-| `ScopeModel.swift` | Spectrum, waterfall image, band edges |
+| `ScopeModel.swift` | Spectrum, waterfall image, band edges, waterfall floor/contrast/colours |
 | `ContentView.swift` | Screen layout |
 | `FrequencyDisplay.swift` | Icom-style frequency readout: tap a digit for the step, drag to tune |
-| `ConnectionBar.swift`, `TuningPanel.swift`, `BandBar.swift`, `ReceiverPanel.swift`, `ScopePanel.swift` | Panels (`ReceiverPanel` has the S-meter and level sliders; `ScopePanel` handles tap-to-tune) |
+| `ConnectionBar.swift`, `TuningPanel.swift`, `BandBar.swift`, `ReceiverPanel.swift`, `TransmitPanel.swift`, `ScopeControlBar.swift`, `ScopePanel.swift` | Panels (`ScopePanel` handles tap-to-tune) |
+| `KeyMap.swift`, `KeyMapView.swift` | Keyboard commands, saved key assignments, and the settings sheet |
+| `MicrophoneCapture.swift` | Microphone to 8 kHz mono while transmitting |
 | `AudioPlayer.swift` | Plays received audio with a short jitter buffer |
 | `SpectrumView.swift`, `WaterfallView.swift`, `WaterfallRenderer.swift` | Scope drawing |
 | `FrequencyScale.swift`, `FrequencyTicks.swift` | Frequency axis labels and grid lines |
 
 ## Common changes
 
-**Add a radio feature.** The S-meter is a complete worked example; follow it for
-power, SWR or ALC (codes `15 11`, `15 12`, `15 13`):
-1. `CIV/CIVCode.swift`: the code (`sMeter = [0x15, 0x02]`).
-2. `CIV/RadioCommand.swift`: `case readSMeter`, with `.data(code: CIVCode.sMeter)` as its reply.
-3. `CIV/RadioMessage.swift`: `case sMeter(raw: Int)`.
-4. `CIV/CIVCodec.swift`: encoded in `body(for:)`, decoded in `decode(_:)`.
-5. `Radio/RigState.swift`: `var sMeter: SMeter?`.
-6. `Radio/RadioController.swift`: `handle(_:)` sets `state.sMeter`; `meterTask` polls it.
-7. `GUI/ReceiverPanel.swift`: `SMeterView` shows `store.rig.sMeter`.
+**Add a radio feature.** The scope reference level is a complete worked example:
+1. `CIV/CIVCode.swift`: the code (`scopeRef = [0x27, 0x19]`).
+2. `CIV/RadioCommand.swift`: `readScopeRef` / `setScopeRef(dB:)` and their replies.
+3. `CIV/RadioMessage.swift`: `scopeRef(dB:)`.
+4. `CIV/CIVCodec.swift`: encoded in `body(for:)`, decoded in `decodeScopeSetting(_:)`.
+5. `Radio/RigState.swift`: `scope.refDB`.
+6. `Radio/RadioController.swift`: `setScopeRef(_:)`, and `handle(_:)` updates the state.
+7. `GUI/ScopeControlBar.swift`: the Ref stepper.
+8. `IC705ScopeTests/CIVCodecTests.swift`: a test for the bytes.
+
+**Add a keyboard command:** a case in `KeyCommand` (`GUI/KeyMap.swift`) with a title,
+group and default key, then one line in `ContentView.perform(_:)`.
 
 Until a reply is decoded it arrives in `RadioController.onOtherFrame`; print frames
 there to see what the radio sends.
@@ -154,7 +181,8 @@ options); timing at the top of `IcomUDPStream`; polling and reply timeout in `Ri
 leading/trailing spaces are ignored. If the radio refuses or ignores a login (it can do
 this briefly after a session ended uncleanly, e.g. when the app is stopped from Xcode),
 the app retries up to 3 times. With *Remember* on, the password is kept in the Keychain
-for that radio address and user ID. The console shows the length of what was sent
+for that radio address and user ID, and with *Auto-connect* on (the default) the app
+connects at launch with the last address, user ID and password. The console shows the length of what was sent
 (never the password itself), which reveals stray characters.
 
 **Wi-Fi quality matters.** The IC-705's Wi-Fi is 2.4 GHz only and not very strong. The
@@ -175,8 +203,15 @@ radio's own Access Point mode and join it directly from the iPad or Mac.
 4. Allow **Local Network** access when asked, then enter the radio IP, Network User ID
    and password and tap **Connect**.
 
-The Mac build runs sandboxed with incoming and outgoing network access enabled
-(build settings `ENABLE_APP_SANDBOX`, `ENABLE_*_NETWORK_CONNECTIONS`).
+The Mac build runs sandboxed with network access and microphone input enabled
+(build settings `ENABLE_APP_SANDBOX`, `ENABLE_*_NETWORK_CONNECTIONS`,
+`ENABLE_RESOURCE_ACCESS_AUDIO_INPUT`). Microphone permission is asked the first time
+you press PTT.
+
+**Tests:** press ⌘U (Product > Test). The `IC705ScopeTests` target checks the codec,
+packet layouts, password encoding, tuning, meters, axis ticks and key bindings, using
+real packets from the radio where possible. It needs no radio. If Xcode says the scheme
+has no tests, use Product > Scheme > Edit Scheme > Test and add `IC705ScopeTests`.
 
 ### Swift Playgrounds (iPad or Mac), no Xcode needed
 
@@ -187,11 +222,12 @@ app playground unchanged.
 2. Delete the template's `ContentView.swift` and `MyApp.swift`.
 3. Add every `.swift` file from the `App`, `Transport`, `CIV`, `Radio` and `GUI` folders
    (you can recreate the folders in the sidebar to keep the layers apart).
-4. **App Settings > Capabilities > ＋**: add **Local Network**. On a Mac also add
-   **Network Connections (macOS)**, outgoing and incoming.
+4. **App Settings > Capabilities > ＋**: add **Local Network** and **Microphone**. On a
+   Mac also add **Network Connections (macOS)**, outgoing and incoming.
 5. Run, and allow local network access when asked.
 
-`Info.plist` and the `.xcodeproj` are only for Xcode; Swift Playgrounds ignores them.
+`Info.plist`, the `.xcodeproj`, `IC705ScopeTests` and `scripts` are only for Xcode;
+Swift Playgrounds ignores them.
 
 ## Protocol notes
 

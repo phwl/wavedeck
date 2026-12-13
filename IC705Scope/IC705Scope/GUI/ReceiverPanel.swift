@@ -34,9 +34,7 @@ struct ReceiverPanel: View {
     }
 
     private var meter: some View {
-        SMeterView(meter: store.rig.sMeter,
-                   calibration: store.profile.sMeterCalibration,
-                   maxRaw: store.profile.sMeterMaxRaw)
+        SMeterView(meter: store.rig.sMeter, scale: store.profile.sMeterScale)
             .frame(width: 260)
     }
 
@@ -96,8 +94,8 @@ struct LevelSlider: View {
 /// Horizontal S-meter: bar up to the current reading, with S1...S9 and +20/+40/+60 marks.
 struct SMeterView: View {
     let meter: SMeter?
-    let calibration: SMeter.Calibration
-    let maxRaw: Int
+    let scale: MeterScale
+    private var maxRaw: Int { scale.maxRaw }
 
     private struct Mark: Identifiable {
         let label: String
@@ -151,6 +149,6 @@ struct SMeterView: View {
     }
 
     private func position(forDB dB: Double, width: CGFloat) -> CGFloat {
-        CGFloat(SMeter.raw(forDB: dB, calibration: calibration)) / CGFloat(max(1, maxRaw)) * width
+        CGFloat(scale.raw(forValue: dB)) / CGFloat(max(1, maxRaw)) * width
     }
 }

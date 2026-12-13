@@ -1,15 +1,21 @@
 // GUI LAYER
 // Address, user ID, password, connect button and status.
+// With Auto-connect on, the app connects at launch using the last address, user ID and
+// the password saved in the Keychain (once per launch, so Disconnect stays disconnected).
 
 import SwiftUI
 
 struct ConnectionBar: View {
     @ObservedObject var store: RadioStore
+    @ObservedObject var keyMap: KeyMap
+    @State private var showKeyMap = false
 
     @AppStorage("radioHost") private var host = ""
     @AppStorage("radioUser") private var username = ""
     @AppStorage("rememberPassword") private var rememberPassword = true
+    @AppStorage("autoConnect") private var autoConnect = true
     @State private var password = ""            // kept in the Keychain, not in settings
+    @State private var didAutoConnect = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -22,12 +28,29 @@ struct ConnectionBar: View {
             SecureField("Password", text: $password)
                 .frame(maxWidth: 160)
                 .onSubmit(connectIfIdle)            // Return connects
-            Toggle("Remember", isOn: $rememberPassword)
-                .fixedSize()
+            VStack(alignment: .leading, spacing: 2) {
+                Toggle("Remember", isOn: $rememberPassword)
+                Toggle("Auto-connect", isOn: $autoConnect)
+                    .disabled(!rememberPassword)      // needs the saved password
+            }
+            .font(.caption)
+            .controlSize(.small)
+            .fixedSize()
 
-            Button(isIdle ? "Connect" : "Disconnect", action: toggleConnection)
+            Button(buttonTitle, action: toggleConnection)
                 .buttonStyle(.borderedProminent)
-                .disabled(isIdle && (host.isEmpty || username.isEmpty))
+                .disabled(isIdle && !store.isReconnectPending && (host.isEmpty || username.isEmpty))
+
+            Button {
+                showKeyMap = true
+            } label: {
+                Image(systemName: "keyboard")
+            }
+            .buttonStyle(.bordered)
+            .help("Keyboard shortcuts")
+            .sheet(isPresented: $showKeyMap) {
+                KeyMapView(keyMap: keyMap)
+            }
 
             Spacer()
             status
@@ -35,7 +58,10 @@ struct ConnectionBar: View {
         .textFieldStyle(.roundedBorder)
         .padding()
         .background(.bar)
-        .onAppear(perform: loadSavedPassword)
+        .onAppear {
+            loadSavedPassword()
+            autoConnectIfReady()
+        }
         .onChange(of: host) { _, _ in loadSavedPassword() }
         .onChange(of: username) { _, _ in loadSavedPassword() }
     }
@@ -45,7 +71,7 @@ struct ConnectionBar: View {
             if !store.rig.radioName.isEmpty {
                 Text(store.rig.radioName).font(.headline)
             }
-            Text(store.rig.statusText)
+            Text(store.reconnectMessage ?? store.rig.statusText)
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(3)
@@ -58,11 +84,16 @@ struct ConnectionBar: View {
         return false
     }
 
+    private var buttonTitle: String {
+        if store.isReconnectPending { return "Cancel" }
+        return isIdle ? "Connect" : "Disconnect"
+    }
+
     private func toggleConnection() {
-        if isIdle {
-            connectIfIdle()
-        } else {
+        if store.isReconnectPending || !isIdle {
             store.disconnect()
+        } else {
+            connectIfIdle()
         }
     }
 
@@ -76,6 +107,14 @@ struct ConnectionBar: View {
             PasswordStore.delete(host: h, username: u)
         }
         store.connect(host: h, username: u, password: password)
+    }
+
+    /// Connects once at launch when Auto-connect is on and everything needed is saved.
+    private func autoConnectIfReady() {
+        guard autoConnect, rememberPassword, !didAutoConnect,
+              !host.isEmpty, !username.isEmpty, !password.isEmpty else { return }
+        didAutoConnect = true
+        connectIfIdle()
     }
 
     private func loadSavedPassword() {

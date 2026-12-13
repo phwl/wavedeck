@@ -23,14 +23,26 @@ enum CIVCode {
     static let afGain: [UInt8] = [0x14, 0x01]
     static let rfGain: [UInt8] = [0x14, 0x02]
     static let squelch: [UInt8] = [0x14, 0x03]
+    static let rfPower: [UInt8] = [0x14, 0x0A]
 
     // Meters (reply data: 2 BCD bytes, 0000...0255)
     static let sMeter: [UInt8] = [0x15, 0x02]
+    static let powerMeter: [UInt8] = [0x15, 0x11]
+    static let swrMeter: [UInt8] = [0x15, 0x12]
+    static let alcMeter: [UInt8] = [0x15, 0x13]
 
-    // Band scope
+    // Transmit (data: 00 receive, 01 transmit)
+    static let transmit: [UInt8] = [0x1C, 0x00]
+
+    // Band scope. Settings take a main/sub byte (00 = main) before their data.
     static let scopeWaveData: [UInt8] = [0x27, 0x00]   // radio -> app: one sweep (or part of one)
     static let scopeOnOff: [UInt8] = [0x27, 0x10]      // data: 00 off, 01 on
     static let scopeDataOutput: [UInt8] = [0x27, 0x11] // data: 00 off, 01 send sweeps over CI-V
+    static let scopeMode: [UInt8] = [0x27, 0x14]       // data: 00, mode (00 centre ... 03 scroll-F)
+    static let scopeSpan: [UInt8] = [0x27, 0x15]       // data: 00, half-span as 5 BCD bytes (Hz)
+    static let scopeRef: [UInt8] = [0x27, 0x19]        // data: 00, |dB|×10 as 2 BCD bytes, sign (01 = minus)
+    static let scopeSpeed: [UInt8] = [0x27, 0x1A]      // data: 00, speed (00 fast, 01 mid, 02 slow)
+    static let mainReceiver: UInt8 = 0x00
 }
 
 /// Icom's packed-BCD number formats.
@@ -49,9 +61,9 @@ enum BCD {
         byteToInt(hi) * 100 + byteToInt(lo)
     }
 
-    /// 2 BCD bytes for a 0...255 level.
-    static func levelBytes(_ value: Int) -> [UInt8] {
-        let v = min(max(value, 0), 255)
+    /// 2 BCD bytes (4 digits, most significant first) for a 0...255 level, or up to `max`.
+    static func levelBytes(_ value: Int, max upper: Int = 255) -> [UInt8] {
+        let v = min(max(value, 0), upper)
         return [intToByte(v / 100), intToByte(v % 100)]
     }
 

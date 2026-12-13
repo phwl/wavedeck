@@ -59,6 +59,9 @@ final class IcomNetworkLink: RadioLink, @unchecked Sendable {
 
     // CI-V stream state
     private var civSeq: UInt16 = 0
+    private var audioSeq: UInt16 = 0
+    private var pendingTransmitBytes: [UInt8] = []
+    private let transmitChunkBytes = 320            // 20 ms of 16-bit mono at 8 kHz
     private var lastCIVData = Date.distantPast
 
     private var tokenRenewTimer: DispatchSourceTimer?
@@ -113,6 +116,38 @@ final class IcomNetworkLink: RadioLink, @unchecked Sendable {
 
     func disconnect() {
         queue.async { self.finish(error: nil) }
+    }
+
+    var transmitSampleRate: Double { Double(settings.audio.txSampleRate) }
+
+    func sendAudio(_ audio: LinkAudio) {
+        guard settings.audio.txEnabled, !audio.samples.isEmpty else { return }
+        queue.async {
+            guard let stream = self.audio, stream.isReady else { return }
+            self.pendingTransmitBytes += Self.encode(audio.samples, codec: self.settings.audio.txCodec)
+            let chunk = self.settings.audio.txCodec == IcomPacket.Audio.codecPCM16
+                ? self.transmitChunkBytes : self.transmitChunkBytes / 2
+            while self.pendingTransmitBytes.count >= chunk {
+                let bytes = Array(self.pendingTransmitBytes.prefix(chunk))
+                self.pendingTransmitBytes.removeFirst(chunk)
+                stream.sendTracked(IcomPacket.audioData(bytes, audioSeq: self.audioSeq, ids: stream.ids))
+                self.audioSeq &+= 1
+            }
+        }
+    }
+
+    /// -1...1 samples to the radio's PCM format.
+    private static func encode(_ samples: [Float], codec: UInt8) -> [UInt8] {
+        if codec == IcomPacket.Audio.codecPCM8 {
+            return samples.map { UInt8(clamping: Int((max(-1, min(1, $0)) * 127).rounded()) + 128) }
+        }
+        var out = [UInt8](repeating: 0, count: samples.count * 2)
+        for (i, s) in samples.enumerated() {
+            let v = UInt16(bitPattern: Int16(clamping: Int((max(-1, min(1, s)) * 32767).rounded())))
+            out[2 * i] = UInt8(truncatingIfNeeded: v)
+            out[2 * i + 1] = UInt8(truncatingIfNeeded: v >> 8)
+        }
+        return out
     }
 
     func sendCIV(_ civFrame: [UInt8]) {

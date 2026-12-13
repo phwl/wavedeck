@@ -27,20 +27,39 @@ struct OperatingMode: Hashable, Sendable {
     }
 }
 
-/// Receiver levels set with CI-V 14 xx, each 0...255.
+/// Levels set with CI-V 14 xx, each 0...255.
 enum Level: Hashable, Sendable, CaseIterable {
-    case afGain, rfGain, squelch
+    case afGain, rfGain, squelch, rfPower
 
     var code: [UInt8] {
         switch self {
         case .afGain: return CIVCode.afGain
         case .rfGain: return CIVCode.rfGain
         case .squelch: return CIVCode.squelch
+        case .rfPower: return CIVCode.rfPower
         }
     }
 }
 
-enum ScopeMode: UInt8, Sendable {
+/// Meters read with CI-V 15 xx, each 0...255 raw.
+enum Meter: Hashable, Sendable, CaseIterable {
+    case s, power, swr, alc
+
+    var code: [UInt8] {
+        switch self {
+        case .s: return CIVCode.sMeter
+        case .power: return CIVCode.powerMeter
+        case .swr: return CIVCode.swrMeter
+        case .alc: return CIVCode.alcMeter
+        }
+    }
+}
+
+enum ScopeSpeed: UInt8, Hashable, Sendable, CaseIterable {
+    case fast = 0, mid = 1, slow = 2
+}
+
+enum ScopeMode: UInt8, Hashable, Sendable, CaseIterable {
     case center = 0, fixed = 1, scrollCenter = 2, scrollFixed = 3
 }
 

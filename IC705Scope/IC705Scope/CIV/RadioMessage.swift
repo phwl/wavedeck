@@ -8,7 +8,12 @@ enum RadioMessage: Sendable {
     case frequency(hz: Int)                       // read reply or change report
     case mode(OperatingMode, filter: Int)         // read reply or change report
     case level(Level, value: Int)                 // 0...255
-    case sMeter(raw: Int)                         // 0...255 (0 = S0, 120 = S9 on the IC-705)
+    case meter(Meter, raw: Int)                   // 0...255 (S-meter: 0 = S0, 120 = S9 on the IC-705)
+    case transmitting(Bool)
+    case scopeMode(ScopeMode)
+    case scopeSpan(halfSpanHz: Int)
+    case scopeRef(dB: Double)
+    case scopeSpeed(ScopeSpeed)
     case scopeWave(ScopeWavePart)
     case ok
     case notGood

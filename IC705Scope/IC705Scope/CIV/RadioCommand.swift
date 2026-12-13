@@ -5,15 +5,33 @@
 import Foundation
 
 enum RadioCommand: Equatable, Sendable {
+    // Frequency and mode
     case readFrequency
     case readMode
     case setFrequency(hz: Int)
     case setMode(OperatingMode, filter: Int)
+
+    // Levels and meters
     case readLevel(Level)
     case setLevel(Level, value: Int)         // 0...255
-    case readSMeter
+    case readMeter(Meter)
+
+    // Transmit
+    case readTransmit
+    case setTransmit(Bool)
+
+    // Band scope
     case scope(on: Bool)
     case scopeDataOutput(on: Bool)
+    case readScopeMode
+    case setScopeMode(ScopeMode)
+    case readScopeSpan
+    case setScopeSpan(halfSpanHz: Int)
+    case readScopeRef
+    case setScopeRef(dB: Double)             // -20...+20 in 0.5 dB steps
+    case readScopeSpeed
+    case setScopeSpeed(ScopeSpeed)
+
     /// Any other command: CI-V code plus data. The queue does not wait for a reply.
     case raw([UInt8])
 
@@ -29,9 +47,17 @@ enum RadioCommand: Equatable, Sendable {
         case .readFrequency: return .data(code: CIVCode.readFrequency)
         case .readMode: return .data(code: CIVCode.readMode)
         case .readLevel(let level): return .data(code: level.code)
-        case .readSMeter: return .data(code: CIVCode.sMeter)
-        case .setFrequency, .setMode, .setLevel, .scope, .scopeDataOutput: return .acknowledgement
-        case .raw: return .noReply
+        case .readMeter(let meter): return .data(code: meter.code)
+        case .readTransmit: return .data(code: CIVCode.transmit)
+        case .readScopeMode: return .data(code: CIVCode.scopeMode)
+        case .readScopeSpan: return .data(code: CIVCode.scopeSpan)
+        case .readScopeRef: return .data(code: CIVCode.scopeRef)
+        case .readScopeSpeed: return .data(code: CIVCode.scopeSpeed)
+        case .setFrequency, .setMode, .setLevel, .setTransmit,
+             .scope, .scopeDataOutput, .setScopeMode, .setScopeSpan, .setScopeRef, .setScopeSpeed:
+            return .acknowledgement
+        case .raw:
+            return .noReply
         }
     }
 
@@ -43,8 +69,10 @@ enum RadioCommand: Equatable, Sendable {
     /// True if `other` is the same kind of command, so a newer one can replace it in the queue.
     func isSameKind(as other: RadioCommand) -> Bool {
         switch (self, other) {
-        case (.setFrequency, .setFrequency), (.setMode, .setMode),
-             (.scope, .scope), (.scopeDataOutput, .scopeDataOutput):
+        case (.setFrequency, .setFrequency), (.setMode, .setMode), (.setTransmit, .setTransmit),
+             (.scope, .scope), (.scopeDataOutput, .scopeDataOutput),
+             (.setScopeMode, .setScopeMode), (.setScopeSpan, .setScopeSpan),
+             (.setScopeRef, .setScopeRef), (.setScopeSpeed, .setScopeSpeed):
             return true
         case (.setLevel(let a, _), .setLevel(let b, _)):
             return a == b                    // a newer AF gain replaces an older one, etc.

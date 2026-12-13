@@ -25,8 +25,8 @@ extension IcomPacket {
         var rxEnabled = true
         var rxCodec: UInt8 = 0x04          // 16-bit PCM mono
         var rxSampleRate: UInt32 = 8000        // 8000 suits SSB/CW and weak Wi-Fi; 16000 sounds better
-        var txEnabled = false
-        var txCodec: UInt8 = 0x00          // none
+        var txEnabled = true               // needed for transmit audio; the radio only sends on PTT
+        var txCodec: UInt8 = 0x04          // 16-bit PCM mono
         var txSampleRate: UInt32 = 8000
         var txBufferMs: UInt32 = 150
     }
@@ -125,6 +125,16 @@ extension IcomPacket {
         b.putLE16(0x01C0, at: CIV.openCloseCode)
         b.putBE16(civSeq, at: CIV.civSeq)
         b[CIV.openCloseMagic] = open ? 0x04 : 0x00
+        return b
+    }
+
+    /// One transmit audio packet. Layout from wfview's icomUdpAudio::receiveAudioData.
+    static func audioData(_ samples: [UInt8], audioSeq: UInt16, ids: StreamIDs) -> [UInt8] {
+        var b = blank(size: Size.audioHeader + samples.count, ids: ids)
+        b.putLE16(samples.count == 0xA0 ? 0x9781 : 0x0080, at: Audio.ident)
+        b.putBE16(audioSeq, at: Audio.sendSeq)
+        b.putBE16(UInt16(samples.count), at: Audio.dataLength)
+        b.replaceSubrange(Size.audioHeader..<b.count, with: samples)
         return b
     }
 

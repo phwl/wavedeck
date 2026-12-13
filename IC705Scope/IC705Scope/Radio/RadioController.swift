@@ -1,12 +1,17 @@
 // RADIO CONTROL LAYER — public interface
 //
 // The radio as the GUI sees it: methods to control it, a RigState that says what
-// it is doing, and a stream of scope sweeps. It reaches the radio only through a
-// RadioLink (transport) and CIVCodec (bytes <-> meaning).
+// it is doing, scope sweeps, and received audio. It reaches the radio only through
+// a RadioLink (transport) and CIVCodec (bytes <-> meaning).
 //
 // Threading: everything here, including callbacks, runs on the main thread (@MainActor).
 //
-// To add a feature (e.g. S-meter):
+// Transmit safeguards (all here, so every GUI gets them):
+//   - PTT is released after profile.maxTransmitSeconds,
+//   - PTT off is sent before any disconnect, and when the link fails,
+//   - PTT off is sent twice, in case the first is lost on Wi-Fi.
+//
+// To add a feature:
 //   CIV layer:  RadioCommand case + RadioMessage case + CIVCodec encode/decode
 //   here:       a RigState field, a method that enqueues the command, and a branch
 //               in handle(_:) that updates the state (add it to refresh() to poll it)
@@ -30,6 +35,9 @@ final class RadioController {
 
     let profile: RigProfile
 
+    /// Sample rate that transmit audio (sendTransmitAudio) must use.
+    var transmitSampleRate: Double { link.transmitSampleRate }
+
     // MARK: Private
 
     private let link: RadioLink
@@ -41,13 +49,21 @@ final class RadioController {
 
     private var pollTask: Task<Void, Never>?
     private var meterTask: Task<Void, Never>?
+    private var pollCount = 0
+    private let scopeSettingsEveryNthPoll = 5
+
     /// When each level was last changed here; polled values are ignored briefly
     /// afterwards so a slider being dragged does not jump back.
     private var levelChangedAt: [Level: Date] = [:]
-    private let levelSettleTime = 1.5
+    private var scopeChangedAt = Date.distantPast
+    private var transmitChangedAt = Date.distantPast
+    private let settleTime = 1.5
+
     private var scopeWatchdog: Task<Void, Never>?
     private var scopeWanted = false
     private var lastSweep = Date.distantPast
+
+    private var transmitLimitTask: Task<Void, Never>?
 
     init(link: RadioLink, profile: RigProfile = .ic705) {
         self.link = link
@@ -56,7 +72,7 @@ final class RadioController {
         self.queue = CommandQueue(timeout: profile.commandTimeout)
         self.bandMemory = BandMemory(model: profile.modelName)
 
-        queue.transmit = { [weak self] command in self?.transmit(command) }
+        queue.transmit = { [weak self] command in self?.sendNow(command) }
 
         // The link calls these on its own background queue. Hop to the main thread
         // in arrival order (DispatchQueue.main is first-in, first-out).
@@ -83,20 +99,22 @@ final class RadioController {
     }
 
     func disconnect() {
-        if scopeWanted { transmit(.scopeDataOutput(on: false)) }
+        if state.transmitting { stopTransmit(reason: nil) }
+        if scopeWanted { sendNow(.scopeDataOutput(on: false)) }
         stopTasks()
         link.disconnect()
     }
 
     // MARK: Frequency and mode
 
-    /// Reads frequency, mode and levels now (also done every profile.pollInterval).
+    /// Reads frequency, mode, levels and transmit state now (also every profile.pollInterval).
     func refresh() {
         queue.enqueue(.readFrequency)
         queue.enqueue(.readMode)
         for level in Level.allCases {
             queue.enqueue(.readLevel(level))
         }
+        queue.enqueue(.readTransmit)
     }
 
     func setFrequency(_ hz: Int) {
@@ -114,7 +132,8 @@ final class RadioController {
         setFrequency(Self.snappedFrequency(from: current, steps: steps, stepHz: stepHz))
     }
 
-    static func snappedFrequency(from hz: Int, steps: Int, stepHz: Int) -> Int {
+    nonisolated static func snappedFrequency(from hz: Int, steps: Int, stepHz: Int) -> Int {
+        guard stepHz > 0 else { return hz }
         var f = hz
         for _ in 0..<abs(steps) {
             let remainder = f % stepHz
@@ -132,6 +151,14 @@ final class RadioController {
         queue.enqueue(.readMode)
     }
 
+    /// Next (+1) or previous (-1) mode in the profile's list.
+    func stepMode(_ direction: Int) {
+        let modes = profile.modes
+        guard !modes.isEmpty else { return }
+        let index = state.mode.flatMap { modes.firstIndex(of: $0) } ?? 0
+        setMode(modes[(index + direction + modes.count) % modes.count])
+    }
+
     /// Selects FIL1...FIL3 for the current mode.
     func setFilter(_ filter: Int) {
         guard let mode = state.mode else { return }
@@ -140,9 +167,17 @@ final class RadioController {
         queue.enqueue(.readMode)
     }
 
+    /// Next filter, wrapping FIL3 -> FIL1.
+    func stepFilter() {
+        let filters = profile.filters
+        guard !filters.isEmpty else { return }
+        let index = state.filter.flatMap { filters.firstIndex(of: $0) } ?? -1
+        setFilter(filters[(index + 1) % filters.count])
+    }
+
     // MARK: Levels
 
-    /// Sets AF gain, RF gain or squelch (0...255).
+    /// Sets AF gain, RF gain, squelch or RF power (0...255).
     func setLevel(_ level: Level, to value: Int) {
         let v = min(max(value, 0), 255)
         state.levels[level] = v
@@ -181,6 +216,7 @@ final class RadioController {
     func startScope() {
         scopeWanted = true
         requestScopeData()
+        refreshScopeSettings()
         lastSweep = Date()
         scopeWatchdog?.cancel()
         scopeWatchdog = repeatEvery(2) { controller in
@@ -198,14 +234,117 @@ final class RadioController {
         queue.enqueue(.scopeDataOutput(on: false))
     }
 
+    func refreshScopeSettings() {
+        queue.enqueue(.readScopeMode)
+        queue.enqueue(.readScopeSpan)
+        queue.enqueue(.readScopeRef)
+        queue.enqueue(.readScopeSpeed)
+    }
+
+    func setScopeMode(_ mode: ScopeMode) {
+        state.scope.mode = mode
+        scopeChangedAt = Date()
+        queue.enqueue(.setScopeMode(mode))
+        queue.enqueue(.readScopeMode)
+    }
+
+    /// Switches between centre and fixed mode.
+    func toggleScopeMode() {
+        setScopeMode(state.scope.mode == .center ? .fixed : .center)
+    }
+
+    /// Centre-mode half-span in Hz (one of profile.scopeHalfSpans).
+    func setScopeSpan(_ halfSpanHz: Int) {
+        state.scope.halfSpanHz = halfSpanHz
+        scopeChangedAt = Date()
+        queue.enqueue(.setScopeSpan(halfSpanHz: halfSpanHz))
+        queue.enqueue(.readScopeSpan)
+    }
+
+    /// Next wider (+1) or narrower (-1) span.
+    func stepScopeSpan(_ direction: Int) {
+        let spans = profile.scopeHalfSpans
+        guard !spans.isEmpty else { return }
+        let current = state.scope.halfSpanHz ?? spans[spans.count / 2]
+        let index = spans.firstIndex { $0 >= current } ?? (spans.count - 1)
+        setScopeSpan(spans[min(max(index + direction, 0), spans.count - 1)])
+    }
+
+    /// Reference level in dB, limited to profile.scopeRefRange and rounded to its step.
+    func setScopeRef(_ dB: Double) {
+        let step = profile.scopeRefStep
+        let clamped = min(max(dB, profile.scopeRefRange.lowerBound), profile.scopeRefRange.upperBound)
+        let value = (clamped / step).rounded() * step
+        state.scope.refDB = value
+        scopeChangedAt = Date()
+        queue.enqueue(.setScopeRef(dB: value))
+        queue.enqueue(.readScopeRef)
+    }
+
+    func adjustScopeRef(by dB: Double) {
+        setScopeRef((state.scope.refDB ?? 0) + dB)
+    }
+
+    func setScopeSpeed(_ speed: ScopeSpeed) {
+        state.scope.speed = speed
+        scopeChangedAt = Date()
+        queue.enqueue(.setScopeSpeed(speed))
+        queue.enqueue(.readScopeSpeed)
+    }
+
     private func requestScopeData() {
         queue.enqueue(.scope(on: true))
         queue.enqueue(.scopeDataOutput(on: true))
     }
 
+    // MARK: Transmit
+
+    /// Keys the transmitter. Released by stopTransmit, the time limit, or a lost connection.
+    func startTransmit() {
+        guard state.isConnected, !state.transmitting else { return }
+        state.transmitting = true
+        state.transmitStopReason = nil
+        state.transmitMeters = .init()
+        transmitChangedAt = Date()
+        sendNow(.setTransmit(true))                 // straight away, not behind queued reads
+
+        transmitLimitTask?.cancel()
+        let limit = profile.maxTransmitSeconds
+        transmitLimitTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(limit * 1_000_000_000))
+            guard !Task.isCancelled else { return }
+            self?.stopTransmit(reason: "Transmit stopped: \(Int(limit / 60))-minute limit reached")
+        }
+    }
+
+    /// Releases the transmitter. `reason` is shown if it stopped on its own.
+    func stopTransmit(reason: String? = nil) {
+        transmitLimitTask?.cancel()
+        transmitLimitTask = nil
+        let wasTransmitting = state.transmitting
+        state.transmitting = false
+        transmitChangedAt = Date()
+        if let reason { state.transmitStopReason = reason }
+        guard wasTransmitting || reason != nil else { return }
+
+        sendNow(.setTransmit(false))
+        // Send it again shortly in case the first was lost (unless keyed again meanwhile).
+        Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 200_000_000)
+            guard let self, !self.state.transmitting else { return }
+            self.sendNow(.setTransmit(false))
+        }
+    }
+
+    /// Microphone audio while transmitting, mono samples at transmitSampleRate.
+    func sendTransmitAudio(_ block: AudioBlock) {
+        guard state.transmitting else { return }
+        link.sendAudio(LinkAudio(samples: block.samples, sampleRate: block.sampleRate))
+    }
+
     // MARK: Any command
 
-    /// Queues any command, e.g. send(.raw([0x1C, 0x00, 0x01])).
+    /// Queues any command, e.g. send(.raw([0x1A, 0x05, ...])).
     func send(_ command: RadioCommand) {
         queue.enqueue(command)
     }
@@ -217,6 +356,10 @@ final class RadioController {
         case .idle:
             reset(error: nil)
         case .failed(let reason):
+            if state.transmitting {
+                sendNow(.setTransmit(false))        // best effort; the link may already be gone
+                state.transmitStopReason = "Transmit stopped: connection lost"
+            }
             reset(error: reason)
         case .connecting(let step):
             state.connection = .connecting(step: step)
@@ -225,8 +368,25 @@ final class RadioController {
             state.radioName = name.isEmpty ? profile.modelName : name
             state.connection = .connected
             refresh()
-            pollTask = repeatEvery(profile.pollInterval) { $0.refresh() }
-            meterTask = repeatEvery(profile.meterInterval) { $0.queue.enqueue(.readSMeter) }
+            pollTask = repeatEvery(profile.pollInterval) { $0.poll() }
+            meterTask = repeatEvery(profile.meterInterval) { $0.readMeters() }
+        }
+    }
+
+    private func poll() {
+        refresh()
+        pollCount += 1
+        if pollCount % scopeSettingsEveryNthPoll == 0 { refreshScopeSettings() }
+    }
+
+    /// S-meter while receiving; power, SWR and ALC while transmitting.
+    private func readMeters() {
+        if state.transmitting {
+            queue.enqueue(.readMeter(.power))
+            queue.enqueue(.readMeter(.swr))
+            queue.enqueue(.readMeter(.alc))
+        } else {
+            queue.enqueue(.readMeter(.s))
         }
     }
 
@@ -252,10 +412,24 @@ final class RadioController {
             state.mode = mode
             state.filter = filter
         case .level(let level, let value):
-            if let changed = levelChangedAt[level], Date().timeIntervalSince(changed) < levelSettleTime { break }
+            if recentlyChanged(levelChangedAt[level]) { break }
             state.levels[level] = value
-        case .sMeter(let raw):
-            state.sMeter = SMeter(raw: raw, calibration: profile.sMeterCalibration)
+        case .meter(let meter, let raw):
+            apply(meter: meter, raw: raw)
+        case .transmitting(let on):
+            // Follow the radio (e.g. its own PTT or time-out), except just after we changed it.
+            if !recentlyChanged(transmitChangedAt) && on != state.transmitting {
+                state.transmitting = on
+                if !on { transmitLimitTask?.cancel() }
+            }
+        case .scopeMode(let mode):
+            if !recentlyChanged(scopeChangedAt) { state.scope.mode = mode }
+        case .scopeSpan(let halfSpanHz):
+            if !recentlyChanged(scopeChangedAt) { state.scope.halfSpanHz = halfSpanHz }
+        case .scopeRef(let dB):
+            if !recentlyChanged(scopeChangedAt) { state.scope.refDB = dB }
+        case .scopeSpeed(let speed):
+            if !recentlyChanged(scopeChangedAt) { state.scope.speed = speed }
         case .scopeWave(let part):
             if let sweep = scopeAssembler.add(part) {
                 lastSweep = Date()
@@ -268,15 +442,31 @@ final class RadioController {
         }
     }
 
+    private func apply(meter: Meter, raw: Int) {
+        switch meter {
+        case .s: state.sMeter = SMeter(raw: raw, scale: profile.sMeterScale)
+        case .power: state.transmitMeters.powerWatts = profile.powerScale.value(forRaw: raw)
+        case .swr: state.transmitMeters.swr = profile.swrScale.value(forRaw: raw)
+        case .alc: state.transmitMeters.alc = profile.alcScale.value(forRaw: raw)
+        }
+    }
+
     // MARK: Helpers
 
-    private func transmit(_ command: RadioCommand) {
+    private func recentlyChanged(_ date: Date?) -> Bool {
+        guard let date else { return false }
+        return Date().timeIntervalSince(date) < settleTime
+    }
+
+    private func sendNow(_ command: RadioCommand) {
         link.sendCIV(CIVCodec.encode(command, to: radioAddress, from: profile.controllerAddress))
     }
 
     private func reset(error: String?) {
         stopTasks()
-        state = RigState(connection: .disconnected(error: error), radioName: state.radioName)
+        state = RigState(connection: .disconnected(error: error),
+                         radioName: state.radioName,
+                         transmitStopReason: state.transmitStopReason)
     }
 
     private func stopTasks() {
@@ -284,6 +474,7 @@ final class RadioController {
         pollTask?.cancel(); pollTask = nil
         meterTask?.cancel(); meterTask = nil
         scopeWatchdog?.cancel(); scopeWatchdog = nil
+        transmitLimitTask?.cancel(); transmitLimitTask = nil
     }
 
     /// Runs `action` every `seconds` on the main thread until cancelled.

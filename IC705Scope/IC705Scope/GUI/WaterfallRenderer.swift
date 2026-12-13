@@ -9,7 +9,7 @@ final class WaterfallRenderer {
     let rows: Int
     private(set) var width = 0
     private var pixels: [UInt32] = []
-    private let palette: [UInt32]
+    var palette: [UInt32]
     private let colorSpace = CGColorSpaceCreateDeviceRGB()
 
     init(rows: Int = 300, palette: [UInt32] = WaterfallPalette.classic) {
@@ -18,7 +18,9 @@ final class WaterfallRenderer {
     }
 
     /// Adds one sweep (amplitudes 0...maxAmplitude) and returns the updated image.
-    func add(_ line: [UInt8], maxAmplitude: Int) -> CGImage? {
+    /// `floor` and `range` (fractions of maxAmplitude) set the contrast: levels below
+    /// floor are black, levels above floor + range get the brightest colour.
+    func add(_ line: [UInt8], maxAmplitude: Int, floor: Double = 0, range: Double = 1) -> CGImage? {
         guard !line.isEmpty else { return nil }
         if line.count != width {
             width = line.count
@@ -27,13 +29,16 @@ final class WaterfallRenderer {
         let w = width
         let h = rows
         let pal = palette
-        let scale = Double(pal.count - 1) / Double(max(1, maxAmplitude))
+        let top = Double(max(1, maxAmplitude))
+        let low = floor * top
+        let scale = Double(pal.count - 1) / max(1, range * top)
 
         pixels.withUnsafeMutableBufferPointer { buf in
             guard let base = buf.baseAddress else { return }
             memmove(base + w, base, (h - 1) * w * MemoryLayout<UInt32>.stride)   // scroll down
             for x in 0..<w {
-                base[x] = pal[min(pal.count - 1, Int(Double(line[x]) * scale))]  // new top row
+                let level = (Double(line[x]) - low) * scale
+                base[x] = pal[min(pal.count - 1, max(0, Int(level)))]            // new top row
             }
         }
         return makeImage()
@@ -65,6 +70,21 @@ enum WaterfallPalette {
 
     /// Black -> white.
     static let grey = make(stops: [(0.0, 0, 0, 0), (1.0, 255, 255, 255)])
+
+    /// Black -> red -> yellow -> white.
+    static let heat = make(stops: [(0.0, 0, 0, 0), (0.35, 160, 0, 0), (0.7, 255, 200, 0), (1.0, 255, 255, 255)])
+
+    /// Black -> navy -> cyan -> white.
+    static let ocean = make(stops: [(0.0, 0, 0, 0), (0.4, 0, 40, 160), (0.75, 0, 220, 255), (1.0, 255, 255, 255)])
+
+    /// Names shown in the GUI, in order.
+    static let all: [(name: String, colors: [UInt32])] = [
+        ("Classic", classic), ("Heat", heat), ("Ocean", ocean), ("Grey", grey)
+    ]
+
+    static func named(_ name: String) -> [UInt32] {
+        all.first { $0.name == name }?.colors ?? classic
+    }
 
     /// Builds a palette by blending between (position 0...1, red, green, blue) stops.
     static func make(stops: [(Double, Double, Double, Double)]) -> [UInt32] {
