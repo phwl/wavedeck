@@ -1,9 +1,13 @@
 // TRANSPORT LAYER
-// Icom's substitution cipher for the username and password (same as wfview's passcode()).
+// Icom's substitution cipher for the username and password sent at login.
+//
+// The substitution table is taken from kappanhang (passcode.go, "sequence"),
+// Copyright (c) 2020 Norbert Varga HA2NON, Akos Marton ES1AKOS, used under the MIT License;
+// see LICENSES/kappanhang-MIT.txt. https://github.com/nonoo/kappanhang
 
 enum IcomPasscode {
 
-    /// Substitutes for ASCII 0x20...0x7E.
+    /// Substitutes for ASCII 0x20...0x7E (kappanhang's map keys 32...126, in order).
     private static let table: [UInt8] = [
         0x47, 0x5d, 0x4c, 0x42, 0x66, 0x20, 0x23, 0x46, 0x4e, 0x57, 0x45, 0x3d, 0x67, 0x76, 0x60, 0x41,
         0x62, 0x39, 0x59, 0x2d, 0x68, 0x7e, 0x7c, 0x65, 0x7d, 0x49, 0x29, 0x72, 0x73, 0x78, 0x21, 0x6e,
@@ -13,7 +17,8 @@ enum IcomPasscode {
         0x28, 0x53, 0x4d, 0x69, 0x22, 0x5c, 0x44, 0x31, 0x36, 0x58, 0x3b, 0x7a, 0x51, 0x5f, 0x52
     ]
 
-    /// Encodes up to 16 characters.
+    /// Encodes up to 16 characters: each character, offset by its position, is looked up in
+    /// the table (wrapping past 126 as kappanhang's passcode() does).
     static func encode(_ text: String) -> [UInt8] {
         var out: [UInt8] = []
         for (i, ch) in Array(text.utf8).prefix(16).enumerated() {

@@ -16,9 +16,15 @@ IC705Scope is an application for the Apple iPad and the Apple Mac that controls 
 
 The IC-705 is a portable all-mode transceiver covering the HF, 50 MHz, 144 MHz and 430 MHz amateur bands. Remote operation is supported by the radio through a wireless network interface, and a proprietary Icom client known as RS-BA1 is offered for that purpose on the Windows platform. No equivalent client is offered by the manufacturer for iPadOS or macOS. IC705Scope was written to fill that gap, initially as a waterfall display and subsequently as a two-way control surface.
 
-Two protocols are involved. The radio is commanded by means of the Icom Communications Interface V, abbreviated CI-V, which is documented by Icom in a reference guide for the IC-705 [1]. Over the network, however, CI-V messages are carried inside a further protocol of UDP packets which handles authentication, session management, loss recovery and audio. That protocol is not published. Its structure is known from the wfview project [3] and from the kappanhang client [4], and the implementation in IC705Scope follows wfview closely.
+Two protocols are involved. The radio is commanded by means of the Icom Communications Interface V, abbreviated CI-V, which is documented by Icom in a reference guide for the IC-705 [1]. Over the network, however, CI-V messages are carried inside a further protocol of UDP packets which handles authentication, session management, loss recovery and audio. That protocol is not published. Its structure is known from the wfview project [3] and from the kappanhang client [4], and the implementation in IC705Scope follows wfview closely. The relation between the application, the wireless link and the radio is illustrated in Figure 1.
 
-The manual is organised as follows. Background theory concerning the radio, the spectrum display, signal strength measurement and packet audio is presented in Section 2. The CI-V protocol is described in Section 3 and the network protocol in Section 4. The architecture of the software is set out in Section 5. Installation is covered in Section 6 and operation in Section 7. Testing, troubleshooting and known limitations are discussed in Sections 8 to 10.
+![Figure 1](figures/fig01-overview.png)
+
+*Figure 1. The application and the IC-705 joined by three UDP streams over Wi-Fi, in station or access point mode.*
+
+The manual is organised as follows. Background theory concerning the radio, the spectrum display, signal strength measurement and packet audio is presented in Section 2. The CI-V protocol is described in Section 3 and the network protocol in Section 4. The architecture of the software is set out in Section 5. Installation is covered in Section 6 and operation in Section 7. Testing, troubleshooting and known limitations are discussed in Sections 8 to 10, and the development of the software is described in Section 11.
+
+The figures of this manual are also provided as editable PowerPoint drawings in doc/figures/figures.pptx, and a short presentation built from the same drawings is provided as doc/IC705Scope-overview.pptx. The script that draws them is kept in doc/figures/source.
 
 ---
 
@@ -72,7 +78,11 @@ Frames are reassembled from the incoming byte stream by searching for a preamble
 
 ### 3.2 Binary coded decimal encoding
 
-Numerical values in CI-V are encoded in binary coded decimal. Each byte holds two decimal digits, one in each half of the byte, so that the decimal number 47 is sent as the byte 47 in hexadecimal. Frequencies are sent as five such bytes in order of increasing significance, the first byte holding the units and tens of hertz [1]. The frequency 14.074 MHz, which is 14 074 000 Hz, is accordingly sent as 00 40 07 14 00.
+Numerical values in CI-V are encoded in binary coded decimal. Each byte holds two decimal digits, one in each half of the byte, so that the decimal number 47 is sent as the byte 47 in hexadecimal. Frequencies are sent as five such bytes in order of increasing significance, the first byte holding the units and tens of hertz [1]. The frequency 14.074 MHz, which is 14 074 000 Hz, is accordingly sent as 00 40 07 14 00. The layout of a frame and the encoding of a frequency are illustrated in Figure 2.
+
+![Figure 2](figures/fig06-civ.png)
+
+*Figure 2. Structure of a CI-V frame, with the frame that sets the frequency 14.074 000 MHz.*
 
 Levels such as AF gain, RF gain, squelch and RF power occupy the range 0 to 255 and are sent as two bytes holding four decimal digits with the most significant digit first [1]. A level of 128 is therefore sent as 01 28.
 
@@ -129,11 +139,40 @@ The operating modes understood by the application are LSB, USB, AM, CW, RTTY, FM
 
 Scope sweeps are delivered by the radio as frames with command 27 and subcommand 00. The first data byte selects the main or sub receiver, and the next two bytes give, in BCD, the number of the present part and the total number of parts in the sweep. The first part carries a header consisting of the scope mode, two frequencies of five BCD bytes each, and a flag that is set when the displayed range lies outside the band. In centre mode the two frequencies are the centre frequency and the half-span, so that the lower edge is the centre less the half-span and the upper edge is the centre plus the half-span. In the other modes they are the lower and upper edge frequencies directly. The header is followed by the amplitude values.
 
-Over a USB connection a sweep is divided into eleven parts, the first carrying only the header [3]. Over the network the IC-705 has been observed to send each complete sweep of 475 points as a single part numbered 1 of 1. Both arrangements are handled by the application, which assembles parts into complete sweeps before they are displayed.
+Over a USB connection a sweep is divided into eleven parts, the first carrying only the header [3]. Over the network the IC-705 has been observed to send each complete sweep of 475 points as a single part numbered 1 of 1. Both arrangements are handled by the application, which assembles parts into complete sweeps before they are displayed. The path of the data from the radio to the display is illustrated in Figure 3.
+
+![Figure 3](figures/fig07-scope.png)
+
+*Figure 3. Path of scope data from the radio to the waterfall, with the mapping from amplitude to colour.*
 
 The scope span is set in centre mode as a half-span in hertz, encoded as one byte of 00 followed by five BCD bytes. Eight half-spans are offered, from 2.5 kHz to 500 kHz. The reference level is encoded as one byte of 00, followed by the absolute value of the level in tenths of a decibel as two BCD bytes, followed by a sign byte which is 01 for negative values. The permitted range is minus 20 dB to plus 20 dB in steps of 0.5 dB.
 
 ---
+
+### 3.5 Overview of the command set
+
+The commands used by the application form only part of the command set of the IC-705, which is summarised in Table 2. The groups are distinguished by the first byte of the command, and within most groups a second byte selects a particular item. Together the CI-V reference guide [1] and the IC-705 definition file of wfview [3] describe about 140 commands. The simplest read or set a single value, such as the frequency through 03 and 05. The larger groups behave as tables, so that 14 holds nineteen continuously variable levels, 15 holds ten meters, 16 holds nineteen switched functions, and 27 holds sixteen scope settings together with the waveform data. The group 1A is the most varied. It gives access to memory contents, band stacking registers and filter widths, and its subcommand 05 reaches almost every item of the set mode menu by number, which is the means by which the MOD input is set to WLAN. Commands 00 and 01 are sent by the radio without a request whenever the frequency or mode changes, and FB and FA confirm or refuse a setting. Commands for D-STAR and GPS data are not included in the table.
+
+*Table 2. Groups of CI-V commands of the IC-705, with those used by IC705Scope marked.*
+
+| Command bytes | Group | Contents | Used |
+|---|---|---|---|
+| 00 01 03 04 05 06 | Frequency and mode | Reading, setting and reporting of the operating frequency and mode | Yes |
+| 25 26 | Other VFO | Frequency and mode of either VFO without switching | No |
+| 07 08 | VFO and memory selection | VFO A or B, equalisation and exchange of the VFOs, memory mode and group | No |
+| 09 0A 0B | Memory channels | Writing, transfer to the VFO and clearing, with contents read through 1A 00 | No |
+| 0D 0F | Duplex and split | Repeater offset, simplex, DUP minus, DUP plus and split | Yes |
+| 0E 10 | Scan and tuning step | Starting and stopping of scans and the dial step | No |
+| 11 21 | Attenuator and RIT | The 20 dB attenuator, the RIT offset and the RIT switch | Yes |
+| 14 | Levels | AF, RF, squelch, RF power, microphone gain, NR, PBT, CW pitch and others, nineteen in all | Yes |
+| 15 | Meters | S-meter, squelch state, power, SWR, ALC, compression, supply voltage and drain current | Yes |
+| 16 | Function switches | Preamplifier, AGC, NB, NR, notch filters, tone, TSQL, VOX and others, nineteen in all | Yes |
+| 1A | Settings | Band stacking registers, filter width, set mode items through 1A 05 and DATA mode through 1A 06 | Yes |
+| 1B | Tones and codes | Tone and TSQL frequencies and the DTCS and CSQL codes | Yes |
+| 1C 17 28 | Transmission | PTT, antenna tuner, transmit frequency, and CW and voice messages | Yes |
+| 27 | Scope | Waveform data, mode, span, edges, reference level and speed, sixteen settings in all | Yes |
+| 18 19 13 | Radio | Power switching, transceiver identification and speech announcement | No |
+| FB FA | Replies | Acceptance or refusal of a setting | Yes |
 
 ## 4. The RS-BA1 network protocol
 
@@ -143,13 +182,17 @@ When the IC-705 is controlled over a network, CI-V frames are not sent as bare d
 
 The description given here is therefore a description of observed behaviour. It is believed to be accurate for the firmware tested, but it carries no authority from the manufacturer and may change with future firmware.
 
-Three UDP streams are used. Control traffic, comprising login, session tokens and stream negotiation, is exchanged on port 50001 of the radio. CI-V frames are exchanged on port 50002 and audio on port 50003 [3][4]. The ports used by the radio can be altered in its menus, and the actual CI-V and audio ports are in any case reported by the radio during negotiation, as described in Section 4.6.
+Three UDP streams are used. Control traffic, comprising login, session tokens and stream negotiation, is exchanged on port 50001 of the radio. CI-V frames are exchanged on port 50002 and audio on port 50003 [3][4]. The ports used by the radio can be altered in its menus, and the actual CI-V and audio ports are in any case reported by the radio during negotiation, as described in Section 4.6. The resulting stack of protocols is illustrated in Figure 4.
+
+![Figure 4](figures/fig02-stack.png)
+
+*Figure 4. The protocol stack, from the wireless link to the three kinds of payload.*
 
 ### 4.2 The common header
 
-Every packet begins with a header of sixteen bytes, laid out as shown in Table 2. Header fields are little-endian unless stated otherwise, and offsets throughout this section are given in hexadecimal. Packets of most kinds are recognised by their total length, and the length of each packet kind is fixed.
+Every packet begins with a header of sixteen bytes, laid out as shown in Table 3. Header fields are little-endian unless stated otherwise, and offsets throughout this section are given in hexadecimal. Packets of most kinds are recognised by their total length, and the length of each packet kind is fixed.
 
-*Table 2. Common packet header.*
+*Table 3. Common packet header.*
 
 | Offset | Size | Field |
 |---|---|---|
@@ -159,7 +202,11 @@ Every packet begins with a header of sixteen bytes, laid out as shown in Table 2
 | 08 | 4 | Identifier of the sending stream |
 | 0C | 4 | Identifier of the receiving stream |
 
-The packet types are 00 for data and idle packets, 01 for retransmission requests, 03 for the are-you-there probe, 04 for the I-am-here reply, 05 for disconnection, 06 for the are-you-ready and I-am-ready exchange, and 07 for pings [3].
+The packet types are 00 for data and idle packets, 01 for retransmission requests, 03 for the are-you-there probe, 04 for the I-am-here reply, 05 for disconnection, 06 for the are-you-ready and I-am-ready exchange, and 07 for pings [3]. The header and the packet types are illustrated together in Figure 5.
+
+![Figure 5](figures/fig04-header.png)
+
+*Figure 5. The common header and the packet types.*
 
 Each stream is identified by a 32-bit number chosen by its originator. In IC705Scope the identifier is formed, as in wfview, from the local port number and the low bytes of the local IP address. The identifier of the radio is learned from its first reply and is placed in the receiving identifier field of every subsequent packet.
 
@@ -173,13 +220,17 @@ A stream is kept alive by pings. A ping packet is twenty-one bytes long and carr
 
 Sequence numbers begin at 1 and increase by one for each tracked packet. Gaps in the sequence received from the radio are detected, and the missing numbers are requested by means of packets of type 01. A request for a single packet is sent as a sixteen byte control packet whose sequence field holds the missing number. A request for several packets lists their sequence numbers in pairs, each number appearing twice. Requests are repeated every 0.1 s, up to four times for any one packet, after which the packet is abandoned. If more than fifty packets are missing at once, the record of missing packets is cleared and tracking is restarted, since recovery is then unlikely to succeed. Retransmitted packets are delivered to the layers above once only. A stream from which nothing has been received for 10 s is regarded as lost.
 
-The radio applies the same mechanism to packets sent by the client. The most recent 500 tracked packets are therefore retained by the client so that any of them can be sent again on request.
+The radio applies the same mechanism to packets sent by the client. The most recent 500 tracked packets are therefore retained by the client so that any of them can be sent again on request. Both mechanisms are illustrated in Figure 6.
+
+![Figure 6](figures/fig05-keepalive.png)
+
+*Figure 6. Recovery of a lost packet, and the timing rules that keep a stream alive.*
 
 ### 4.5 Authentication
 
 Once the control stream has been established, a login packet of 128 bytes is sent. After the common header it carries an inner header holding the payload length in big-endian form, a request and reply flag, a request type, an inner sequence number, a random 16-bit request identifier and a token field. The user name and password follow at offsets 40 and 50 in hexadecimal, each sixteen bytes long, and a client name, which is displayed on the radio, follows at offset 60. The inner sequence number is started at 30 in hexadecimal, as in wfview [3].
 
-The user name and password are not sent in clear. Each character is replaced through a fixed substitution table of ninety-five entries, the index into the table being the character code plus its position in the string, less thirty-two, and wrapped where it would exceed the printable range [3]. The string "abc", for example, is sent as the bytes 38 2E 40. It should be understood that this transformation is an obfuscation and not encryption. The table is public, the transformation is reversible, and anyone able to capture packets on the wireless network could recover the credentials. The radio should therefore be operated only on a network that is trusted, and a password not used for any other purpose should be chosen.
+The user name and password are not sent in clear. Each character is replaced through a fixed substitution table of ninety-five entries, the index into the table being the character code plus its position in the string, less thirty-two, and wrapped where it would exceed the printable range. The table used by IC705Scope is taken from kappanhang under the MIT License [4], and the same table appears in wfview [3]. The string "abc", for example, is sent as the bytes 38 2E 40. It should be understood that this transformation is an obfuscation and not encryption. The table is public, the transformation is reversible, and anyone able to capture packets on the wireless network could recover the credentials. The radio should therefore be operated only on a network that is trusted, and a password not used for any other purpose should be chosen.
 
 The radio answers with a login reply of 96 bytes. The request identifier in the reply must match that of the login, and replies to earlier attempts are ignored. An error field holding FEFFFFFF in hexadecimal indicates that the credentials were refused. Otherwise a 32-bit token issued by the radio is found in the reply and is used in all later control packets.
 
@@ -193,7 +244,11 @@ The radio then sends a capabilities packet. It consists of a header of 66 bytes 
 
 Connection information packets of 144 bytes are exchanged next. The radio uses them to report whether it is already in use by another client. When the radio is reported to be free, or after 2 s if no report arrives, the client sends a connection information packet of its own as a stream request. That packet carries the encoded user name, flags enabling receive and transmit audio, the codec and sampling rate for each direction, the local ports on which the client will listen for CI-V and audio, and a transmit buffer length in milliseconds. The local ports are chosen at random for each session, from 50100 to 54999 for CI-V and from 55000 to 59999 for audio, so that stale packets addressed to a previous session are not mistaken for current traffic.
 
-The radio replies with a status packet of 80 bytes, in which the CI-V port and audio port of the radio are given in big-endian form at offsets 42 and 46 in hexadecimal. The client then establishes the CI-V and audio streams to those ports by the procedure of Section 4.3.
+The radio replies with a status packet of 80 bytes, in which the CI-V port and audio port of the radio are given in big-endian form at offsets 42 and 46 in hexadecimal. The client then establishes the CI-V and audio streams to those ports by the procedure of Section 4.3. The complete exchange is summarised in Figure 7. The numbers attached to the packets in that figure are of two kinds. The values 03, 04 and 06 on the handshake packets are packet types, since those packets consist of the header alone and are distinguished only by their type. The values written with the prefix 0x are lengths in bytes, so that 0x80 denotes the login packet of 128 bytes and 0x60 its reply of 96 bytes. All of the longer control packets carry the type 00 for data, and both wfview and IC705Scope therefore recognise them by their length. The final exchange carries no number because it stands for the whole handshake repeated on the CI-V and audio ports. Pings, idle packets and retransmission requests are omitted from the figure for clarity.
+
+![Figure 7](figures/fig03-sequence.png)
+
+*Figure 7. Sequence of packets from the first probe to the opening of the CI-V and audio streams.*
 
 ### 4.7 The CI-V stream
 
@@ -211,9 +266,9 @@ Audio packets consist of a header of twenty-four bytes followed by samples. An i
 
 ### 5.1 Layered structure
 
-The software is divided into four layers, each of which depends only on the layer immediately below it. The arrangement is summarised in Table 3.
+The software is divided into four layers, each of which depends only on the layer immediately below it. The arrangement is summarised in Table 4.
 
-*Table 3. Layers of IC705Scope, from the screen downward.*
+*Table 4. Layers of IC705Scope, from the screen downward.*
 
 | Layer | Folder | Responsibility | Interface offered upward |
 |---|---|---|---|
@@ -222,7 +277,11 @@ The software is divided into four layers, each of which depends only on the laye
 | CI-V codec | CIV | Meaning of CI-V frames, without state | CIVCodec, RadioCommand, RadioMessage |
 | Transport | Transport | Icom network protocol over UDP | RadioLink |
 
-The transport layer conveys CI-V bytes and audio samples between the radio and the host without interpreting them. The codec layer converts commands into bytes and bytes into messages. The radio control layer maintains a model of the state of the radio, schedules commands and enforces the transmit safeguards. The graphical layer presents that state and turns the actions of the operator into calls on the radio control layer.
+The transport layer conveys CI-V bytes and audio samples between the radio and the host without interpreting them. The codec layer converts commands into bytes and bytes into messages. The radio control layer maintains a model of the state of the radio, schedules commands and enforces the transmit safeguards. The graphical layer presents that state and turns the actions of the operator into calls on the radio control layer. The layers and the principal modules within them are illustrated in Figure 8.
+
+![Figure 8](figures/fig08-layers.png)
+
+*Figure 8. The four layers of the software and the interfaces between them.*
 
 The layers share a single build target, so that the source can be placed unchanged into a Swift Playgrounds project. Their boundaries are therefore enforced by a script, scripts/check-layers.sh, which reports any file that refers to any layer other than the one directly beneath it. The one deliberate exception is the file GUI/RadioStore.swift, in which the network link is created and handed to the radio controller. A link of another kind, such as Bluetooth or USB, could be substituted at that point without changes elsewhere, and a different Icom radio could be supported by the addition of a new radio profile.
 
@@ -234,7 +293,11 @@ Network input is received on a background dispatch queue. All radio state, the c
 
 CI-V is a request and response protocol, and the radio responds poorly when commands arrive faster than they can be answered. Commands are therefore placed on a queue and sent one at a time. The next command is sent only when the reply to the present one has been received or when 0.5 s has elapsed without a reply. A read request is not queued twice. A newer set command replaces an older queued command of the same kind, so that rapid movement of a control results in the transmission of the latest value only.
 
-The frequency, mode and receiver levels are read once a second. Scope settings are read every fifth poll. Meters are read four times a second, the S-meter during reception and the power, SWR and ALC meters during transmission. A level that has just been set by the operator is not overwritten by a poll for a short settling period, so that a slider does not jump back while the radio is still responding.
+The frequency, mode and receiver levels are read once a second. Scope settings are read every fifth poll. Meters are read four times a second, the S-meter during reception and the power, SWR and ALC meters during transmission. A level that has just been set by the operator is not overwritten by a poll for a short settling period, so that a slider does not jump back while the radio is still responding. Frequency reports received within 0.8 s of a change made by the application are likewise disregarded, so that a held key steps the frequency evenly. The passage of a single tuning step through the layers is traced in Figure 9.
+
+![Figure 9](figures/fig09-command.png)
+
+*Figure 9. Path of a tuning command to the radio and of the reply back to the screen.*
 
 ### 5.4 Updating the display
 
@@ -242,29 +305,90 @@ Two rules govern the interaction between interface controls and the radio, and b
 
 ---
 
+### 5.5 Implementation
+
+The application is written entirely in Swift, with the interface in SwiftUI, and it depends on no third-party packages. The network protocol is built on the Network framework of Apple, audio on AVFoundation, and the keychain is reached through the Security framework. The source comprises about 6,000 lines in 46 files, of which about 4,700 are code and the remainder comments and blank lines, and it defines some 110 types. The graphical layer is the largest at about 2,200 lines of code, followed by the transport layer at about 1,100, the radio control layer at about 800 and the codec layer at about 550. The graphical layer is the largest because it holds the views, the keyboard map and the handling of audio, whereas the codec layer consists only of pure functions that translate between commands and bytes. A single multiplatform target builds the application for iPadOS 17 and macOS 14 or later, and the same files can be compiled in Swift Playgrounds. Thirty-two unit tests accompany the source, as described in Section 8.
+
 ## 6. Installation
 
-### 6.1 Preparation of the radio
+### 6.1 Obtaining the source from GitHub
+
+The source of IC705Scope is distributed through the GitHub repository [github.com/phwl/icomapp](https://github.com/phwl/icomapp), on the branch named main, and the project is held in a folder named IC705Scope at the top level of that repository. A copy can be obtained without any Git tools. The repository page is opened in a web browser, the Code button is pressed and Download ZIP is chosen, after which the downloaded archive is expanded by opening it in the Finder. A clone may be made instead with Git, or with the command Clone Git Repository in the Source Control menu of Xcode, into which the address of the repository is pasted. A clone has the advantage that later revisions can be fetched with a single pull. In either case the project file is found at IC705Scope/IC705Scope.xcodeproj within the copy, and the build proceeds as described in Section 6.3. The whole procedure is summarised in Figure 10. The contents of the repository are listed in Table 5. The Swift source is divided into one folder for each layer described in Section 5, so that the code of each layer can be found and changed in one place.
+
+*Table 5. Contents of the repository, within the folder IC705Scope.*
+
+| Path | Contents |
+|---|---|
+| IC705Scope/App | Entry point of the application |
+| IC705Scope/Transport | RS-BA1 network protocol over UDP |
+| IC705Scope/CIV | CI-V codec |
+| IC705Scope/Radio | Radio control and the model of the state of the radio |
+| IC705Scope/GUI | SwiftUI views, audio playback and capture, keyboard map |
+| IC705Scope.xcodeproj | Xcode project with a single multiplatform target |
+| Info.plist | Texts of the permission requests |
+| IC705ScopeTests | Unit tests, 32 in all |
+| README.md | Overview, quick start and acknowledgements |
+| doc/MANUAL.md | This manual |
+| doc/IC705Scope-overview.pptx | Overview presentation |
+| doc/figures | Figures as images and as editable drawings, with the scripts that draw them |
+| scripts | Checks of layer boundaries and bracket balance |
+| LICENSES | Licence texts of third-party material |
+
+![Figure 10](figures/fig12-install.png)
+
+*Figure 10. Installation from the GitHub repository, with the Swift Playgrounds alternative.*
+
+### 6.2 Preparation of the radio
 
 The wireless interface of the IC-705 is configured from the menu MENU, SET, WLAN Set. The radio may either be joined to an existing wireless network or be operated as an access point to which the iPad or Mac is joined directly. Under WLAN Set, Remote Settings, the Network Control function must be enabled and a Network User1 ID and password must be set [4]. The ports should be left at their defaults of 50001, 50002 and 50003. The CI-V address, found under SET, Connectors, CI-V, should be left at its default of A4. Under SET, Connectors, MOD Input, the settings DATA OFF MOD and DATA MOD select the source of transmit audio in voice and data modes respectively. Each may be set to MIC, USB, MIC and USB together, or WLAN [1], and audio sent from the application is used only when the relevant setting is WLAN [3][4]. These settings are read by the application after connection, and a warning is displayed in the transmit panel when either differs from WLAN. A button beside the warning sets both to WLAN through CI-V. The IP address of the radio should be noted.
 
 Only one network client can be served by the radio at a time. Any other client, such as wfview, RS-BA1 or a similar application, must therefore be closed before IC705Scope is connected.
 
-### 6.2 Building with Xcode
+When the radio is operated as an access point, its address is fixed at 192.168.59.1 and cannot be changed [11]. The iPad or Mac must then hold an address in the range 192.168.59.2 to 192.168.59.254 with the subnet mask 255.255.255.0. If the device is found to hold a self-assigned address beginning 169.254, an address in that range is entered manually in the Wi-Fi settings of the device, with 192.168.59.1 given as the router. The connection type and the Network Control setting take effect only after the radio has been restarted. The settings required on the radio are summarised in Figure 11.
+
+![Figure 11](figures/fig13-radio.png)
+
+*Figure 11. Settings required on the IC-705 before the first connection.*
+
+### 6.3 Building with Xcode
 
 The project file IC705Scope.xcodeproj is opened in Xcode 16 or later. A development team is selected under Signing and Capabilities for the IC705Scope target, and the bundle identifier is changed if Xcode requests it. A free Apple account is sufficient for installation on devices owned by the developer. The application can be run on an iPad with iPadOS 17 or later, in the iPad simulator, or natively on a Mac with macOS 14 or later. The macOS build runs in the application sandbox, with outgoing and incoming network connections and audio input enabled through build settings.
 
-### 6.3 Building with Swift Playgrounds
+### 6.4 Building with Swift Playgrounds
 
 The source is also suitable for Swift Playgrounds on the iPad or the Mac. A new App project is created, the template files ContentView.swift and MyApp.swift are deleted, and every Swift file from the folders App, Transport, CIV, Radio and GUI is added. The capabilities Local Network and Microphone are added under App Settings, together with Network Connections when the playground is run on a Mac. The Info.plist file, the Xcode project, the tests and the scripts are needed only for Xcode and are ignored by Swift Playgrounds.
 
-### 6.4 Permissions
+### 6.5 Permissions
 
 Access to devices on the local network is subject to the local network privacy system of iPadOS and macOS [10]. The first attempt by the application to reach the radio causes a prompt to be displayed, and access must be allowed. If access has been refused, it can be restored under Settings, or System Settings on the Mac, in the Privacy and Security section, under Local Network [10]. A refusal typically shows itself as a report that the host is down or unreachable, even though the radio is operating normally. Microphone access is requested the first time that transmission is attempted.
 
 ---
 
 ## 7. Operation
+
+The main window of the application is shown in Figure 12 as it appears on the Mac during reception of a two-metre repeater. The radio settings occupy the upper part of the window, and the spectrum and waterfall occupy the lower part. The numbered regions are listed in Table 6, together with the subsection in which each is described.
+
+![Figure 12](figures/fig14-interface.png)
+
+*Figure 12. The main window during reception of a repeater output near 146.875 MHz, with its regions numbered as in Table 6.*
+
+*Table 6. Regions of the main window.*
+
+| Number | Region | Section |
+|---|---|---|
+| 1 | Connection bar with the address, user identifier and password | 7.1 |
+| 2 | Frequency display, with the marker that shows the tuning step | 7.2 |
+| 3 | RIT offset and its controls | 7.4 |
+| 4 | Repeater shift and the DATA switch | 7.4 |
+| 5 | Mode selector | 7.2 |
+| 6 | Band buttons and volume | 7.3 and 7.6 |
+| 7 | S-meter and filter selector | 7.4 |
+| 8 | Receiver functions P.AMP, ATT, AGC, NB and NR | 7.4 |
+| 9 | AF, RF and SQL levels | 7.4 |
+| 10 | Transmit controls and meters | 7.7 |
+| 11 | Scope mode, span, reference level and sweep speed | 7.5 |
+| 12 | Pause control and waterfall display settings | 7.5 |
+| 13 | Spectrum, waterfall and the line that marks the tuned frequency | 7.5 |
 
 ### 7.1 Connection
 
@@ -302,7 +426,11 @@ The display can be frozen with the Pause button, or with the P key, so that a si
 
 ### 7.6 Audio
 
-Received audio is reproduced automatically once a connection has been made. A speaker button mutes the audio and a slider sets the volume. On the iPad an audio session is configured for simultaneous playback and recording so that transmission can begin without interruption of the received audio.
+Received audio is reproduced automatically once a connection has been made. A speaker button mutes the audio and a slider sets the volume. On the iPad an audio session is configured for simultaneous playback and recording so that transmission can begin without interruption of the received audio. Both audio paths are illustrated in Figure 13.
+
+![Figure 13](figures/fig10-audio.png)
+
+*Figure 13. Paths of received and transmitted audio.*
 
 ### 7.7 Transmission
 
@@ -312,13 +440,17 @@ If the radio reports that it is receiving shortly after the application has keye
 
 Microphone audio is captured by the audio engine of the host, converted to a single channel at 8 kHz, encoded as 16-bit PCM and sent to the radio in blocks of 20 ms.
 
-Several safeguards are applied, because a remote transmitter that remains keyed through a software or network fault could cause interference and could damage equipment. The transmitter is released automatically after 180 s. It is released whenever the application ceases to be the active application, since the release of a key cannot be detected reliably once focus has been lost. It is released when the connection fails and before any deliberate disconnection. The command that releases the transmitter is sent twice, so that the loss of a single packet does not leave the transmitter keyed. It remains the responsibility of the operator to confirm that remote operation is permitted under the terms of the relevant licence, and initial testing into a dummy load at low power is recommended.
+Several safeguards are applied, because a remote transmitter that remains keyed through a software or network fault could cause interference and could damage equipment. The transmitter is released automatically after 180 s. It is released whenever the application ceases to be the active application, since the release of a key cannot be detected reliably once focus has been lost. It is released when the connection fails and before any deliberate disconnection. The command that releases the transmitter is sent twice, so that the loss of a single packet does not leave the transmitter keyed. It remains the responsibility of the operator to confirm that remote operation is permitted under the terms of the relevant licence, and initial testing into a dummy load at low power is recommended. The transmit states and the conditions that end transmission are illustrated in Figure 14.
+
+![Figure 14](figures/fig11-transmit.png)
+
+*Figure 14. Transmit states and the conditions under which the transmitter is released.*
 
 ### 7.8 The keyboard map
 
-Every command of the interface can be assigned to a key, with or without modifier keys. The assignments are edited in a sheet opened from the keyboard button in the connection bar. A command is selected and the new key is then pressed. A key assigned to one command is removed from any other command to which it was previously assigned, and the default assignments can be restored at any time. Keys are not intercepted while a text field is being edited. The default assignments follow the conventions of the vi editor and are given in Table 4.
+Every command of the interface can be assigned to a key, with or without modifier keys. The assignments are edited in a sheet opened from the keyboard button in the connection bar. A command is selected and the new key is then pressed. A key assigned to one command is removed from any other command to which it was previously assigned, and the default assignments can be restored at any time. Keys are not intercepted while a text field is being edited. The default assignments follow the conventions of the vi editor and are given in Table 7.
 
-*Table 4. Default keyboard assignments.*
+*Table 7. Default keyboard assignments.*
 
 | Key | Command |
 |---|---|
@@ -370,7 +502,7 @@ For diagnosis of connection problems, every packet other than keepalives and aud
 
 When the status text remains at the login stage, the most common causes are that Network Control is disabled on the radio, that another client is already connected, or that the user ID or password differs from that set in the radio. The radio may also ignore logins for a short time after a session has ended without a proper disconnection, as happens when the application is stopped from the debugger. The automatic retries described in Section 4.5 usually overcome that condition.
 
-A report that the host is down or unreachable indicates either that the radio cannot be reached on the network or, on the Mac, that local network access has been refused to the application. The local network setting described in Section 6.4 should be checked first.
+A report that the host is down or unreachable indicates either that the radio cannot be reached on the network or, on the Mac, that local network access has been refused to the application. The local network setting described in Section 6.5 should be checked first.
 
 A connection that is made successfully but lost after a few seconds is characteristic of a weak wireless link. The radio should be placed closer to the access point, or the access point mode of the radio should be used and the host joined to it directly.
 
@@ -385,6 +517,12 @@ If the application stops responding, it can be paused from the debug bar in Xcod
 The network protocol has been reconstructed from open-source implementations rather than from a specification, and it may be altered by future firmware from Icom. The S-meter calibration is approximate, as discussed in Section 2.3. Audio is limited by default to a bandwidth of 4 kHz. The interface has been designed for the screen of an iPad or a Mac, and the iPhone is not supported. Control of the second VFO, split operation and the memory channels of the radio has not yet been implemented and is planned for a later version. The obfuscation of credentials described in Section 4.5 offers no protection against an observer on the same wireless network, and that weakness is inherent in the protocol rather than in the application.
 
 ---
+
+## 11. Development of the software
+
+The application, its unit tests, the README, this manual, its figures and the accompanying presentation were written by Claude, the AI model developed by Anthropic, working as Claude Opus 5.5 at the direction of the author. The author set the requirements and chose among the options that were proposed. The author also built every version in Xcode, tested it on an IC-705, and returned the console logs, stack traces and screenshots from which faults were diagnosed. The wfview source and the presentation template were likewise supplied by the author. Claude had no Swift compiler and no access to the radio, so its own checks were confined to Python models of the arithmetic, the scripts described in Section 8, and comparison with the open-source implementations [3][4]. Every build and every test on the air was therefore carried out by the author.
+
+The work took place on a single day, 13 December 2026, from the first request at about 9.55 am to the completion of the documentation at about 9.25 pm, Sydney time. The first source files were written at about midday. The login and connection faults were removed during the afternoon, and transmission was working by about 7.35 pm, after an investigation that showed the fault to lie partly in a setting of the radio. The receiver functions, duplex operation, access point mode and the documentation followed in the evening. The elapsed time of about eleven and a half hours includes the building and testing carried out by the author and the intervals between requests, and so it overstates the time spent writing the code.
 
 ## References
 
@@ -407,3 +545,5 @@ The network protocol has been reconstructed from open-source implementations rat
 [9] H. Schulzrinne, S. Casner, R. Frederick and V. Jacobson, *RTP, A Transport Protocol for Real-Time Applications*, RFC 3550. Internet Engineering Task Force, 2003.
 
 [10] Apple Inc., *TN3179, Understanding local network privacy*, Technical Note. Available at developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy.
+
+[11] Icom America Inc., *Connecting the IC-705 to the RS-BA1 Software Using WiFi*, Knowledge Base article. Icom America, 2021. Available from icomamericasupport.zendesk.com.

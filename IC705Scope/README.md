@@ -5,7 +5,9 @@ and waterfall, Icom-style tuning, bands, modes, filters, receiver levels, S-mete
 receive audio, transmit (push to talk with microphone audio), and a keyboard map you
 can customise.
 
-The full user and technical manual, including the protocol descriptions and references, is in `doc/MANUAL.md`.
+![IC705Scope main window](doc/figures/fig14-interface.png)
+
+The full user and technical manual, with figures, protocol descriptions and references, is in `doc/MANUAL.md`. A short overview deck is in `doc/IC705Scope-overview.pptx`; the figures are editable PowerPoint drawings in `doc/figures/figures.pptx` (source script in `doc/figures/source`).
 
 ## Using it
 
@@ -218,6 +220,20 @@ radio's own Access Point mode and join it directly from the iPad or Mac.
 
 ## Build and run
 
+### Get the code from GitHub
+
+The project lives in the `IC705Scope` folder of [github.com/phwl/icomapp](https://github.com/phwl/icomapp) (branch `main`).
+
+- **Download:** on the repository page click **Code ▸ Download ZIP**, then double-click the
+  zip in Finder.
+- **Or clone** (lets you pull updates later):
+  ```
+  git clone https://github.com/phwl/icomapp.git
+  ```
+  or in Xcode use **Source Control ▸ Clone…** and paste the address.
+
+Then open `icomapp/IC705Scope/IC705Scope.xcodeproj` and continue below.
+
 ### Xcode (Mac): iPad, iPad simulator or native Mac app
 
 1. Open `IC705Scope.xcodeproj` in Xcode 16 or later.
@@ -254,6 +270,31 @@ app playground unchanged.
 
 `Info.plist`, the `.xcodeproj`, `IC705ScopeTests` and `scripts` are only for Xcode;
 Swift Playgrounds ignores them.
+
+## How it was made
+
+IC705Scope, its tests, this README, the manual, the figures and the overview deck were
+written by **Claude Opus 5.5** (Anthropic) at the author's direction, in one day
+(13 December 2026, about 9.55 am to 9.25 pm Sydney time). The author set the requirements,
+built every version in Xcode and tested it on an IC-705; Claude had no Swift compiler or
+radio, so faults were diagnosed from the console logs and screenshots the author supplied.
+
+## Acknowledgements and licences
+
+IC705Scope is an independent implementation written in Swift. It contains no code from
+wfview or kappanhang, but both projects made it possible:
+
+- **[wfview](https://gitlab.com/eliggett/wfview)** (GPLv3) was used as the reference for the
+  RS-BA1 network protocol (packet layouts, field offsets, the connection sequence) and for
+  IC-705 facts in its `rigs/IC-705.rig` file (CI-V command list, CTCSS tones, S-meter
+  calibration points). Icom does not publish this protocol; the wfview developers worked it out.
+- **[kappanhang](https://github.com/nonoo/kappanhang)** (MIT) is the source of the 95-entry
+  table Icom uses to encode the user ID and password at login
+  (`Transport/Icom/IcomPasscode.swift`), used under the MIT License, Copyright (c) 2020
+  Norbert Varga HA2NON and Akos Marton ES1AKOS. The licence text is in
+  `LICENSES/kappanhang-MIT.txt`.
+
+Many thanks to both teams.
 
 ## Protocol notes
 

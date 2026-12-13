@@ -1,0 +1,615 @@
+"""Fill the template-derived base deck: title, section breaks, figure slides, interface tour, notes."""
+import copy, json, sys
+from pptx import Presentation
+from pptx.util import Inches, Pt, Emu
+from pptx.dml.color import RGBColor
+from pptx.enum.shapes import MSO_SHAPE
+from pptx.enum.text import PP_ALIGN, MSO_ANCHOR
+from PIL import Image
+
+BASE, FIGS, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
+prs = Presentation(BASE)
+figs = Presentation(FIGS)
+OCHRE = RGBColor(0xE6, 0x46, 0x26)
+REPO_URL = "https://github.com/phwl/icomapp"
+P = "{http://schemas.openxmlformats.org/presentationml/2006/main}"
+A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
+
+
+from lxml import etree
+ARROW_END = etree.fromstring('<a:tailEnd xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" type="triangle" w="med" len="med"/>')
+
+
+def set_text(shape, text):
+    """Replace a text box's text, keeping the formatting of its first run."""
+    tf = shape.text_frame
+    paras = tf.paragraphs
+    first = paras[0]
+    runs = first.runs
+    for p in paras[1:]:
+        p._p.getparent().remove(p._p)
+    if runs:
+        runs[0].text = text
+        for r in runs[1:]:
+            r._r.getparent().remove(r._r)
+    else:
+        first.text = text
+
+
+def set_notes(slide, text):
+    tf = slide.notes_slide.notes_text_frame
+    tf.text = text
+
+
+def next_id(slide):
+    ids = [int(e.get("id")) for e in slide.shapes._spTree.iter() if e.tag.endswith("}cNvPr")]
+    return max(ids + [1]) + 1
+
+
+def transplant(fig_index, slide):
+    """Copy the figure shapes from the figure deck into the slide (same coordinates)."""
+    src = figs.slides[fig_index].shapes._spTree
+    dst = slide.shapes._spTree
+    nid = next_id(slide)
+    for el in list(src):
+        if el.tag in (P + "sp", P + "cxnSp", P + "grpSp", P + "pic"):
+            new = copy.deepcopy(el)
+            for c in new.iter():
+                if c.tag.endswith("}cNvPr"):
+                    c.set("id", str(nid)); nid += 1
+            dst.append(new)
+
+
+def prepare_content(slide, tag, title, lead):
+    keep = {"Top bar", "Section tag", "Title", "Lead"}
+    for sh in list(slide.shapes):
+        if sh.name not in keep:
+            sh._element.getparent().remove(sh._element)
+    for sh in slide.shapes:
+        if sh.name == "Section tag": set_text(sh, tag)
+        elif sh.name == "Title": set_text(sh, title)
+        elif sh.name == "Lead": set_text(sh, lead)
+
+
+def textbox(slide, x, y, w, h, text, size=10, bold=False, color=RGBColor(0, 0, 0), align=PP_ALIGN.LEFT, name=None):
+    tb = slide.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(h))
+    if name: tb.name = name
+    tf = tb.text_frame
+    tf.word_wrap = True
+    tf.margin_left = tf.margin_right = Emu(36576)
+    tf.margin_top = tf.margin_bottom = Emu(18288)
+    tf.vertical_anchor = MSO_ANCHOR.MIDDLE
+    p = tf.paragraphs[0]
+    p.alignment = align
+    r = p.add_run(); r.text = text
+    r.font.size = Pt(size); r.font.bold = bold; r.font.name = "Arial"; r.font.color.rgb = color
+    return tb
+
+
+def marker(slide, cx, cy, d, n, name):
+    s = slide.shapes.add_shape(MSO_SHAPE.OVAL, Inches(cx - d / 2), Inches(cy - d / 2), Inches(d), Inches(d))
+    s.shadow.inherit = False
+    s.name = name
+    s.fill.solid(); s.fill.fore_color.rgb = OCHRE
+    s.line.color.rgb = RGBColor(0xFF, 0xFF, 0xFF); s.line.width = Pt(0.75)
+    tf = s.text_frame
+    tf.margin_left = tf.margin_right = 0; tf.margin_top = tf.margin_bottom = 0
+    tf.vertical_anchor = MSO_ANCHOR.MIDDLE
+    p = tf.paragraphs[0]; p.alignment = PP_ALIGN.CENTER
+    r = p.add_run(); r.text = str(n)
+    r.font.size = Pt(9 if n < 10 else 8); r.font.bold = True; r.font.name = "Arial"
+    r.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
+
+
+slides = list(prs.slides)
+
+# No school names or university logo: drop the logo from the layout the slides use.
+for layout in prs.slide_layouts:
+    if layout.name == "Title Slide":
+        for sh in list(layout.shapes):
+            if sh.name == "Freeform 5":
+                sh._element.getparent().remove(sh._element)
+
+# ---- Title slide: text, and the app screenshot in place of the template picture
+t = slides[0]
+for sh in list(t.shapes):
+    if sh.name == "TextBox 2":          # school names
+        sh._element.getparent().remove(sh._element)
+    elif sh.name == "TextBox 3":
+        set_text(sh, "IC705Scope: Wi-Fi Control and Waterfall Display for the Icom IC-705")
+    elif sh.name == "TextBox 4":
+        set_text(sh, "December 2026")
+    elif sh.name == "TextBox 6":
+        tf = sh.text_frame
+        tf.text = ""
+        r = tf.paragraphs[0].add_run(); r.text = "github.com/phwl/icomapp"
+        r.font.size = Pt(12); r.font.name = "Arial"; r.font.color.rgb = OCHRE
+        r.hyperlink.address = REPO_URL
+    elif sh.shape_type == 13:  # the template photograph
+        x, y, w, h = sh.left, sh.top, sh.width, sh.height
+        sh._element.getparent().remove(sh._element)
+img = Image.open("ui.png")
+pic = t.shapes.add_picture("ui.png", x, y, w, h)
+pic.name = "App screenshot"
+# Crop the screenshot to the slide's portrait frame, keeping the left side (frequency, bands, meters, scope).
+frame_ratio = w / h
+img_ratio = img.width / img.height
+keep_w = frame_ratio / img_ratio
+pic.crop_left = 0.0
+pic.crop_right = 1 - keep_w
+set_notes(t, "This presentation describes IC705Scope, an application for the iPad and the Mac that provides Wi-Fi control "
+             "and a waterfall display for the Icom IC-705. It covers the network protocol through which the radio is reached, "
+             "the organisation of the software, and the installation of the application from GitHub. The picture shows "
+             "the main window of the application on the Mac.")
+
+# ---- Section breaks
+breaks = {1: ("Introduction", "This section introduces the application and its main window."),
+          4: ("Protocol", "This section describes the two protocols through which the radio is reached, namely Icom's RS-BA1 "
+                          "session protocol over UDP and the CI-V command protocol carried within it."),
+          12: ("Software", "This section describes the organisation of the software and the paths taken by commands and audio."),
+          18: ("Installation", "This section describes the organisation of the repository, the installation of the application and the settings required on the radio."),
+          22: ("Development", "This section records how the application was developed and the time that the work required.")}
+for i, (name, note) in breaks.items():
+    s = slides[i]
+    for sh in s.placeholders:
+        if sh.placeholder_format.idx == 18:
+            sh.text_frame.text = name
+    set_notes(s, note)
+
+# ---- Content slides: (slide index, figure index or None, tag, title, lead, notes)
+content = [
+ (2, 0, "Introduction", "System Overview",
+  "The application and the radio exchange three UDP streams over the radio's Wi-Fi interface.",
+  "IC705Scope controls an Icom IC-705 over its wireless network interface and displays the band scope as a spectrum and a "
+  "waterfall. The radio contains a server for Icom's RS-BA1 remote control protocol, and the application communicates with "
+  "that server over three UDP streams. The control stream carries the login and the negotiation of the other streams, the "
+  "CI-V stream carries commands, replies and scope data, and the audio stream carries received and transmitted audio. The "
+  "radio may either join an existing network or act as an access point itself, in which case its address is fixed at "
+  "192.168.59.1."),
+ (3, None, "Introduction", "The Main Window",
+  "All controls share one window, with the radio settings above and the scope below.",
+  "The main window is shown as it appears on the Mac during reception on the two-metre band, and the numbered regions follow "
+  "the window from top to bottom. The connection bar holds the address, user identifier and password of the radio. The "
+  "frequency is displayed in the Icom manner, the marker above the digits indicating the tuning step, and it is followed by "
+  "the RIT control, the repeater settings, the DATA switch and the mode. The receiver rows contain the S-meter, the filters, "
+  "the receiver functions and the gain controls, and the transmit row contains the PTT button, the power and microphone "
+  "levels and the transmit meters. The lower half is occupied by the scope controls, the spectrum and the waterfall, in which "
+  "the red line marks the tuned frequency. In the example, a repeater output near 146.875 MHz is received at S5, with a "
+  "600 kHz negative offset set for transmission."),
+ (5, 1, "Protocol", "Protocol Stack",
+  "CI-V frames are carried inside Icom's RS-BA1 session protocol, which runs over UDP.",
+  "The IC-705 is commanded through CI-V, a byte-oriented protocol that Icom documents for each radio. Over a network, CI-V "
+  "frames are not sent as bare datagrams but are carried inside the session protocol of RS-BA1, which also provides "
+  "authentication, sequence numbering, keepalive and audio. That session protocol has not been published by Icom, and its "
+  "structure is known from the open-source wfview and kappanhang projects. The implementation in IC705Scope follows wfview "
+  "and is built on Apple's Network framework."),
+ (6, 2, "Protocol", "Connection Sequence",
+  "Each stream opens with a handshake, and the control stream then carries the login.",
+  "Each of the three streams is established by the same short exchange of probe and readiness packets, after which the "
+  "control stream carries the login and the negotiation of the other two streams. The hexadecimal numbers on the arrows "
+  "identify the packets, but they are of two different kinds. The values 03, 04 and 06 on the first four lines are packet "
+  "types, read from the type field of the common header described on the next slide. These handshake packets consist of "
+  "the header alone, so the type is all that distinguishes them. The values written with the prefix 0x are packet lengths "
+  "in bytes. Thus 0x80 is the 128-byte login packet, 0x60 its 96-byte reply, 0x40 the 64-byte token packet, 0xA8 the "
+  "168-byte capabilities packet for a single radio, 0x90 the 144-byte connection information packet and 0x50 the 80-byte "
+  "status packet. All of these carry the same type, 00 for data, so the type cannot tell them apart, and both wfview and "
+  "IC705Scope recognise them by their length instead. The last line carries no number because it represents the whole "
+  "handshake repeated on the CI-V and audio ports rather than a single packet. The pings, idle packets and retransmission "
+  "requests that run alongside throughout the session are omitted for clarity. In the login, the user identifier and "
+  "password are sent in an obfuscated form, and the radio replies with a token that is renewed every minute. The status "
+  "reply gives the ports of the CI-V and audio streams, which are then opened in the same way."),
+ (7, 3, "Protocol", "Packet Header",
+  "Every packet begins with the same 16-byte header.",
+  "Every packet on every stream begins with a sixteen-byte header holding the total length, the packet type, a sequence "
+  "number and the identifiers of the sending and receiving streams. All fields are little-endian. Most packet kinds can also "
+  "be recognised from their length alone, a property that the implementation relies on throughout. The seven packet types "
+  "shown account for the whole of the session layer, and in data packets the payload follows the header."),
+ (8, 4, "Protocol", "Keepalive and Loss Recovery",
+  "Lost packets are detected from gaps in the sequence numbers and requested again.",
+  "Since UDP gives no guarantee of delivery, the session layer detects lost packets from gaps in the sequence numbers. In the "
+  "example, packet 43 fails to arrive, the gap is noticed when packet 44 is received, and a retransmission request of type 01 "
+  "is sent, after which the radio repeats the packet. Requests are repeated every 0.1 s and abandoned after four attempts. "
+  "Pings are exchanged every half second, an idle packet is sent whenever nothing else has been sent for 0.1 s, and a stream "
+  "that falls silent for ten seconds is treated as lost."),
+ (9, 5, "Protocol", "CI-V Frames",
+  "Commands and replies use Icom's CI-V format, with numbers in binary coded decimal.",
+  "A CI-V frame begins with two FE bytes and ends with FD. Between them are the address of the receiving device, the address "
+  "of the sender, a command, an optional subcommand and the data. Numbers are sent in binary coded decimal, so that the "
+  "frequency 14.074 000 MHz becomes the five bytes 00 40 07 14 00, the least significant pair of digits being sent first. The "
+  "radio acknowledges a setting with FB or refuses it with FA, and changes made at its front panel are announced unprompted "
+  "to the broadcast address."),
+ (11, 6, "Protocol", "Scope Data",
+  "The radio computes the spectrum, and the application assigns colours to each sweep.",
+  "The spectrum is computed inside the radio, and the application receives the finished sweeps as CI-V frames with command "
+  "27 00. Over the network each sweep arrives as a single part of 475 points, each an amplitude between 0 and 160. The sweeps "
+  "are assembled and passed to the renderer, which maps amplitude to colour according to the floor and contrast settings and "
+  "the selected palette. A steady carrier appears in the waterfall as a vertical line and a voice signal as a ragged band. The "
+  "Pause control freezes the display without interrupting the radio."),
+ (14, 7, "Software", "Software Layers",
+  "The code is divided into four layers, each depending only on the layer below.",
+  "The software is divided into four layers. The transport layer implements the network protocol, the codec layer translates "
+  "between commands and CI-V bytes, the radio-control layer keeps the model of the state of the radio and schedules commands, "
+  "and the graphical layer presents that state. Each layer depends only on the layer immediately beneath it, and a script in "
+  "the repository checks that rule. A different link, such as Bluetooth, or a different Icom radio could therefore be "
+  "supported by changes confined to a single layer."),
+ (15, 8, "Software", "Path of a Command",
+  "A tuning step passes down through the layers to the radio, and the reply returns the same way.",
+  "The path of a single tuning step is traced from the key press to the radio and back. The new frequency is displayed at "
+  "once, and the command is placed on a queue that keeps only one command in flight, so that the radio is not overrun. The "
+  "codec turns the command into a CI-V frame, which the network link sends on the CI-V stream. Replies and unprompted reports "
+  "return through the frame parser and the codec to the state model, from which the display is redrawn. Frequency reports "
+  "that arrive within 0.8 s of a change made by the application are disregarded, so that holding a key steps the frequency "
+  "evenly."),
+ (16, 9, "Software", "Audio Paths",
+  "Audio travels in both directions as 16-bit PCM at 8 kHz.",
+  "Received audio is requested as 16-bit linear PCM at 8 kHz, which is sufficient for speech and for Morse. A jitter buffer of "
+  "0.15 s absorbs the variation in arrival times over Wi-Fi, and any backlog beyond 0.5 s is discarded so that the audio "
+  "remains close to real time. For transmission, the microphone signal is converted to the same format and sent in blocks of "
+  "20 ms. The radio uses this audio only when its MOD input settings, DATA OFF MOD and DATA MOD, are set to WLAN."),
+ (17, 10, "Software", "Transmit Safeguards",
+  "Transmission is disabled by default and is released under several conditions.",
+  "Transmission remains disabled until the TX switch is enabled, and microphone access is requested at the first use. The "
+  "transmitter is keyed with the CI-V command 1C 00 01 and released with 1C 00 00, which is sent twice in case one copy is "
+  "lost. The transmitter is also released after 180 s, when the application ceases to be active, when the connection fails, "
+  "and when the radio refuses the command or reports that it has returned to receive. While the radio is transmitting, the "
+  "window frame, the frequency digits and a TX badge are shown in red."),
+ (20, 11, "Installation", "Installation from GitHub",
+  "The source is available from github.com/phwl/icomapp and builds with Xcode or Swift Playgrounds.",
+  "The source is published in the GitHub repository phwl/icomapp, where the project is held in the folder IC705Scope. It may "
+  "be downloaded as a ZIP archive or cloned, and it is built with Xcode 16 or later once a development team has been chosen "
+  "for signing. A free Apple account is sufficient. The application runs on iPadOS 17 and macOS 14 or later, and the unit "
+  "tests run without a radio. The same Swift files can also be used in Swift Playgrounds. Since the radio serves only one "
+  "client at a time, any other client must be closed before the first connection."),
+ (21, 12, "Installation", "Radio Settings",
+  "Four groups of settings on the IC-705 are required before the first connection.",
+  "Four groups of settings are required on the IC-705. Network control must be enabled under the remote settings, and a user "
+  "identifier and password must be defined. The MOD input settings must select WLAN, since otherwise the audio sent from the "
+  "application is ignored. The CI-V address should remain at its default of A4, and CI-V Transceive allows changes at the "
+  "front panel to appear at once. The connection type determines the address of the radio, which is fixed at 192.168.59.1 in "
+  "access point mode. Changes to the network settings take effect when the radio is restarted."),
+]
+
+callouts = json.load(open("callouts.json"))
+legend = ["Connection bar", "Frequency and tuning step", "RIT offset", "Repeater shift and DATA", "Mode",
+          "Bands and volume", "S-meter and filters", "P.AMP, ATT, AGC, NB, NR", "AF, RF and SQL levels",
+          "Transmit controls and meters", "Scope mode, span, level, speed", "Pause and waterfall display",
+          "Spectrum, waterfall, tuned frequency"]
+
+for idx, fig, tag, title, lead, notes in content:
+    s = slides[idx]
+    prepare_content(s, tag, title, lead)
+    if fig is not None:
+        transplant(fig, s)
+    else:
+        # Interface tour: screenshot with numbered markers and a key, in the template's card style.
+        img = Image.open("ui.png")
+        ih = 3.0
+        iw = ih * img.width / img.height
+        x0, y0 = 0.61, 1.38
+        p = s.shapes.add_picture("ui.png", Inches(x0), Inches(y0), Inches(iw), Inches(ih))
+        p.name = "Main window"
+        for k, (u, v) in callouts.items():
+            marker(s, x0 + u * iw, y0 + v * ih, 0.19, int(k), f"Marker {k}")
+        kx, ky = x0 + iw + 0.3, y0
+        card = s.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(kx), Inches(ky), Inches(9.39 - kx), Inches(ih))
+        card.name = "Key card"; card.adjustments[0] = 0.04; card.shadow.inherit = False
+        card.fill.solid(); card.fill.fore_color.rgb = RGBColor(0xF2, 0xF2, 0xF2); card.line.fill.background()
+        step = (ih - 0.2) / len(legend)
+        for i, text in enumerate(legend, start=1):
+            cy = ky + 0.1 + (i - 0.5) * step
+            marker(s, kx + 0.22, cy, 0.19, i, f"Key marker {i}")
+            textbox(s, kx + 0.38, cy - step / 2, 9.39 - kx - 0.45, step, text, size=10, name=f"Key {i}")
+    set_notes(s, notes)
+
+# ---- CI-V command groups (slide 11)
+GROUPS = [
+    ("00 01 03 04 05 06", "Frequency and mode", "Read, set and report the operating frequency and mode", True),
+    ("25 26", "Other VFO", "Frequency and mode of either VFO without switching", False),
+    ("07 08", "VFO and memory selection", "VFO A or B, A = B, swap, memory mode and group", False),
+    ("09 0A 0B", "Memory channels", "Write, recall to the VFO and clear; contents through 1A 00", False),
+    ("0D 0F", "Duplex and split", "Repeater offset, simplex, DUP−, DUP+ and split", True),
+    ("0E 10", "Scan and tuning step", "Start and stop scans, set the dial step", False),
+    ("11 21", "Attenuator and RIT", "20 dB attenuator, RIT offset and RIT on/off", True),
+    ("14", "Levels (19)", "AF, RF, SQL, RF power, mic gain, NR, PBT, CW pitch", True),
+    ("15", "Meters (10)", "S-meter, squelch state, power, SWR, ALC, COMP, Vd, Id", True),
+    ("16", "Function switches (19)", "Preamp, AGC, NB, NR, notch, tone, TSQL, VOX", True),
+    ("1B", "Tones and codes", "Tone and TSQL frequencies, DTCS and CSQL codes", True),
+    ("1A", "Settings", "Band stacking, filter width, menu items (1A 05), DATA mode (1A 06)", True),
+    ("1C 17 28", "Transmit", "PTT, antenna tuner, TX frequency, CW and voice messages", True),
+    ("27", "Scope (16)", "Waveform data, mode, span, edges, reference, speed", True),
+    ("18 19 13", "Radio", "Power on/off, transceiver ID, speech announcement", False),
+    ("FB FA", "Replies", "Acknowledgement (OK) or refusal (NG) of a set command", True),
+]
+cs = slides[10]
+prepare_content(cs, "Protocol", "CI-V Command Groups",
+                "The commands are grouped by their first byte; ochre marks those used by IC705Scope.")
+cols, rows = 4, 4
+x0, y0, gw, gh, gap = 0.61, 1.36, 8.78, 3.6, 0.1
+cw, ch = (gw - (cols - 1) * gap) / cols, (gh - (rows - 1) * gap) / rows
+GREY = RGBColor(0x8C, 0x8C, 0x8C)
+for i, (codes, name, desc, used) in enumerate(GROUPS):
+    c, r = i % cols, i // cols
+    x, y = x0 + c * (cw + gap), y0 + r * (ch + gap)
+    card = cs.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(x), Inches(y), Inches(cw), Inches(ch))
+    card.name = f"Group {i + 1}"; card.adjustments[0] = 0.08; card.shadow.inherit = False
+    card.fill.solid(); card.fill.fore_color.rgb = RGBColor(0xF2, 0xF2, 0xF2); card.line.fill.background()
+    chip_w = 0.12 + 0.235 * len(codes.split())
+    chip = cs.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(x + 0.08), Inches(y + 0.08), Inches(chip_w), Inches(0.22))
+    chip.name = f"Group {i + 1} codes"; chip.adjustments[0] = 0.3; chip.shadow.inherit = False
+    chip.fill.solid(); chip.fill.fore_color.rgb = OCHRE if used else GREY; chip.line.fill.background()
+    tf = chip.text_frame; tf.margin_left = tf.margin_right = Emu(18288); tf.margin_top = tf.margin_bottom = 0
+    tf.vertical_anchor = MSO_ANCHOR.MIDDLE
+    pr = tf.paragraphs[0]; pr.alignment = PP_ALIGN.CENTER
+    run = pr.add_run(); run.text = codes
+    run.font.size = Pt(9); run.font.bold = True; run.font.name = "Courier New"; run.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
+    textbox(cs, x + 0.06, y + 0.31, cw - 0.12, 0.22, name, size=10.5, bold=True, name=f"Group {i + 1} name")
+    tb = textbox(cs, x + 0.06, y + 0.5, cw - 0.12, ch - 0.53, desc, size=9, color=RGBColor(0x40, 0x40, 0x40),
+                 name=f"Group {i + 1} description")
+    tb.text_frame.vertical_anchor = MSO_ANCHOR.TOP
+set_notes(cs, "CI-V commands are identified by their first byte, and many groups use a second byte to select an item "
+    "within the group. The slide summarises the commands of the IC-705 as listed in Icom's CI-V reference guide and in the "
+    "IC-705 definition file of wfview, which together describe about 140 commands. The groups in ochre are used by "
+    "IC705Scope, and those in grey are available but not yet used. The simplest commands read or set a single value, such "
+    "as the frequency through 03 and 05. The larger groups behave as tables: 14 holds nineteen continuously variable "
+    "levels, 15 holds ten meters, 16 holds nineteen on and off functions, and 27 holds the sixteen scope settings together "
+    "with the waveform data. The group 1A is the most varied, since it gives access to memory contents, band stacking "
+    "registers and filter widths, and its subcommand 05 reaches almost every item of the set mode menu by number, which "
+    "is how the MOD input is set to WLAN. Commands 00 and 01 are sent by the radio without a request whenever the dial or "
+    "mode changes, and FB and FA are the replies that confirm or refuse a setting. Further commands for D-STAR and GPS data "
+    "are documented in the reference guide but are omitted here.")
+
+# ---- Implementation in Swift (slide 14): figures, chart of code per layer, frameworks
+from pptx.chart.data import CategoryChartData
+from pptx.enum.chart import XL_CHART_TYPE, XL_LABEL_POSITION
+sw = slides[13]
+prepare_content(sw, "Software", "Implementation in Swift",
+                "The application is written entirely in Swift and SwiftUI, with no third-party packages.")
+stats = [("4,700", "lines of Swift code"), ("46", "source files in four layers"), ("32", "unit tests, run without a radio")]
+for i, (num, label) in enumerate(stats):
+    y = 1.42 + i * 0.86
+    card = sw.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(0.61), Inches(y), Inches(2.75), Inches(0.76))
+    card.name = f"Stat {i + 1}"; card.adjustments[0] = 0.08
+    card.fill.solid(); card.fill.fore_color.rgb = RGBColor(0xF2, 0xF2, 0xF2); card.line.fill.background()
+    textbox(sw, 0.7, y + 0.04, 1.2, 0.68, num, size=24, bold=True, color=OCHRE, name=f"Stat {i + 1} value")
+    textbox(sw, 1.85, y + 0.04, 1.48, 0.68, label, size=10.5, name=f"Stat {i + 1} label")
+cd = CategoryChartData()
+cd.categories = ["Graphical interface", "Transport", "Radio control", "CI-V codec"]
+cd.add_series("Lines of code", (2214, 1140, 802, 549))
+gf = sw.shapes.add_chart(XL_CHART_TYPE.BAR_CLUSTERED, Inches(3.6), Inches(1.36), Inches(5.79), Inches(2.6), cd)
+gf.name = "Code per layer"
+ch = gf.chart
+ch.has_legend = False
+ch.has_title = True
+ch.chart_title.text_frame.text = "Lines of code per layer"
+tr = ch.chart_title.text_frame.paragraphs[0].runs[0]
+tr.font.size = Pt(11); tr.font.bold = True; tr.font.name = "Arial"; tr.font.color.rgb = RGBColor(0x40, 0x40, 0x40)
+plot = ch.plots[0]; plot.gap_width = 60; plot.has_data_labels = True
+dl = plot.data_labels; dl.position = XL_LABEL_POSITION.OUTSIDE_END; dl.number_format = "#,##0"; dl.number_format_is_linked = False
+dl.font.size = Pt(10); dl.font.name = "Arial"; dl.font.color.rgb = RGBColor(0x40, 0x40, 0x40)
+ser = plot.series[0]; ser.format.fill.solid(); ser.format.fill.fore_color.rgb = OCHRE
+cat = ch.category_axis; cat.reverse_order = True; cat.tick_labels.font.size = Pt(10); cat.tick_labels.font.name = "Arial"
+cat.format.line.color.rgb = RGBColor(0xBF, 0xBF, 0xBF); cat.has_major_gridlines = False
+val = ch.value_axis; val.visible = False; val.has_major_gridlines = False; val.maximum_scale = 2600
+# Frameworks and platforms
+chips = ["SwiftUI", "Network", "AVFoundation", "Security (Keychain)", "Foundation"]
+textbox(sw, 3.6, 4.04, 1.1, 0.26, "Frameworks", size=10, bold=True, color=RGBColor(0x59, 0x59, 0x59), name="Frameworks label")
+x = 4.72
+for c in chips:
+    w = 0.14 + 0.064 * len(c)
+    chip = sw.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(x), Inches(4.06), Inches(w), Inches(0.24))
+    chip.name = f"Framework {c}"; chip.adjustments[0] = 0.3
+    chip.fill.solid(); chip.fill.fore_color.rgb = RGBColor(0xF2, 0xF2, 0xF2); chip.line.fill.background()
+    tf = chip.text_frame; tf.margin_left = tf.margin_right = Emu(18288); tf.margin_top = tf.margin_bottom = 0
+    tf.vertical_anchor = MSO_ANCHOR.MIDDLE
+    pr = tf.paragraphs[0]; pr.alignment = PP_ALIGN.CENTER
+    r = pr.add_run(); r.text = c; r.font.size = Pt(9.5); r.font.name = "Arial"; r.font.color.rgb = RGBColor(0, 0, 0)
+    x += w + 0.06
+textbox(sw, 3.6, 4.36, 5.79, 0.26,
+        "One multiplatform target for iPadOS 17 and macOS 14, also usable in Swift Playgrounds",
+        size=10, color=RGBColor(0x59, 0x59, 0x59), name="Platforms")
+set_notes(sw, "IC705Scope is written entirely in Swift, with the user interface in SwiftUI, and it depends on no "
+    "third-party packages. The network protocol is built on Apple's Network framework, audio on AVFoundation, and the "
+    "password is held in the system keychain through the Security framework. The source amounts to about 6,000 lines in "
+    "46 files, of which about 4,700 are code and the remainder comments and blank lines, and it defines some 110 types. "
+    "The chart gives the code in each of the four layers. The graphical interface is the largest, since it holds the views, "
+    "the keyboard map and the audio playback and capture, while the codec layer is the smallest because it consists only "
+    "of pure functions that translate between commands and bytes. All radio state and all interface updates are confined "
+    "to the main actor, network input is handled on a background queue, and the code compiles under the strict concurrency "
+    "checking of Swift 6 as well as under Swift 5. A single multiplatform target builds the application for the iPad and "
+    "for the Mac, and the same files can be opened in Swift Playgrounds. Thirty-two unit tests cover the codec, the packet "
+    "formats and the tuning logic, several of them using packets captured from a real IC-705, and none of them requires a "
+    "radio.")
+
+GREY_TXT = RGBColor(0x40, 0x40, 0x40)
+
+
+def card(slide, x, y, w, h, name):
+    c = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(x), Inches(y), Inches(w), Inches(h))
+    c.name = name; c.adjustments[0] = 0.05
+    c.fill.solid(); c.fill.fore_color.rgb = RGBColor(0xF2, 0xF2, 0xF2); c.line.fill.background()
+    return c
+
+
+def lines_box(slide, x, y, w, h, rows, name):
+    """Text box of (text, size, bold, colour, font) rows, one paragraph each."""
+    tb = slide.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(h)); tb.name = name
+    tf = tb.text_frame; tf.word_wrap = True
+    tf.margin_left = tf.margin_right = Emu(36576); tf.margin_top = tf.margin_bottom = Emu(18288)
+    for i, (text, size, bold, color, font) in enumerate(rows):
+        para = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
+        para.space_after = Pt(2)
+        r = para.add_run(); r.text = text
+        r.font.size = Pt(size); r.font.bold = bold; r.font.name = font or "Arial"; r.font.color.rgb = color
+    return tb
+
+
+def link_lead(slide, before, url_text, after=""):
+    """Rewrite the Lead so that the repository address is a live link."""
+    for sh in slide.shapes:
+        if sh.name == "Lead":
+            para = sh.text_frame.paragraphs[0]
+            proto = para.runs[0]
+            size, color = proto.font.size, RGBColor(0, 0, 0)
+            for r in list(para.runs):
+                r._r.getparent().remove(r._r)
+            for text, link in ((before, False), (url_text, True), (after, False)):
+                if not text: continue
+                r = para.add_run(); r.text = text
+                r.font.size = size; r.font.name = "Arial"
+                r.font.color.rgb = OCHRE if link else color
+                if link: r.hyperlink.address = REPO_URL
+
+
+# ---- Repository organisation (slide 20)
+rp = slides[19]
+prepare_content(rp, "Installation", "Repository Organisation", "")
+link_lead(rp, "The repository ", "github.com/phwl/icomapp", " holds the project in a single folder, IC705Scope.")
+groups = [
+    ("Source code", [("IC705Scope/App", "entry point"), ("IC705Scope/Transport", "RS-BA1 protocol over UDP"),
+                     ("IC705Scope/CIV", "CI-V codec"), ("IC705Scope/Radio", "radio control and state"),
+                     ("IC705Scope/GUI", "SwiftUI views, audio, keys")]),
+    ("Project and tests", [("IC705Scope.xcodeproj", "Xcode project, one target"), ("Info.plist", "permission texts"),
+                           ("IC705ScopeTests", "32 unit tests")]),
+    ("Documentation", [("README.md", "overview and quick start"), ("doc/MANUAL.md", "user and technical manual"),
+                       ("doc/IC705Scope-overview.pptx", "this presentation"), ("doc/figures", "figures and their source")]),
+    ("Tools and licences", [("scripts/check-layers.sh", "layer boundary check"),
+                            ("scripts/check-brackets.py", "bracket balance check"),
+                            ("LICENSES", "third-party licence texts")]),
+]
+pos = [(0.61, 1.38, 4.3, 1.62), (5.09, 1.38, 4.3, 1.62), (0.61, 3.1, 4.3, 1.62), (5.09, 3.1, 4.3, 1.62)]
+for gi, ((title, items), (x, y, w, h)) in enumerate(zip(groups, pos), start=1):
+    card(rp, x, y, w, h, f"Folder group {gi}")
+    rows = [(title, 11, True, RGBColor(0, 0, 0), None)]
+    for path, desc in items:
+        rows.append((path, 9.5, True, OCHRE, "Courier New"))
+        rows[-1] = (path + "   ", 9.5, True, OCHRE, "Courier New")
+    tb = lines_box(rp, x + 0.12, y + 0.08, w - 0.24, h - 0.12, [rows[0]], f"Folder group {gi} text")
+    tf = tb.text_frame
+    for path, desc in items:
+        para = tf.add_paragraph(); para.space_after = Pt(1)
+        r1 = para.add_run(); r1.text = path
+        r1.font.size = Pt(9.5); r1.font.bold = True; r1.font.name = "Courier New"; r1.font.color.rgb = OCHRE
+        r2 = para.add_run(); r2.text = "   " + desc
+        r2.font.size = Pt(9.5); r2.font.name = "Arial"; r2.font.color.rgb = GREY_TXT
+set_notes(rp, "The source is published at github.com/phwl/icomapp, where everything is held in a single folder named "
+    "IC705Scope. The Swift source is divided into one folder per layer, matching the architecture described earlier, so "
+    "that the transport, codec, radio-control and interface code can each be found and changed in one place. The Xcode "
+    "project builds the application from these folders through a single multiplatform target, and the unit tests are held "
+    "in a separate folder that only Xcode uses. The documentation comprises the README, the manual and this presentation, "
+    "and the figures are kept both as images and as editable PowerPoint drawings, together with the scripts that generate "
+    "them. Two small scripts check the layer boundaries and the balance of brackets without requiring Xcode, and the "
+    "licence text for the password table taken from kappanhang is kept in the LICENSES folder.")
+
+# Install slide: make the address a live link
+link_lead(slides[20], "The source is available from ", "github.com/phwl/icomapp", " and builds with Xcode or Swift Playgrounds.")
+
+# ---- Development with Claude (slide 24)
+dv = slides[23]
+prepare_content(dv, "Development", "Development with Claude",
+                "Claude wrote the code and the documentation at the author's direction.")
+cols = [
+    ("The author", [
+        "Set the requirements and made the design decisions",
+        "Built every version in Xcode and tested it on an IC-705",
+        "Supplied console logs, stack traces and screenshots",
+        "Provided the wfview source and the slide template"]),
+    ("Claude (Opus 5.5)", [
+        "Wrote the Swift source, unit tests and check scripts",
+        "Verified the protocol against wfview and kappanhang",
+        "Diagnosed faults from the logs and corrected the code",
+        "Wrote the README and manual, drew the figures and built these slides"]),
+]
+for ci, (title, items) in enumerate(cols):
+    x = 0.61 + ci * 4.48
+    card(dv, x, 1.38, 4.3, 1.62, f"Role {ci + 1}")
+    rows = [(title, 12, True, OCHRE if ci else RGBColor(0, 0, 0), None)] + [("• " + t, 10, False, GREY_TXT, None) for t in items]
+    lines_box(dv, x + 0.12, 1.45, 4.06, 1.5, rows, f"Role {ci + 1} text")
+# Iteration loop
+loop = ["Request", "Code from Claude", "Build and test in Xcode", "Log or screenshot", "Fix from Claude"]
+lx = 0.61
+for i, t in enumerate(loop):
+    w = 1.55
+    chip = dv.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(lx), Inches(3.25), Inches(w), Inches(0.42))
+    chip.name = f"Loop {i + 1}"; chip.adjustments[0] = 0.2
+    chip.fill.solid(); chip.fill.fore_color.rgb = OCHRE if i % 2 else RGBColor(0x41, 0x41, 0x41); chip.line.fill.background()
+    tf = chip.text_frame; tf.margin_left = tf.margin_right = Emu(18288); tf.vertical_anchor = MSO_ANCHOR.MIDDLE
+    pr = tf.paragraphs[0]; pr.alignment = PP_ALIGN.CENTER
+    r = pr.add_run(); r.text = t; r.font.size = Pt(9.5); r.font.bold = True; r.font.name = "Arial"; r.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
+    if i < len(loop) - 1:
+        ln = dv.shapes.add_connector(1, Inches(lx + w + 0.02), Inches(3.46), Inches(lx + w + 0.2), Inches(3.46))
+        ln.name = f"Loop arrow {i + 1}"; ln.line.color.rgb = RGBColor(0x8C, 0x8C, 0x8C); ln.line.width = Pt(1.25)
+        ln.line._get_or_add_ln().append(copy.deepcopy(ARROW_END))
+    lx += w + 0.22
+textbox(dv, 0.61, 3.78, 8.78, 0.3,
+        "Claude had no Swift compiler or radio, so every build and every test on the air was carried out by the author.",
+        size=10, color=RGBColor(0x59, 0x59, 0x59), name="Limitation")
+set_notes(dv, "The application, its tests, the README, the manual, the figures and this presentation were written by Claude, "
+    "the AI model developed by Anthropic, working as Claude Opus 5.5 in the Claude app with a Linux workspace for running "
+    "scripts and checking files. The author set the requirements, chose between the options that Claude proposed, and "
+    "supplied the material that Claude could not obtain for itself, namely the wfview source, the presentation template "
+    "and every observation of the real radio. The work proceeded as a loop. A request led to new code, the author built it "
+    "in Xcode and tried it on the IC-705, and any failure was returned as a console log, a stack trace or a screenshot, "
+    "from which Claude identified the fault and corrected it. Claude had no Swift compiler and no access to the radio, so "
+    "its own checks were limited to Python models of the arithmetic, scripts that verify brackets and layer boundaries, "
+    "and comparison with the open-source implementations. Faults such as the lost login replies, the dropped audio stream, "
+    "the interface hang and the transmit audio were therefore found on the air and fixed from the evidence that the author "
+    "supplied.")
+
+# ---- Development time (slide 25)
+dt = slides[24]
+prepare_content(dt, "Development", "Development Time",
+                "The work, from first request to this presentation, took place on 13 December 2026.")
+stats = [("1 day", "from first request to working transmit"), ("≈11½ h", "elapsed, 09:55 to 21:25 AEDT"),
+         ("13", "logs, screenshots and files supplied")]
+for i, (num, label) in enumerate(stats):
+    x = 0.61 + i * 2.96
+    card(dt, x, 1.38, 2.8, 0.72, f"Time stat {i + 1}")
+    textbox(dt, x + 0.08, 1.42, 1.25, 0.64, num, size=22, bold=True, color=OCHRE, name=f"Time stat {i + 1} value")
+    textbox(dt, x + 1.3, 1.42, 1.45, 0.64, label, size=10, name=f"Time stat {i + 1} label")
+# Timeline, times in the labels, labels on four rows to keep them apart
+t0, t1, ax0, ax1, ay = 9.5, 21.4, 0.9, 9.1, 3.3
+def tx(h): return ax0 + (h - t0) / (t1 - t0) * (ax1 - ax0)
+axis = dt.shapes.add_connector(1, Inches(ax0), Inches(ay), Inches(ax1), Inches(ay))
+axis.name = "Timeline"; axis.line.color.rgb = RGBColor(0xBF, 0xBF, 0xBF); axis.line.width = Pt(2)
+events = [
+    (9.92, "09:55  First request, research", 1), (11.38, "11:23  wfview source received", -1),
+    (12.0, "12:00  First source files", 2), (16.0, "16:00  Login and link fixed", -1),
+    (16.83, "16:50  Tuning, bands, axis", 1), (17.75, "17:45  Interface hang fixed", -2),
+    (18.08, "18:05  Pause, first manual", 2), (19.6, "19:35  Transmit working", -1),
+    (20.08, "20:05  Receiver controls, duplex", 1), (20.5, "20:30  Access point mode", -2),
+    (20.75, "20:45  Figures, deck, template", 2),
+]
+offset = {1: -0.52, 2: -0.95, -1: 0.16, -2: 0.58}
+for i, (h, label, level) in enumerate(events, start=1):
+    x = tx(h)
+    ty = ay + offset[level]
+    y_from = ay - 0.1 if level > 0 else ay + 0.1
+    y_to = ty + 0.4 if level > 0 else ty
+    tick = dt.shapes.add_connector(1, Inches(x), Inches(min(y_from, y_to)), Inches(x), Inches(max(y_from, y_to)))
+    tick.name = f"Event {i} tick"; tick.line.color.rgb = RGBColor(0xBF, 0xBF, 0xBF); tick.line.width = Pt(0.75)
+    marker(dt, x, ay, 0.2, i, f"Event {i}")
+    textbox(dt, x - 0.68, ty, 1.36, 0.4, label, size=8.5, color=GREY_TXT, align=PP_ALIGN.CENTER, name=f"Event {i} label")
+textbox(dt, 0.61, 4.42, 8.78, 0.28,
+        "Elapsed time includes the author's building and testing on the radio, so it overstates the time spent writing code.",
+        size=10, color=RGBColor(0x59, 0x59, 0x59), name="Time note")
+set_notes(dt, "The whole of the work took place on a single day, 13 December 2026, beginning with the first request at about "
+    "09:55 and ending with this presentation at about 21:25, Sydney time. The times on the timeline are taken from the "
+    "files and uploads of the session and are therefore approximate. The morning was spent on research and on the "
+    "structure of the application, the first source files were written at about midday, and the afternoon was taken up "
+    "with the login and connection faults that were found on the radio. Receive audio, tuning, the band selector and the "
+    "scope controls followed, and the interface hang was found and removed at about 18:00. Transmission required the "
+    "longest period of investigation, from about 18:15 until about 19:35, because the fault lay partly in a radio setting "
+    "and partly in the reporting of the transmit state. The evening added the receiver functions, duplex operation, "
+    "access point mode and the documentation. The elapsed time of about eleven and a half hours includes the building and "
+    "testing carried out by the author and the intervals between requests, and so it overstates the time spent writing "
+    "the code itself.")
+
+# Shapes added with python-pptx carry a theme style that adds a shadow; the template uses none.
+for sl in prs.slides:
+    for sp in sl.shapes._spTree.iter(P + "sp"):
+        style = sp.find(P + "style")
+        if style is not None:
+            sp.remove(style)
+
+prs.save(OUT)
+print("saved", OUT)
