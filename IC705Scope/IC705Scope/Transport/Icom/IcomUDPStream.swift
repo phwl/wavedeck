@@ -5,7 +5,8 @@
 //
 //   client -> "are you there"   radio -> "I am here"   (gives the radio's stream id)
 //   client -> "are you ready"   radio -> "I am ready"  -> onReady
-//   then: pings every 0.5 s, idle packets every 0.1 s, re-sending lost packets on request.
+//   then: pings every 0.5 s, idle packets when quiet, re-sending packets the radio
+//   missed, and asking the radio to re-send packets we missed (every 0.1 s, up to 4 tries).
 //
 // Anything else the radio sends is passed to onPacket.
 // All work happens on the queue given to init; callbacks fire on that queue.
@@ -18,6 +19,7 @@ final class IcomUDPStream: @unchecked Sendable {
     let label: String
     private(set) var ids: IcomPacket.StreamIDs
     private(set) var isReady = false
+    var logPackets = false
 
     var onReady: (() -> Void)?
     var onPacket: (([UInt8]) -> Void)?
@@ -44,6 +46,16 @@ final class IcomUDPStream: @unchecked Sendable {
     private var isClosed = false
     private var helloAttempts = 0
     private var lastReceived = Date()
+    private var lastSent = Date.distantPast
+    private var lastSendError = ""
+
+    // Packets we missed from the radio: sequence number -> requests made so far.
+    private var highestReceivedSeq: UInt16?
+    private var missingSeqs: [UInt16: Int] = [:]
+    private let maxMissing = 50               // more than this: give up and start afresh
+    private let maxRequestsPerPacket = 4
+    private let missingCheckInterval = 0.1
+    private var missingTimer: DispatchSourceTimer?
 
     private var helloTimer: DispatchSourceTimer?
     private var pingTimer: DispatchSourceTimer?
@@ -71,6 +83,7 @@ final class IcomUDPStream: @unchecked Sendable {
             guard let self, !self.isClosed else { return }
             switch state {
             case .ready:
+                self.setIdFromLocalAddress()
                 self.startHello()
             case .waiting(let error):
                 // Usually "no route" or Local Network permission not granted yet.
@@ -112,8 +125,36 @@ final class IcomUDPStream: @unchecked Sendable {
         send(b)
     }
 
+    /// Re-sends the most recent login packet unchanged (same sequence number).
+    func resendLastLogin() {
+        guard let seq = sentOrder.last(where: { sentHistory[$0]?.count == IcomPacket.Size.login }),
+              let packet = sentHistory[seq] else { return }
+        log("re-sending login (seq \(seq))")
+        send(packet)
+    }
+
     func send(_ b: [UInt8]) {
-        connection.send(content: Data(b), completion: .idempotent)
+        lastSent = Date()
+        if logPackets && b.count != IcomPacket.Size.control && b.count != IcomPacket.Size.ping {
+            log("→ \(Self.describe(b))")
+        }
+        connection.send(content: Data(b), completion: .contentProcessed { [weak self] error in
+            if let error { self?.reportSendError(error) }
+        })
+    }
+
+    /// Turns socket errors into one readable status line (reported once per kind of error).
+    private func reportSendError(_ error: NWError) {
+        let text: String
+        if case .posix(let code) = error, code == .EHOSTDOWN || code == .EHOSTUNREACH || code == .ENETUNREACH {
+            text = "\(label): can't reach the radio (\(error.localizedDescription)). Check the IP address, that the radio is on the same Wi-Fi, and Local Network permission."
+        } else {
+            text = "\(label): send failed (\(error.localizedDescription))"
+        }
+        guard text != lastSendError else { return }
+        lastSendError = text
+        log(text)
+        onNotice?(text)
     }
 
     func control(_ type: UInt16, seq: UInt16 = 0) -> [UInt8] {
@@ -140,16 +181,25 @@ final class IcomUDPStream: @unchecked Sendable {
     private func handle(_ b: [UInt8]) {
         guard b.count >= IcomPacket.Size.control else { return }
         lastReceived = Date()
+        if logPackets && b.count != IcomPacket.Size.ping
+            && !(b.count == IcomPacket.Size.control && b.le16(IcomPacket.Header.type) == IcomPacket.Kind.data) {
+            log("← \(Self.describe(b))")
+        }
         let type = b.le16(IcomPacket.Header.type)
         let seq = b.le16(IcomPacket.Header.seq)
+        if isReady && type == IcomPacket.Kind.data && seq != 0 && b.count != IcomPacket.Size.ping {
+            trackReceived(seq)
+        }
 
         if b.count == IcomPacket.Size.control {
             handleControl(type: type, seq: seq, packet: b)
         } else if type == IcomPacket.Kind.retransmit {
             // List of sequence numbers to re-send.
+            var requested = Set<UInt16>()
             var i = IcomPacket.Size.control
             while i + 1 < b.count {
-                retransmit(b.le16(i))
+                let seq = b.le16(i)
+                if requested.insert(seq).inserted { retransmit(seq) }
                 i += 2
             }
         } else if b.count == IcomPacket.Size.ping && type == IcomPacket.Kind.ping {
@@ -172,6 +222,9 @@ final class IcomUDPStream: @unchecked Sendable {
         case IcomPacket.Kind.ready:
             guard !isReady else { return }
             isReady = true
+            // The radio numbers its packets from 1. Starting at 0 means a lost first
+            // packet (often the login reply) is noticed and requested again.
+            highestReceivedSeq = 0
             onReady?()
         case IcomPacket.Kind.retransmit:
             retransmit(seq)
@@ -191,6 +244,16 @@ final class IcomUDPStream: @unchecked Sendable {
     }
 
     // MARK: Handshake and keepalive
+
+    /// wfview's stream id: last two bytes of our IPv4 address, then our local port.
+    private func setIdFromLocalAddress() {
+        guard case let .hostPort(host, port)? = connection.currentPath?.localEndpoint,
+              case let .ipv4(address) = host else { return }
+        let ip = [UInt8](address.rawValue)
+        guard ip.count == 4 else { return }
+        ids.mine = (UInt32(ip[2]) << 24) | (UInt32(ip[3]) << 16) | UInt32(port.rawValue)
+        log("local \(ip.map { String($0) }.joined(separator: ".")):\(port.rawValue), id \(String(format: "%08X", ids.mine))")
+    }
 
     private func startHello() {
         guard helloTimer == nil, !gotHere else { return }
@@ -217,9 +280,15 @@ final class IcomUDPStream: @unchecked Sendable {
             }
             self.send(IcomPacket.ping(seq: self.pingSeq, time: Self.millisecondsToday(), ids: self.ids))
         }
+        missingTimer = makeRepeatingTimer(queue: queue, every: missingCheckInterval) { [weak self] in
+            self?.requestMissing()
+        }
         idleTimer = makeRepeatingTimer(queue: queue, every: idleInterval, startingAfter: idleInterval) { [weak self] in
             guard let self else { return }
-            self.sendTracked(self.control(IcomPacket.Kind.data))
+            // Like wfview: only when nothing else has been sent for a while.
+            if Date().timeIntervalSince(self.lastSent) >= self.idleInterval {
+                self.sendTracked(self.control(IcomPacket.Kind.data))
+            }
         }
     }
 
@@ -231,10 +300,78 @@ final class IcomUDPStream: @unchecked Sendable {
         }
     }
 
+    // MARK: Packets we missed
+
+    private func trackReceived(_ seq: UInt16) {
+        guard let highest = highestReceivedSeq else {
+            highestReceivedSeq = seq
+            return
+        }
+        let gap = Int(Int16(bitPattern: seq &- highest))      // handles wrap-around
+        if gap > maxMissing || gap < -maxMissing {
+            highestReceivedSeq = seq                          // big jump: start afresh
+            missingSeqs.removeAll()
+        } else if gap > 0 {
+            var f = highest &+ 1
+            while f != seq {
+                missingSeqs[f] = missingSeqs[f] ?? 0
+                f &+= 1
+            }
+            highestReceivedSeq = seq
+        } else {
+            missingSeqs[seq] = nil                            // a late or re-sent packet arrived
+        }
+    }
+
+    private func requestMissing() {
+        guard !missingSeqs.isEmpty else { return }
+        if missingSeqs.count > maxMissing {
+            log("too many missing packets (\(missingSeqs.count)), giving up on them")
+            missingSeqs.removeAll()
+            highestReceivedSeq = nil
+            return
+        }
+        var wanted: [UInt16] = []
+        for (seq, tries) in missingSeqs.sorted(by: { $0.key < $1.key }) {
+            if tries < maxRequestsPerPacket {
+                wanted.append(seq)
+                missingSeqs[seq] = tries + 1
+            } else {
+                missingSeqs[seq] = nil
+            }
+        }
+        guard !wanted.isEmpty else { return }
+
+        if wanted.count == 1 {
+            send(control(IcomPacket.Kind.retransmit, seq: wanted[0]))
+        } else {
+            // Same layout as wfview: header, then each sequence number twice.
+            var b = IcomPacket.blank(size: IcomPacket.Size.control + wanted.count * 4,
+                                     type: IcomPacket.Kind.retransmit, ids: ids)
+            for (i, seq) in wanted.enumerated() {
+                b.putLE16(seq, at: IcomPacket.Size.control + i * 4)
+                b.putLE16(seq, at: IcomPacket.Size.control + i * 4 + 2)
+            }
+            send(b)
+        }
+    }
+
     private func stopTimers() {
         helloTimer?.cancel(); helloTimer = nil
         pingTimer?.cancel(); pingTimer = nil
         idleTimer?.cancel(); idleTimer = nil
+        missingTimer?.cancel(); missingTimer = nil
+    }
+
+    private func log(_ text: String) {
+        guard logPackets else { return }
+        print("[\(label)] \(text)")
+    }
+
+    /// "0x60 bytes type 0x00: 60 00 00 00 …" (first 64 bytes).
+    private static func describe(_ b: [UInt8]) -> String {
+        let hex = b.prefix(64).map { String(format: "%02X", $0) }.joined(separator: " ")
+        return String(format: "0x%02X bytes type 0x%02X: ", UInt32(b.count), UInt32(b.le16(IcomPacket.Header.type))) + hex + (b.count > 64 ? " …" : "")
     }
 
     private static func millisecondsToday() -> UInt32 {

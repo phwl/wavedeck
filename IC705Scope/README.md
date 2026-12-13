@@ -1,9 +1,29 @@
 # IC-705 Scope (iPad)
 
 A SwiftUI app (iPad and Mac) that connects to an Icom IC-705 over Wi-Fi. It shows the
-frequency and mode, lets you tune and change mode, and shows the band scope as a
-spectrum trace and a scrolling waterfall. It is built as the base for full two-way
-rig control.
+frequency and mode, lets you change band, mode and frequency (including by tapping the
+scope), plays the receive audio, and shows the band scope as a spectrum trace and a
+scrolling waterfall. It is built as the base for full two-way rig control.
+
+## Using it
+
+- **Bands:** tap a band button. The app returns to the frequency and mode you last used
+  on that band (remembered between launches), or a sensible default the first time.
+- **Tuning, Icom style:** tap a digit of the frequency to make it the tuning step; a
+  small ▼ marks it. Then use − / + (hold to repeat) or drag up/down on the frequency.
+  Like the radio's dial, tuning snaps to the step (14.074 350 + 1 kHz -> 14.075 000).
+  Tap the spectrum or waterfall to tune there, rounded to the step (at most 1 kHz).
+  The red line marks where the radio is tuned.
+- **Keyboard** (Mac, or iPad with a keyboard): ← / → move the ▼ step marker to a
+  coarser / finer digit; ↑ / ↓ go to the next band up / down.
+- **Frequency axis:** labels at round frequencies across the scope (e.g. every 50 kHz on
+  a 300 kHz span), with matching faint grid lines on the spectrum.
+- **Receiver:** the S-meter updates four times a second (green to S9, red above). The
+  AF, RF and SQL sliders set audio gain, RF gain and squelch; FIL1–FIL3 choose the
+  filter for the current mode. Turning the knobs on the radio updates the sliders.
+- **Audio:** receive audio plays automatically; use the speaker button to mute and the
+  slider for volume. It is 8 kHz 16-bit audio, which suits SSB/CW and weak Wi-Fi; set
+  `rxSampleRate` in `IcomPacket.AudioOptions` to 16000 for better quality.
 
 ## Architecture
 
@@ -33,6 +53,9 @@ link would be another `RadioLink`; another Icom radio would be another `RigProfi
 Plain value types in `CIV/RadioTypes.swift` (`OperatingMode`, `ScopeMode`) are shared
 vocabulary and may be used by any layer above CIV.
 
+**Quick syntax check:** `python3 scripts/check-brackets.py` finds unbalanced brackets in
+any Swift file without needing Xcode.
+
 **Check the boundaries:** `sh scripts/check-layers.sh` reports any file that reaches
 past the layer below it. The layers share one build target (so the code still drops
 into Swift Playgrounds), so this script is what enforces the rules.
@@ -47,7 +70,7 @@ threads are `@Sendable`, so the code is valid under Swift 6 checking.
 **Transport/**
 | File | Contents |
 |---|---|
-| `RadioLink.swift` | The interface the layers above use |
+| `RadioLink.swift` | The interface the layers above use (CI-V and audio channels) |
 | `Icom/IcomNetworkLink.swift` | Login, token, stream request, CI-V stream |
 | `Icom/IcomUDPStream.swift` | One UDP stream: handshake, pings, idles, re-sends |
 | `Icom/IcomPacketLayout.swift` | Every packet size, type code and field offset |
@@ -71,28 +94,36 @@ threads are `@Sendable`, so the code is valid under Swift 6 checking.
 | `RadioController.swift` | Connect, refresh, tune, set mode, scope on/off |
 | `CommandQueue.swift` | One command at a time; waits for each reply |
 | `RigState.swift` | What we know about the radio |
-| `RigProfile.swift` | Facts about the IC-705 (address, modes, scope size, timing) |
+| `RigProfile.swift` | Facts about the IC-705 (address, modes, bands, scope size, timing) |
+| `Band.swift` | Band list and per-band memory of frequency and mode |
+| `SMeter.swift` | S-meter reading in S-units and dB over S9 |
+| `AudioBlock.swift` | Received audio as passed to the GUI |
 | `ScopeAssembler.swift` | Joins scope parts into sweeps |
 
 **GUI/**
 | File | Contents |
 |---|---|
 | `RadioStore.swift` | Owns the controller; publishes `RigState` |
+| `PasswordStore.swift` | Keychain storage for the radio password |
 | `ScopeModel.swift` | Spectrum, waterfall image, band edges |
 | `ContentView.swift` | Screen layout |
-| `ConnectionBar.swift`, `TuningPanel.swift`, `ScopePanel.swift` | Panels |
-| `SpectrumView.swift`, `WaterfallView.swift`, `WaterfallRenderer.swift`, `FrequencyScale.swift` | Scope drawing |
+| `FrequencyDisplay.swift` | Icom-style frequency readout: tap a digit for the step, drag to tune |
+| `ConnectionBar.swift`, `TuningPanel.swift`, `BandBar.swift`, `ReceiverPanel.swift`, `ScopePanel.swift` | Panels (`ReceiverPanel` has the S-meter and level sliders; `ScopePanel` handles tap-to-tune) |
+| `AudioPlayer.swift` | Plays received audio with a short jitter buffer |
+| `SpectrumView.swift`, `WaterfallView.swift`, `WaterfallRenderer.swift` | Scope drawing |
+| `FrequencyScale.swift`, `FrequencyTicks.swift` | Frequency axis labels and grid lines |
 
 ## Common changes
 
-**Add a radio feature (example: S-meter)**
-1. `CIV/CIVCode.swift`: add the code (`readSMeter = [0x15, 0x02]`).
-2. `CIV/RadioCommand.swift`: add `case readSMeter` and give it `.data(code: CIVCode.readSMeter)` as its reply.
-3. `CIV/RadioMessage.swift`: add `case sMeter(level: Int)`.
-4. `CIV/CIVCodec.swift`: encode it in `body(for:)`, decode it in `decode(_:)`.
-5. `Radio/RigState.swift`: add `var sMeter: Int?`.
-6. `Radio/RadioController.swift`: in `handle(_:)` set `state.sMeter`; add `.readSMeter` to `refresh()` to poll it.
-7. GUI: show `store.rig.sMeter` in a view.
+**Add a radio feature.** The S-meter is a complete worked example; follow it for
+power, SWR or ALC (codes `15 11`, `15 12`, `15 13`):
+1. `CIV/CIVCode.swift`: the code (`sMeter = [0x15, 0x02]`).
+2. `CIV/RadioCommand.swift`: `case readSMeter`, with `.data(code: CIVCode.sMeter)` as its reply.
+3. `CIV/RadioMessage.swift`: `case sMeter(raw: Int)`.
+4. `CIV/CIVCodec.swift`: encoded in `body(for:)`, decoded in `decode(_:)`.
+5. `Radio/RigState.swift`: `var sMeter: SMeter?`.
+6. `Radio/RadioController.swift`: `handle(_:)` sets `state.sMeter`; `meterTask` polls it.
+7. `GUI/ReceiverPanel.swift`: `SMeterView` shows `store.rig.sMeter`.
 
 Until a reply is decoded it arrives in `RadioController.onOtherFrame`; print frames
 there to see what the radio sends.
@@ -100,8 +131,11 @@ there to see what the radio sends.
 **Another Icom radio:** add a `RigProfile` (CI-V address, modes, scope size) and pass it
 to `RadioStore(profile:)`.
 
-**Change the look:** colours in `WaterfallPalette`, layout in `ContentView`, tuning
-steps in `RigProfile.tuningSteps`.
+**Change the look:** colours in `WaterfallPalette`, layout in `ContentView`, default
+tuning step in `RigProfile.defaultTuningStep`.
+
+**Packet logging:** set `logPackets = true` in `IcomNetworkLink.Settings` to print every
+packet (except keepalives and audio) to the console when diagnosing a connection.
 
 **Change network details:** `IcomNetworkLink.Settings` (ports, client name, audio
 options); timing at the top of `IcomUDPStream`; polling and reply timeout in `RigProfile`.
@@ -115,6 +149,18 @@ options); timing at the top of `IcomUDPStream`; polling and reply timeout in `Ri
 3. **SET > Connectors > CI-V**: address at the default **A4h**.
 4. Note the radio's IP address.
 5. Close wfview, RS-BA1, SDR-Control and similar apps: only one network client can connect at a time.
+
+**Login tips:** the user ID and password are at most 16 plain ASCII characters, and
+leading/trailing spaces are ignored. If the radio refuses or ignores a login (it can do
+this briefly after a session ended uncleanly, e.g. when the app is stopped from Xcode),
+the app retries up to 3 times. With *Remember* on, the password is kept in the Keychain
+for that radio address and user ID. The console shows the length of what was sent
+(never the password itself), which reveals stray characters.
+
+**Wi-Fi quality matters.** The IC-705's Wi-Fi is 2.4 GHz only and not very strong. The
+app re-sends lost packets and re-sends the login, but a weak link still costs time. For
+the most reliable connection keep the radio close to the access point, or use the
+radio's own Access Point mode and join it directly from the iPad or Mac.
 
 ## Build and run
 

@@ -21,6 +21,5 @@ struct WaterfallView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .overlay(CenterMarker())
     }
 }

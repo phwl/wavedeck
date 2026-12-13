@@ -104,6 +104,12 @@ extension IcomPacket {
         }
     }
 
+    /// Audio bytes carried by an audio stream packet, or nil if `b` is not one.
+    static func audioPayload(_ b: [UInt8]) -> [UInt8]? {
+        guard b.count >= 0x20, b.le16(Header.type) != Kind.retransmit else { return nil }
+        return Array(b[Size.audioHeader...])
+    }
+
     /// CI-V bytes carried by a CI-V stream data packet, or nil if `b` is not one.
     static func civPayload(_ b: [UInt8]) -> [UInt8]? {
         guard b.count > Size.civHeader else { return nil }

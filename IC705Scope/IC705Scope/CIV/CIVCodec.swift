@@ -27,6 +27,12 @@ enum CIVCodec {
             return CIVCode.setFrequency + BCD.frequencyBytes(hz)
         case .setMode(let mode, let filter):
             return CIVCode.setMode + [mode.code, UInt8(clamping: filter)]
+        case .readLevel(let level):
+            return level.code
+        case .setLevel(let level, let value):
+            return level.code + BCD.levelBytes(value)
+        case .readSMeter:
+            return CIVCode.sMeter
         case .scope(let on):
             return CIVCode.scopeOnOff + [on ? 0x01 : 0x00]
         case .scopeDataOutput(let on):
@@ -51,6 +57,14 @@ enum CIVCodec {
             if let code = d.first {
                 return .mode(.from(code: code), filter: d.count > 1 ? Int(d[1]) : 1)
             }
+        }
+        for level in Level.allCases where frame.matches(level.code) {
+            let d = frame.data(after: level.code)
+            if d.count >= 2 { return .level(level, value: BCD.level(d[0], d[1])) }
+        }
+        if frame.matches(CIVCode.sMeter) {
+            let d = frame.data(after: CIVCode.sMeter)
+            if d.count >= 2 { return .sMeter(raw: BCD.level(d[0], d[1])) }
         }
         if frame.matches(CIVCode.ok) { return .ok }
         if frame.matches(CIVCode.notGood) { return .notGood }

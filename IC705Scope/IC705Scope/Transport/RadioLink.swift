@@ -5,11 +5,16 @@
 // link would implement the same protocol and nothing above this layer would change.
 //
 // Channels
-//   CI-V   control bytes (implemented)
-//   Audio  receive/transmit audio (not yet: will be added here as onAudio / sendAudio,
-//          so the CI-V channel never has to carry it)
+//   CI-V   control bytes, both directions
+//   Audio  received audio as mono samples (transmit audio will be added here later)
 
 import Foundation
+
+/// A block of received audio: mono samples in -1...1.
+struct LinkAudio: Sendable {
+    let samples: [Float]
+    let sampleRate: Double
+}
 
 enum LinkState: Equatable, Sendable {
     case idle
@@ -25,6 +30,9 @@ protocol RadioLink: AnyObject {
     /// Raw CI-V bytes from the radio. A chunk may hold part of a frame or several
     /// frames, so the receiver must reassemble them. May be called on any thread.
     var onCIVData: (@Sendable ([UInt8]) -> Void)? { get set }
+
+    /// Received audio. May be called on any thread, typically every 20 ms.
+    var onAudio: (@Sendable (LinkAudio) -> Void)? { get set }
 
     func connect()
     func disconnect()

@@ -5,7 +5,7 @@
 //     RadioController(link: IcomNetworkLink(...), profile: .ic705)
 // To use a different link (Bluetooth, USB) or radio, change connect() only.
 //
-// Feature models (ScopeModel today; meters, memories, … later) hang off this store.
+// Feature models (ScopeModel, AudioPlayer; meters, memories, … later) hang off this store.
 
 import SwiftUI
 
@@ -16,11 +16,32 @@ final class RadioStore: ObservableObject {
     let scope: ScopeModel
     let profile: RigProfile
 
+    // Audio settings, kept between launches.
+    @Published var audioOn: Bool {
+        didSet {
+            UserDefaults.standard.set(audioOn, forKey: "audioOn")
+            audio.isMuted = !audioOn
+        }
+    }
+    @Published var volume: Double {
+        didSet {
+            UserDefaults.standard.set(volume, forKey: "audioVolume")
+            audio.volume = Float(volume)
+        }
+    }
+
     private var controller: RadioController?
+    private let audio: AudioPlayer
 
     init(profile: RigProfile = .ic705) {
         self.profile = profile
         self.scope = ScopeModel(maxAmplitude: profile.scopeMaxAmplitude)
+        self.audio = AudioPlayer()
+        let defaults = UserDefaults.standard
+        self.audioOn = defaults.object(forKey: "audioOn") as? Bool ?? true
+        self.volume = defaults.object(forKey: "audioVolume") as? Double ?? 0.8
+        audio.isMuted = !audioOn
+        audio.volume = Float(volume)
     }
 
     // MARK: Connection
@@ -41,6 +62,9 @@ final class RadioStore: ObservableObject {
         newController.onScopeSweep = { [weak self] sweep in
             self?.scope.show(sweep)
         }
+        newController.onAudio = { [weak self] block in
+            self?.audio.play(block)
+        }
 
         controller = newController
         newController.connect()
@@ -56,8 +80,29 @@ final class RadioStore: ObservableObject {
         controller?.setMode(mode)
     }
 
-    func tune(by hz: Int) {
-        controller?.tune(by: hz)
+    func tune(steps: Int, stepHz: Int) {
+        controller?.tune(steps: steps, stepHz: stepHz)
+    }
+
+    func setFrequency(_ hz: Int) {
+        controller?.setFrequency(hz)
+    }
+
+    func selectBand(_ band: Band) {
+        controller?.selectBand(band)
+    }
+
+    /// +1 = next band up, -1 = next band down.
+    func selectAdjacentBand(_ direction: Int) {
+        controller?.selectAdjacentBand(direction)
+    }
+
+    func setFilter(_ filter: Int) {
+        controller?.setFilter(filter)
+    }
+
+    func setLevel(_ level: Level, to value: Int) {
+        controller?.setLevel(level, to: value)
     }
 
     // MARK: Private
@@ -70,6 +115,7 @@ final class RadioStore: ObservableObject {
         }
         if case .disconnected = state.connection {
             self.controller = nil
+            audio.stop()
         }
     }
 }

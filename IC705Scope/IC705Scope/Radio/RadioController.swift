@@ -20,6 +20,7 @@ final class RadioController {
 
     var onStateChange: ((RigState) -> Void)?
     var onScopeSweep: ((ScopeSweep) -> Void)?
+    var onAudio: ((AudioBlock) -> Void)?
     /// Frames the codec does not decode yet. Handy while adding commands.
     var onOtherFrame: ((CIVFrame) -> Void)?
 
@@ -36,8 +37,14 @@ final class RadioController {
     private let parser = CIVFrameParser()
     private let scopeAssembler = ScopeAssembler()
     private let queue: CommandQueue
+    private let bandMemory: BandMemory
 
     private var pollTask: Task<Void, Never>?
+    private var meterTask: Task<Void, Never>?
+    /// When each level was last changed here; polled values are ignored briefly
+    /// afterwards so a slider being dragged does not jump back.
+    private var levelChangedAt: [Level: Date] = [:]
+    private let levelSettleTime = 1.5
     private var scopeWatchdog: Task<Void, Never>?
     private var scopeWanted = false
     private var lastSweep = Date.distantPast
@@ -47,6 +54,7 @@ final class RadioController {
         self.profile = profile
         self.radioAddress = profile.defaultCIVAddress
         self.queue = CommandQueue(timeout: profile.commandTimeout)
+        self.bandMemory = BandMemory(model: profile.modelName)
 
         queue.transmit = { [weak self] command in self?.transmit(command) }
 
@@ -59,6 +67,11 @@ final class RadioController {
         link.onCIVData = { [weak self] bytes in
             guard let controller = self else { return }
             DispatchQueue.main.async { MainActor.assumeIsolated { controller.received(bytes) } }
+        }
+        link.onAudio = { [weak self] audio in
+            guard let controller = self else { return }
+            let block = AudioBlock(samples: audio.samples, sampleRate: audio.sampleRate)
+            DispatchQueue.main.async { MainActor.assumeIsolated { controller.onAudio?(block) } }
         }
     }
 
@@ -77,27 +90,89 @@ final class RadioController {
 
     // MARK: Frequency and mode
 
-    /// Reads frequency and mode now (also done every profile.pollInterval).
+    /// Reads frequency, mode and levels now (also done every profile.pollInterval).
     func refresh() {
         queue.enqueue(.readFrequency)
         queue.enqueue(.readMode)
+        for level in Level.allCases {
+            queue.enqueue(.readLevel(level))
+        }
     }
 
     func setFrequency(_ hz: Int) {
         guard hz > 0 else { return }
         state.frequencyHz = hz                      // show it at once; the read confirms it
+        state.band = profile.band(containing: hz)
         queue.enqueue(.setFrequency(hz: hz))
         queue.enqueue(.readFrequency)
     }
 
-    func tune(by hz: Int) {
-        guard let current = state.frequencyHz else { return }
-        setFrequency(current + hz)
+    /// Moves `steps` steps of `stepHz` (negative = down), snapping to the step grid
+    /// like the radio's tuning dial: 14.074 350 + 1 kHz -> 14.075 000.
+    func tune(steps: Int, stepHz: Int) {
+        guard let current = state.frequencyHz, stepHz > 0, steps != 0 else { return }
+        setFrequency(Self.snappedFrequency(from: current, steps: steps, stepHz: stepHz))
+    }
+
+    static func snappedFrequency(from hz: Int, steps: Int, stepHz: Int) -> Int {
+        var f = hz
+        for _ in 0..<abs(steps) {
+            let remainder = f % stepHz
+            if steps > 0 {
+                f = f - remainder + stepHz
+            } else {
+                f = remainder == 0 ? f - stepHz : f - remainder
+            }
+        }
+        return max(stepHz, f)
     }
 
     func setMode(_ mode: OperatingMode) {
         queue.enqueue(.setMode(mode, filter: state.filter ?? 1))
         queue.enqueue(.readMode)
+    }
+
+    /// Selects FIL1...FIL3 for the current mode.
+    func setFilter(_ filter: Int) {
+        guard let mode = state.mode else { return }
+        state.filter = filter                       // show it at once; the read confirms it
+        queue.enqueue(.setMode(mode, filter: filter))
+        queue.enqueue(.readMode)
+    }
+
+    // MARK: Levels
+
+    /// Sets AF gain, RF gain or squelch (0...255).
+    func setLevel(_ level: Level, to value: Int) {
+        let v = min(max(value, 0), 255)
+        state.levels[level] = v
+        levelChangedAt[level] = Date()
+        queue.enqueue(.setLevel(level, value: v))
+    }
+
+    // MARK: Bands
+
+    /// Moves to `band`: the frequency and mode last used there, or the band's defaults.
+    func selectBand(_ band: Band) {
+        if let current = state.band, let hz = state.frequencyHz {
+            bandMemory.remember(current, hz: hz, mode: state.mode)
+        }
+        let target = bandMemory.recall(band) ?? (hz: band.defaultHz, mode: band.defaultMode)
+        setFrequency(target.hz)
+        setMode(target.mode)
+    }
+
+    /// Moves to the next band up (+1) or down (-1) from the current frequency.
+    func selectAdjacentBand(_ direction: Int) {
+        guard let hz = state.frequencyHz, direction != 0 else { return }
+        let bands = profile.bands.sorted { $0.lowerHz < $1.lowerHz }
+        let target: Band?
+        if direction > 0 {
+            target = bands.first { $0.lowerHz > hz }
+        } else {
+            target = bands.last { $0.upperHz < hz }
+        }
+        if let target { selectBand(target) }
     }
 
     // MARK: Band scope
@@ -151,6 +226,7 @@ final class RadioController {
             state.connection = .connected
             refresh()
             pollTask = repeatEvery(profile.pollInterval) { $0.refresh() }
+            meterTask = repeatEvery(profile.meterInterval) { $0.queue.enqueue(.readSMeter) }
         }
     }
 
@@ -171,9 +247,15 @@ final class RadioController {
         switch message {
         case .frequency(let hz):
             state.frequencyHz = hz
+            state.band = profile.band(containing: hz)
         case .mode(let mode, let filter):
             state.mode = mode
             state.filter = filter
+        case .level(let level, let value):
+            if let changed = levelChangedAt[level], Date().timeIntervalSince(changed) < levelSettleTime { break }
+            state.levels[level] = value
+        case .sMeter(let raw):
+            state.sMeter = SMeter(raw: raw, calibration: profile.sMeterCalibration)
         case .scopeWave(let part):
             if let sweep = scopeAssembler.add(part) {
                 lastSweep = Date()
@@ -200,6 +282,7 @@ final class RadioController {
     private func stopTasks() {
         queue.reset()
         pollTask?.cancel(); pollTask = nil
+        meterTask?.cancel(); meterTask = nil
         scopeWatchdog?.cancel(); scopeWatchdog = nil
     }
 

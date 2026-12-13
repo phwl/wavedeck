@@ -9,6 +9,9 @@ enum RadioCommand: Equatable, Sendable {
     case readMode
     case setFrequency(hz: Int)
     case setMode(OperatingMode, filter: Int)
+    case readLevel(Level)
+    case setLevel(Level, value: Int)         // 0...255
+    case readSMeter
     case scope(on: Bool)
     case scopeDataOutput(on: Bool)
     /// Any other command: CI-V code plus data. The queue does not wait for a reply.
@@ -25,7 +28,9 @@ enum RadioCommand: Equatable, Sendable {
         switch self {
         case .readFrequency: return .data(code: CIVCode.readFrequency)
         case .readMode: return .data(code: CIVCode.readMode)
-        case .setFrequency, .setMode, .scope, .scopeDataOutput: return .acknowledgement
+        case .readLevel(let level): return .data(code: level.code)
+        case .readSMeter: return .data(code: CIVCode.sMeter)
+        case .setFrequency, .setMode, .setLevel, .scope, .scopeDataOutput: return .acknowledgement
         case .raw: return .noReply
         }
     }
@@ -41,6 +46,8 @@ enum RadioCommand: Equatable, Sendable {
         case (.setFrequency, .setFrequency), (.setMode, .setMode),
              (.scope, .scope), (.scopeDataOutput, .scopeDataOutput):
             return true
+        case (.setLevel(let a, _), .setLevel(let b, _)):
+            return a == b                    // a newer AF gain replaces an older one, etc.
         default:
             return self == other
         }

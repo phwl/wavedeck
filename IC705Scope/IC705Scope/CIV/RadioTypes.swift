@@ -27,6 +27,19 @@ struct OperatingMode: Hashable, Sendable {
     }
 }
 
+/// Receiver levels set with CI-V 14 xx, each 0...255.
+enum Level: Hashable, Sendable, CaseIterable {
+    case afGain, rfGain, squelch
+
+    var code: [UInt8] {
+        switch self {
+        case .afGain: return CIVCode.afGain
+        case .rfGain: return CIVCode.rfGain
+        case .squelch: return CIVCode.squelch
+        }
+    }
+}
+
 enum ScopeMode: UInt8, Sendable {
     case center = 0, fixed = 1, scrollCenter = 2, scrollFixed = 3
 }

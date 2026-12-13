@@ -16,7 +16,6 @@ struct SpectrumView: View {
             drawTrace(in: &context, size: size)
         }
         .background(Color(white: 0.05))
-        .overlay(CenterMarker())
     }
 
     private func drawGrid(in context: inout GraphicsContext, size: CGSize) {
@@ -48,15 +47,5 @@ struct SpectrumView: View {
 
         context.fill(fill, with: .color(lineColor.opacity(0.15)))
         context.stroke(trace, with: .color(lineColor), lineWidth: 1)
-    }
-}
-
-/// Thin vertical line in the middle of the scope.
-struct CenterMarker: View {
-    var body: some View {
-        Rectangle()
-            .fill(Color.red.opacity(0.5))
-            .frame(width: 1)
-            .allowsHitTesting(false)
     }
 }

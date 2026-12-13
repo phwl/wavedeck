@@ -23,13 +23,13 @@ check() {   # check <folder> <forbidden regex> <description> [file to skip]
     fi
 }
 
-check Transport 'CIVFrame|CIVCodec|CIVCode|RadioCommand|RadioMessage|OperatingMode|RadioController|RigState|RigProfile|CommandQueue|ScopeSweep|SwiftUI|ObservableObject' \
+check Transport 'CIVFrame|CIVCodec|CIVCode|RadioCommand|RadioMessage|OperatingMode|RadioController|RigState|RigProfile|CommandQueue|ScopeSweep|AudioBlock|\bBand\b|BandMemory|import AVFoundation|SwiftUI|ObservableObject' \
       "Transport knows nothing above it"
-check CIV 'Icom[A-Z]|RadioLink|LinkState|RadioController|RigState|RigProfile|CommandQueue|ScopeSweep|import Network|SwiftUI|ObservableObject' \
+check CIV 'Icom[A-Z]|RadioLink|LinkState|LinkAudio|RadioController|RigState|RigProfile|CommandQueue|ScopeSweep|AudioBlock|\bBand\b|import Network|import AVFoundation|SwiftUI|ObservableObject' \
       "CIV codec knows nothing about transport, radio control or GUI"
-check Radio 'Icom[A-Z]|import Network|SwiftUI|ObservableObject|@Published' \
+check Radio 'Icom[A-Z]|import Network|import AVFoundation|SwiftUI|ObservableObject|@Published' \
       "Radio control uses only the RadioLink interface and the CIV codec"
-check GUI 'IcomPacket|IcomUDPStream|RadioLink|LinkState|CIVFrame|CIVCodec|CIVCode|RadioCommand|RadioMessage|CommandQueue|ScopeAssembler|ScopeWavePart|import Network' \
+check GUI 'IcomPacket|IcomUDPStream|RadioLink|LinkState|LinkAudio|CIVFrame|CIVCodec|CIVCode|RadioCommand|RadioMessage|CommandQueue|ScopeAssembler|ScopeWavePart|import Network' \
       "GUI uses only the radio control layer"
 check GUI 'IcomNetworkLink' "Only RadioStore wires in the transport" 'GUI/RadioStore.swift'
 

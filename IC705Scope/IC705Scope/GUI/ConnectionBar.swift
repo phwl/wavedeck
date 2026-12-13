@@ -8,7 +8,8 @@ struct ConnectionBar: View {
 
     @AppStorage("radioHost") private var host = ""
     @AppStorage("radioUser") private var username = ""
-    @State private var password = ""            // not stored
+    @AppStorage("rememberPassword") private var rememberPassword = true
+    @State private var password = ""            // kept in the Keychain, not in settings
 
     var body: some View {
         HStack(spacing: 12) {
@@ -20,6 +21,9 @@ struct ConnectionBar: View {
                 .frame(maxWidth: 160)
             SecureField("Password", text: $password)
                 .frame(maxWidth: 160)
+                .onSubmit(connectIfIdle)            // Return connects
+            Toggle("Remember", isOn: $rememberPassword)
+                .fixedSize()
 
             Button(isIdle ? "Connect" : "Disconnect", action: toggleConnection)
                 .buttonStyle(.borderedProminent)
@@ -31,6 +35,9 @@ struct ConnectionBar: View {
         .textFieldStyle(.roundedBorder)
         .padding()
         .background(.bar)
+        .onAppear(perform: loadSavedPassword)
+        .onChange(of: host) { _, _ in loadSavedPassword() }
+        .onChange(of: username) { _, _ in loadSavedPassword() }
     }
 
     private var status: some View {
@@ -41,7 +48,8 @@ struct ConnectionBar: View {
             Text(store.rig.statusText)
                 .font(.caption)
                 .foregroundStyle(.secondary)
-                .lineLimit(2)
+                .lineLimit(3)
+                .multilineTextAlignment(.trailing)
         }
     }
 
@@ -52,9 +60,30 @@ struct ConnectionBar: View {
 
     private func toggleConnection() {
         if isIdle {
-            store.connect(host: host, username: username, password: password)
+            connectIfIdle()
         } else {
             store.disconnect()
+        }
+    }
+
+    private func connectIfIdle() {
+        guard isIdle, !host.isEmpty, !username.isEmpty else { return }
+        let h = host.trimmingCharacters(in: .whitespacesAndNewlines)
+        let u = username.trimmingCharacters(in: .whitespacesAndNewlines)
+        if rememberPassword {
+            PasswordStore.save(password, host: h, username: u)
+        } else {
+            PasswordStore.delete(host: h, username: u)
+        }
+        store.connect(host: h, username: u, password: password)
+    }
+
+    private func loadSavedPassword() {
+        guard rememberPassword else { return }
+        let h = host.trimmingCharacters(in: .whitespacesAndNewlines)
+        let u = username.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let saved = PasswordStore.load(host: h, username: u) {
+            password = saved
         }
     }
 }

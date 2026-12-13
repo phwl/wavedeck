@@ -15,8 +15,11 @@ struct RigState: Equatable, Sendable {
     var connection: Connection = .disconnected(error: nil)
     var radioName = ""
     var frequencyHz: Int?
+    var band: Band?                     // the band frequencyHz is in, if any
     var mode: OperatingMode?
     var filter: Int?
+    var levels: [Level: Int] = [:]      // AF gain, RF gain, squelch: 0...255
+    var sMeter: SMeter?
 
     var isConnected: Bool {
         if case .connected = connection { return true }

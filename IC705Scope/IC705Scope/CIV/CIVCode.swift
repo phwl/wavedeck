@@ -19,6 +19,14 @@ enum CIVCode {
     static let setFrequency: [UInt8] = [0x05]   // data: 5 BCD bytes
     static let setMode: [UInt8] = [0x06]        // data: mode, filter
 
+    // Levels (data: 2 BCD bytes, 0000...0255)
+    static let afGain: [UInt8] = [0x14, 0x01]
+    static let rfGain: [UInt8] = [0x14, 0x02]
+    static let squelch: [UInt8] = [0x14, 0x03]
+
+    // Meters (reply data: 2 BCD bytes, 0000...0255)
+    static let sMeter: [UInt8] = [0x15, 0x02]
+
     // Band scope
     static let scopeWaveData: [UInt8] = [0x27, 0x00]   // radio -> app: one sweep (or part of one)
     static let scopeOnOff: [UInt8] = [0x27, 0x10]      // data: 00 off, 01 on
@@ -34,6 +42,17 @@ enum BCD {
 
     static func intToByte(_ v: Int) -> UInt8 {
         UInt8(((v / 10) % 10) << 4 | (v % 10))
+    }
+
+    /// A 0...255 level from 2 BCD bytes, most significant first (e.g. 01 28 -> 128).
+    static func level(_ hi: UInt8, _ lo: UInt8) -> Int {
+        byteToInt(hi) * 100 + byteToInt(lo)
+    }
+
+    /// 2 BCD bytes for a 0...255 level.
+    static func levelBytes(_ value: Int) -> [UInt8] {
+        let v = min(max(value, 0), 255)
+        return [intToByte(v / 100), intToByte(v % 100)]
     }
 
     /// Frequency in Hz from BCD bytes, least significant pair first.

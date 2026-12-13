@@ -1,5 +1,5 @@
 // GUI LAYER
-// Lower edge, centre and upper edge frequencies under the waterfall.
+// Frequency axis under the waterfall: tick marks and MHz labels at round frequencies.
 
 import SwiftUI
 
@@ -8,23 +8,59 @@ struct FrequencyScale: View {
     let upperHz: Int
     let outOfRange: Bool
 
+    private let labelHalfWidth: CGFloat = 30    // keeps edge labels on screen
+
     var body: some View {
-        HStack {
-            Text(Self.mhz(lowerHz))
-            Spacer()
-            Text(outOfRange ? "OUT OF RANGE" : Self.mhz((lowerHz + upperHz) / 2))
-                .foregroundStyle(outOfRange ? Color.red : Color.primary)
-            Spacer()
-            Text(Self.mhz(upperHz))
+        GeometryReader { geometry in
+            let width = geometry.size.width
+            ZStack(alignment: .topLeading) {
+                ForEach(FrequencyTicks.ticks(lowerHz: lowerHz, upperHz: upperHz, width: width)) { tick in
+                    let x = FrequencyTicks.x(for: tick.hz, lowerHz: lowerHz, upperHz: upperHz, width: width)
+                    Rectangle()
+                        .fill(Color.secondary)
+                        .frame(width: 1, height: 4)
+                        .position(x: x, y: 2)
+                    Text(tick.label)
+                        .font(.system(size: 10, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                        .fixedSize()
+                        .position(x: min(max(x, labelHalfWidth), width - labelHalfWidth), y: 14)
+                }
+                if outOfRange {
+                    Text("OUT OF RANGE")
+                        .font(.system(.footnote, design: .monospaced).weight(.semibold))
+                        .foregroundStyle(.red)
+                        .padding(.horizontal, 6)
+                        .background(.bar)
+                        .position(x: width / 2, y: 14)
+                }
+                if upperHz <= lowerHz {
+                    Text("—")
+                        .foregroundStyle(.secondary)
+                        .position(x: width / 2, y: 14)
+                }
+            }
         }
-        .font(.system(.footnote, design: .monospaced))
-        .padding(.horizontal)
-        .padding(.vertical, 6)
+        .frame(height: 24)
         .background(.bar)
     }
+}
 
-    static func mhz(_ hz: Int) -> String {
-        guard hz > 0 else { return "—" }
-        return String(format: "%.3f MHz", Double(hz) / 1_000_000)
+/// Faint vertical lines at the axis ticks, drawn over the spectrum trace.
+struct FrequencyGrid: View {
+    let lowerHz: Int
+    let upperHz: Int
+
+    var body: some View {
+        Canvas { context, size in
+            var lines = Path()
+            for tick in FrequencyTicks.ticks(lowerHz: lowerHz, upperHz: upperHz, width: size.width) {
+                let x = FrequencyTicks.x(for: tick.hz, lowerHz: lowerHz, upperHz: upperHz, width: size.width)
+                lines.move(to: CGPoint(x: x, y: 0))
+                lines.addLine(to: CGPoint(x: x, y: size.height))
+            }
+            context.stroke(lines, with: .color(.white.opacity(0.1)), lineWidth: 0.5)
+        }
+        .allowsHitTesting(false)
     }
 }

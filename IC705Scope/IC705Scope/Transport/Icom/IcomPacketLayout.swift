@@ -19,6 +19,7 @@ enum IcomPacket {
         static let capabilitiesHeader = 0x42   // followed by one radio record per radio
         static let radioRecord = 0x66
         static let civHeader = 0x15            // followed by CI-V bytes
+        static let audioHeader = 0x18          // followed by audio samples
     }
 
     /// Values of the 16-bit `type` field.
@@ -130,6 +131,18 @@ enum IcomPacket {
         // Open/close packet (Size.openClose)
         static let openCloseCode = 0x10        // UInt16 0x01C0
         static let openCloseMagic = 0x15       // 0x04 = open, 0x00 = close
+    }
+
+    /// Audio stream packets (Size.audioHeader, then samples).
+    enum Audio {
+        static let ident = 0x10                // UInt16
+        static let sendSeq = 0x12              // UInt16
+        static let dataLength = 0x16           // UInt16
+        static let payload = 0x18
+        /// Codec values (stream request rxCodec/txCodec), from wfview.
+        static let codecULaw: UInt8 = 0x01
+        static let codecPCM8: UInt8 = 0x02     // unsigned 8-bit mono
+        static let codecPCM16: UInt8 = 0x04    // signed 16-bit little-endian mono
     }
 
     /// Default UDP ports on the radio.

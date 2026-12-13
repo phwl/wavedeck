@@ -1,46 +1,65 @@
 // GUI LAYER
-// Frequency readout, tuning steps and mode selection.
+// Frequency readout with Icom-style step selection, − / + buttons, and mode selection.
 
 import SwiftUI
 
 struct TuningPanel: View {
     @ObservedObject var store: RadioStore
 
-    var body: some View {
-        HStack(spacing: 20) {
-            Text(Self.format(store.rig.frequencyHz))
-                .font(.system(size: 34, weight: .semibold, design: .monospaced))
-                .monospacedDigit()
-                .frame(minWidth: 260, alignment: .leading)
+    /// Tuning step in Hz, chosen by tapping a digit (shared with the scope via the same key).
+    @AppStorage("tuningStep") private var stepHz = RigProfile.ic705.defaultTuningStep
 
-            tuningButtons
+    var body: some View {
+        HStack(spacing: 14) {
+            stepButton(title: "−", steps: -1)
+
+            FrequencyDisplay(hz: store.rig.frequencyHz, stepHz: $stepHz) { steps in
+                store.tune(steps: steps, stepHz: stepHz)
+            }
+
+            stepButton(title: "+", steps: 1)
+
+            Text("Step \(Self.stepLabel(stepHz))")
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(.secondary)
+                .fixedSize()
 
             Spacer()
 
-            Picker("Mode", selection: modeBinding) {
-                ForEach(store.profile.modes, id: \.self) { mode in
-                    Text(mode.name).tag(Optional(mode))
-                }
+            // A row of mode buttons when there is room, otherwise a compact menu,
+            // so the mode control never wraps onto a second line.
+            ViewThatFits(in: .horizontal) {
+                modePicker.pickerStyle(.segmented).fixedSize()
+                modePicker.pickerStyle(.menu).frame(minWidth: modeFieldWidth, maxWidth: modeFieldWidth)
             }
-            .pickerStyle(.segmented)
-            .frame(maxWidth: 560)
         }
         .padding(.horizontal)
         .padding(.vertical, 8)
         .disabled(!store.rig.isConnected)
     }
 
-    private var tuningButtons: some View {
-        HStack(spacing: 6) {
-            ForEach(Array(store.profile.tuningSteps.reversed()), id: \.self) { step in
-                Button("−\(Self.stepLabel(step))") { store.tune(by: -step) }
-            }
-            ForEach(store.profile.tuningSteps, id: \.self) { step in
-                Button("+\(Self.stepLabel(step))") { store.tune(by: step) }
-            }
+    private func stepButton(title: String, steps: Int) -> some View {
+        Button {
+            store.tune(steps: steps, stepHz: stepHz)
+        } label: {
+            Text(title)
+                .font(.title2.weight(.semibold))
+                .frame(width: 28)
         }
         .buttonStyle(.bordered)
-        .font(.callout.monospacedDigit())
+        .buttonRepeatBehavior(.enabled)          // hold to keep tuning
+    }
+
+    /// Width of the mode menu: room for the longest name ("RTTY-R") plus the menu arrows.
+    private let modeFieldWidth: CGFloat = 130
+
+    private var modePicker: some View {
+        Picker("Mode", selection: modeBinding) {
+            ForEach(store.profile.modes, id: \.self) { mode in
+                Text(mode.name).lineLimit(1).tag(Optional(mode))
+            }
+        }
+        .labelsHidden()
     }
 
     /// Reading shows the radio's mode; choosing sends a set-mode command.
@@ -50,13 +69,10 @@ struct TuningPanel: View {
             set: { if let mode = $0 { store.setMode(mode) } })
     }
 
-    /// 14074000 -> "14.074.000"
-    static func format(_ hz: Int?) -> String {
-        guard let hz, hz > 0 else { return "—.———.———" }
-        return String(format: "%d.%03d.%03d", hz / 1_000_000, (hz / 1_000) % 1_000, hz % 1_000)
-    }
-
+    /// 10 -> "10 Hz", 1000 -> "1 kHz", 1000000 -> "1 MHz"
     static func stepLabel(_ hz: Int) -> String {
-        hz >= 1_000 ? "\(hz / 1_000)k" : "\(hz)"
+        if hz >= 1_000_000 { return "\(hz / 1_000_000) MHz" }
+        if hz >= 1_000 { return "\(hz / 1_000) kHz" }
+        return "\(hz) Hz"
     }
 }

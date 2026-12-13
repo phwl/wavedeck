@@ -24,7 +24,7 @@ extension IcomPacket {
     struct AudioOptions {
         var rxEnabled = true
         var rxCodec: UInt8 = 0x04          // 16-bit PCM mono
-        var rxSampleRate: UInt32 = 8000
+        var rxSampleRate: UInt32 = 8000        // 8000 suits SSB/CW and weak Wi-Fi; 16000 sounds better
         var txEnabled = false
         var txCodec: UInt8 = 0x00          // none
         var txSampleRate: UInt32 = 8000
