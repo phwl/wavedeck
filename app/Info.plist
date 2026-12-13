@@ -4,6 +4,10 @@
 <dict>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>WaveDeck sends your microphone to the radio while you transmit (push to talk).</string>
+	<key>UIFileSharingEnabled</key>
+	<true/>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>WaveDeck connects to your Icom IC-705 over Wi-Fi to show its band scope.</string>
 </dict>

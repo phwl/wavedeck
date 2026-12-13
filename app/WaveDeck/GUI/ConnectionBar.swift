@@ -16,6 +16,7 @@ struct ConnectionBar: View {
     @ObservedObject var keyMap: KeyMap
     var focusedField: FocusState<ConnectionField?>.Binding
     @State private var showKeyMap = false
+    @State private var showPacket = false
 
     @AppStorage("radioHost") private var host = ""
     @AppStorage("radioUser") private var username = ""
@@ -60,6 +61,17 @@ struct ConnectionBar: View {
             .help("Keyboard shortcuts")
             .sheet(isPresented: $showKeyMap) {
                 KeyMapView(keyMap: keyMap)
+            }
+
+            Button {
+                showPacket = true
+            } label: {
+                Image(systemName: "dot.radiowaves.left.and.right")
+            }
+            .buttonStyle(.bordered)
+            .help("Packet: APRS decoder and audio recording")
+            .sheet(isPresented: $showPacket) {
+                PacketView(store: store, packet: store.packet, recorder: store.recorder)
             }
 
             Spacer()

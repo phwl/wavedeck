@@ -71,6 +71,14 @@ The full user and technical manual, with figures, protocol descriptions and refe
   so that ALC only just moves on voice peaks, and use a headset or a microphone close to
   your mouth rather than the built-in one. Check yourself with the radio's monitor into a
   dummy load, or on another receiver.
+- **Packet / APRS (receive):** the radio-waves button in the connection bar opens the
+  Packet screen. Switch on **Decode packet** and tune to 145.175 MHz FM (Australian APRS)
+  with the squelch fully open. Frames appear under **Monitor**, APRS stations under
+  **Stations** and on the **Map**. Decoding carries on while the screen is closed.
+- **Audio recording:** **Record audio** on the Packet screen saves the received audio as
+  16-bit mono WAV (`WaveDeck-20261214-091500-145.175MHz-FM.wav`, about 1 MB a minute at
+  8 kHz, up to an hour). Under **Recordings** each file can be decoded again, shared, or
+  deleted; on the iPad they are also in Files > On My iPad > WaveDeck > Recordings.
 - **Reconnect:** if the connection drops after it has worked, the app reconnects by
   itself (after 2, 4, 8, 16 then every 30 s). On iPad it releases the radio when sent
   to the background and reconnects on return.
@@ -95,7 +103,8 @@ README.md
 
 ## Architecture
 
-Four layers. Each uses only the layer directly below it, through one small interface.
+Four layers, plus the Packet layer beside them. Each uses only the layer directly below it,
+through one small interface.
 
 ```
  GUI/         SwiftUI views, RadioStore, ScopeModel          what you see
@@ -105,6 +114,9 @@ Four layers. Each uses only the layer directly below it, through one small inter
  CIV/         CI-V frames and their meaning, no state        what the bytes mean
    │  RadioLink  (connect, send CI-V bytes, receive CI-V bytes)
  Transport/   Icom Wi-Fi protocol over UDP                   how the bytes travel
+
+ Packet/      software TNC and APRS decoder, beside the stack: audio samples in,
+              frames and reports out; used by the GUI, uses nothing
 ```
 
 | Layer | Public interface | Does not know about |
@@ -146,6 +158,8 @@ Paths are relative to `app/WaveDeck`.
 | `Icom/IcomPacketLayout.swift` | Every packet size, type code and field offset |
 | `Icom/IcomPacketBuilder.swift`, `Icom/IcomPacketParser.swift` | Pure functions to build and read packets |
 | `Icom/IcomPasscode.swift` | Username/password encoding |
+| `Icom/TransmitPacer.swift` | Sends transmit audio at a steady 20 ms per packet |
+| `Icom/IcomAudioPCM.swift` | Samples to and from 16-bit PCM |
 | `Bytes.swift` | Byte helpers, timer helper |
 
 **CIV/**
@@ -169,6 +183,17 @@ Paths are relative to `app/WaveDeck`.
 | `SMeter.swift` | Meter calibration (`MeterScale`) and S-meter labels |
 | `AudioBlock.swift` | Audio blocks passed between the GUI and the controller |
 | `ScopeAssembler.swift` | Joins scope parts into sweeps |
+| `Cycling.swift` | Next item in a list, wrapping round (modes, filters, AGC, ...) |
+
+**Packet/** (the software TNC)
+| File | Contents |
+|---|---|
+| `PacketReceiver.swift` | Audio in, AX.25 frames out (the receive chain) |
+| `AFSKDemodulator.swift` | Bell 202 tone correlators with twist correction; `BitClock` (PLL) |
+| `HDLC.swift` | Flags, bit stuffing, FCS (CRC-16/X-25); decoder and encoder |
+| `AX25Frame.swift` | Addresses, control, PID, information; monitor text |
+| `AFSKModulator.swift` | Frame to AFSK audio (test signals; later transmit) |
+| `APRS.swift` | APRS positions (plain, compressed, Mic-E), objects, items, messages, status |
 
 **GUI/**
 | File | Contents |
@@ -184,6 +209,9 @@ Paths are relative to `app/WaveDeck`.
 | `AudioPlayer.swift` | Plays received audio with a short jitter buffer |
 | `SpectrumView.swift`, `WaterfallView.swift`, `WaterfallRenderer.swift` | Scope drawing |
 | `FrequencyScale.swift`, `FrequencyTicks.swift` | Frequency axis labels and grid lines |
+| `PacketModel.swift`, `PacketView.swift` | Packet decoding, heard frames and stations; the Packet screen |
+| `AudioRecorder.swift` | Records received audio to WAV; `WAVFile` reader and writer |
+| `RadioChoice.swift` | Picker bindings for radio settings (never nil, only real changes sent) |
 
 ## Common changes
 

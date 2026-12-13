@@ -3,6 +3,7 @@
 # Run from the project folder:  sh scripts/check-layers.sh
 #
 #   GUI -> Radio -> CIV -> Transport
+#   GUI -> Packet    (the TNC and APRS: pure computation on audio samples and frames)
 #
 # Exceptions (by design):
 #   - GUI/RadioStore.swift creates the IcomNetworkLink (the one wiring point).
@@ -29,6 +30,8 @@ check CIV 'Icom[A-Z]|RadioLink|LinkState|LinkAudio|RadioController|RigState|RigP
       "CIV codec knows nothing about transport, radio control or GUI"
 check Radio 'Icom[A-Z]|import Network|import AVFoundation|SwiftUI|ObservableObject|@Published' \
       "Radio control uses only the RadioLink interface and the CIV codec"
+check Packet 'Icom[A-Z]|RadioLink|LinkState|LinkAudio|CIVFrame|CIVCodec|CIVCode|RadioCommand|RadioMessage|RadioController|RigState|RigProfile|CommandQueue|AudioBlock|import Network|import AVFoundation|SwiftUI|ObservableObject' \
+      "Packet layer knows nothing about transport, radio control or GUI"
 check GUI 'IcomPacket|IcomUDPStream|RadioLink|LinkState|LinkAudio|CIVFrame|CIVCodec|CIVCode|RadioCommand|RadioMessage|CommandQueue|ScopeAssembler|ScopeWavePart|import Network' \
       "GUI uses only the radio control layer"
 check GUI 'IcomNetworkLink' "Only RadioStore wires in the transport" 'GUI/RadioStore.swift'

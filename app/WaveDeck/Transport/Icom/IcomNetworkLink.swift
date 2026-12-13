@@ -131,12 +131,17 @@ final class IcomNetworkLink: RadioLink, @unchecked Sendable {
         queue.async {
             guard let stream = self.audio, stream.isReady else { return }
             self.pacer.add(IcomAudioPCM.encode(audio.samples), now: Self.now())
-            if self.pacerTimer == nil {
-                self.pacerTimer = makeRepeatingTimer(queue: self.queue, every: self.pacer.interval) { [weak self] in
-                    self?.paceTransmit()
-                }
-            }
+            self.startPacerIfNeeded()
             if Self.logTransmitAudio { self.logTransmitStats(audio.samples, stream: stream) }
+        }
+    }
+
+    /// Starts the 20 ms transmit timer if it is not running. (A method of its own, so that
+    /// the timer's weak capture of self is not nested in a closure that holds self strongly.)
+    private func startPacerIfNeeded() {
+        guard pacerTimer == nil else { return }
+        pacerTimer = makeRepeatingTimer(queue: queue, every: pacer.interval) { [weak self] in
+            self?.paceTransmit()
         }
     }
 

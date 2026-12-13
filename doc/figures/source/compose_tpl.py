@@ -381,7 +381,7 @@ from pptx.enum.chart import XL_CHART_TYPE, XL_LABEL_POSITION
 sw = slides[13]
 prepare_content(sw, "Software", "Implementation in Swift",
                 "The application is written entirely in Swift and SwiftUI, and no third-party packages are used.")
-stats = [("4,750", "lines of Swift code"), ("51", "source files in four layers"), ("38", "unit tests, run without a radio")]
+stats = [("5,700", "lines of Swift code"), ("60", "source files in five layers"), ("51", "unit tests, run without a radio")]
 for i, (num, label) in enumerate(stats):
     y = 1.42 + i * 0.86
     card = sw.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(0.61), Inches(y), Inches(2.75), Inches(0.76))
@@ -390,8 +390,8 @@ for i, (num, label) in enumerate(stats):
     textbox(sw, 0.7, y + 0.04, 1.2, 0.68, num, size=24, bold=True, color=OCHRE, name=f"Stat {i + 1} value")
     textbox(sw, 1.85, y + 0.04, 1.48, 0.68, label, size=10.5, name=f"Stat {i + 1} label")
 cd = CategoryChartData()
-cd.categories = ["Graphical interface", "Transport", "Radio control", "CI-V codec"]
-cd.add_series("Lines of code", (2228, 1183, 783, 549))
+cd.categories = ["Graphical interface", "Transport", "Radio control", "CI-V codec", "Packet (TNC)"]
+cd.add_series("Lines of code", (2673, 1183, 783, 549, 508))
 gf = sw.shapes.add_chart(XL_CHART_TYPE.BAR_CLUSTERED, Inches(3.6), Inches(1.36), Inches(5.79), Inches(2.6), cd)
 gf.name = "Code per layer"
 ch = gf.chart
@@ -406,9 +406,9 @@ dl.font.size = Pt(10); dl.font.name = "Arial"; dl.font.color.rgb = RGBColor(0x40
 ser = plot.series[0]; ser.format.fill.solid(); ser.format.fill.fore_color.rgb = OCHRE
 cat = ch.category_axis; cat.reverse_order = True; cat.tick_labels.font.size = Pt(10); cat.tick_labels.font.name = "Arial"
 cat.format.line.color.rgb = RGBColor(0xBF, 0xBF, 0xBF); cat.has_major_gridlines = False
-val = ch.value_axis; val.visible = False; val.has_major_gridlines = False; val.maximum_scale = 2600
+val = ch.value_axis; val.visible = False; val.has_major_gridlines = False; val.maximum_scale = 3100
 # Frameworks and platforms
-chips = ["SwiftUI", "Network", "AVFoundation", "Security (Keychain)", "Foundation"]
+chips = ["SwiftUI", "Network", "AVFoundation", "Security", "MapKit", "Foundation"]
 textbox(sw, 3.6, 4.04, 1.1, 0.26, "Frameworks", size=10, bold=True, color=RGBColor(0x59, 0x59, 0x59), name="Frameworks label")
 x = 4.72
 for c in chips:
@@ -426,9 +426,10 @@ textbox(sw, 3.6, 4.36, 5.79, 0.26,
         size=10, color=RGBColor(0x59, 0x59, 0x59), name="Platforms")
 set_notes(sw, "WaveDeck is written entirely in Swift, with the user interface in SwiftUI, and it depends on no "
     "third-party packages. The network protocol is built on Apple's Network framework, audio on AVFoundation, and the "
-    "password is held in the system keychain through the Security framework. The source amounts to about 6,150 lines in "
-    "51 files, of which about 4,750 are code and the remainder comments and blank lines, and it defines some 115 types. "
-    "The chart gives the code in each of the four layers. The graphical interface is the largest, since it holds the views, "
+    "password is held in the system keychain through the Security framework, and the APRS map is drawn with MapKit. The source "
+    "amounts to about 7,350 lines in 60 files, of which about 5,700 are code and the remainder comments and blank lines, and "
+    "it defines some 140 types. The chart gives the code in each of the four layers and in the packet layer, which stands "
+    "beside them. The graphical interface is the largest, since it holds the views, "
     "the keyboard map and the audio playback and capture, while the codec layer is the smallest because it consists only "
     "of pure functions that translate between commands and bytes. All radio state and all interface updates are confined "
     "to the main actor, network input is handled on a background queue, and the code compiles under the strict concurrency "
@@ -484,9 +485,10 @@ link_lead(rp, "The application and the documentation are held in app and doc at 
 groups = [
     ("Source code", [("app/WaveDeck/App", "entry point"), ("app/WaveDeck/Transport", "RS-BA1 protocol over UDP"),
                      ("app/WaveDeck/CIV", "CI-V codec"), ("app/WaveDeck/Radio", "radio control and state"),
-                     ("app/WaveDeck/GUI", "SwiftUI views, audio, keys")]),
+                     ("app/WaveDeck/GUI", "SwiftUI views, audio, keys"),
+                     ("app/WaveDeck/Packet", "software TNC and APRS")]),
     ("Project and tests", [("app/WaveDeck.xcodeproj", "Xcode project, one target"), ("app/Info.plist", "permission texts"),
-                           ("app/WaveDeckTests", "38 unit tests")]),
+                           ("app/WaveDeckTests", "51 unit tests")]),
     ("Documentation", [("README.md", "overview and quick start"), ("doc/MANUAL.md", "user and technical manual"),
                        ("doc/WaveDeck-overview.pptx", "this presentation"), ("doc/figures", "figures and their source")]),
     ("Tools and licences", [("app/scripts/check-layers.sh", "layer check"),
@@ -687,6 +689,55 @@ set_notes(sr, "At present WaveDeck supports only the IC-705, which is the radio 
     "frequency field. Each profile would finally need to be tested by an owner of the radio, with console logs, in the "
     "way that the IC-705 support was developed. Reports from owners of these radios would be welcome.")
 
+
+# ---- Packet radio and APRS (built on the third extra slide, moved after Transmit Safeguards)
+pk = slides[27]
+prepare_content(pk, "Software", "Packet Radio and APRS",
+                "Packets are decoded from the received audio by a software TNC, and APRS reports are mapped.")
+stages = [("Radio audio", "8 or 16 kHz"), ("Tone correlators", "1200 and 2200 Hz"), ("Bit clock", "digital PLL"),
+          ("HDLC", "flags, stuffing, FCS"), ("AX.25", "addresses, info"), ("APRS", "reports")]
+sw2, sg2 = 1.3, 0.196
+for i, (name, sub) in enumerate(stages):
+    x = 0.61 + i * (sw2 + sg2)
+    fill = OCHRE if i == len(stages) - 1 else (DARK if i == 0 else RGBColor(0xF2, 0xF2, 0xF2))
+    colour = WHITE if i in (0, len(stages) - 1) else RGBColor(0, 0, 0)
+    box = chip(pk, x, 1.45, sw2, 0.72, name + "\n" + sub, fill, colour, size=10, bold=False, name=f"Stage {i + 1}")
+    box.text_frame.paragraphs[0].runs[0].font.bold = True
+    if i < len(stages) - 1:
+        textbox(pk, x + sw2 - 0.02, 1.62, sg2 + 0.04, 0.36, "›", size=16, bold=True, color=OCHRE,
+                align=PP_ALIGN.CENTER, name=f"Arrow {i + 1}")
+results = [("10 dB", "every frame decoded at 8\u00a0kHz, with twist"),
+           ("6 dB", "every frame at 16\u00a0kHz, about half at 8\u00a0kHz"),
+           ("±1 %", "bit-rate error of the sender tolerated")]
+for i, (num, label) in enumerate(results):
+    x = 0.61 + i * 2.96
+    card(pk, x, 2.5, 2.86, 0.8, f"Result {i + 1}")
+    textbox(pk, x + 0.1, 2.56, 1.05, 0.68, num, size=22, bold=True, color=OCHRE, name=f"Result {i + 1} value")
+    textbox(pk, x + 1.15, 2.56, 1.65, 0.68, label, size=10, name=f"Result {i + 1} label")
+textbox(pk, 0.61, 3.38, 8.78, 0.3, "Signal-to-noise ratio over the whole audio band, with signals made by the matching modulator",
+        size=9, color=GREY_TXT, name="Results note")
+views = ["Monitor", "Stations", "Map", "Recordings"]
+textbox(pk, 0.61, 3.82, 1.5, 0.3, "Packet screen", size=10.5, bold=True, color=RGBColor(0, 0, 0), name="Views label")
+for i, v in enumerate(views):
+    chip(pk, 2.15 + i * 1.22, 3.82, 1.12, 0.3, v, RGBColor(0xF2, 0xF2, 0xF2), RGBColor(0, 0, 0), size=10,
+         bold=False, name=f"View {v}")
+textbox(pk, 0.61, 4.24, 8.78, 0.5,
+        "Received audio is recorded as 16-bit WAV files, so that real signals can be collected for testing. "
+        "APRS in Australia is operated on 145.175 MHz FM, with the squelch fully open.",
+        size=10, color=GREY_TXT, name="Recording note")
+set_notes(pk, "A terminal node controller, or TNC, is the modem and framing device that joins a radio to packet software. "
+    "Its receiving half is implemented in WaveDeck in software, in a packet layer that stands beside the other four and "
+    "depends on none of them. The received audio is passed through four stages. Each tone of the Bell 202 modem is measured "
+    "by correlation over one bit period, and the two amplitudes are normalised separately, so that the twist introduced by "
+    "FM pre-emphasis and de-emphasis is removed. The bit timing is recovered by a digital phase-locked loop. The bits are "
+    "then decoded from NRZI, the HDLC flags are found, the stuffed zeros are removed and the frame check sequence is "
+    "verified. Finally the AX.25 addresses and information field are separated, and APRS positions, objects, messages and "
+    "status reports are decoded, including the compressed and Mic-E forms. The figures on the slide come from simulation "
+    "with signals produced by the matching modulator, to which noise and twist were added. The decoder was written from "
+    "the AX.25 and APRS specifications, and no code was taken from other packet software. The received audio can also be "
+    "recorded, so that real signals can be collected and used to test and improve the decoder. Transmission of packets is "
+    "the next stage.")
+
 # ---- Related work (built on the extra slide at the end, then moved to follow the protocol stack)
 rw = slides[25]
 prepare_content(rw, "Protocol", "Related Work", "The protocol has been documented by two open-source clients, written for different purposes.")
@@ -759,6 +810,7 @@ def move_slide(src, dst):
 
 move_slide(25, 6)   # related work after the protocol stack
 move_slide(26, 4)   # supported radios after the main window
+move_slide(27, 20)  # packet radio after the transmit safeguards
 
 prs.save(OUT)
 print("saved", OUT)

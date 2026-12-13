@@ -10,7 +10,8 @@
 //   - suspend/resume when the iPad app goes to the background and comes back,
 //   - transmit: the enable switch, microphone capture and PTT.
 //
-// Feature models (ScopeModel, AudioPlayer, MicrophoneCapture) hang off this store.
+// Feature models (ScopeModel, AudioPlayer, MicrophoneCapture, PacketModel, AudioRecorder)
+// hang off this store.
 
 import SwiftUI
 
@@ -22,6 +23,10 @@ final class RadioStore: ObservableObject {
     @Published private(set) var reconnectMessage: String?
     let scope: ScopeModel
     let profile: RigProfile
+    /// Packet radio (TNC) receive and APRS, fed with the received audio.
+    let packet = PacketModel()
+    /// Recording of the received audio to WAV files.
+    let recorder = AudioRecorder()
 
     // Audio settings, kept between launches.
     @Published var audioOn: Bool {
@@ -169,6 +174,8 @@ final class RadioStore: ObservableObject {
         }
         newController.onAudio = { [weak self] block in
             self?.audio.play(block)
+            self?.packet.process(block)
+            self?.recorder.write(block)
         }
 
         controller = newController
@@ -330,6 +337,7 @@ final class RadioStore: ObservableObject {
             self.controller = nil
             audio.stop()
             stopMicrophone()
+            recorder.stop()
             if let error { scheduleReconnect(after: error) }
         }
     }

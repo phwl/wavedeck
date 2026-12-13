@@ -10,7 +10,7 @@ Philip VK2APL, [philip.vk2apl@gmail.com](mailto:philip.vk2apl@gmail.com)
 
 ## Abstract
 
-WaveDeck is an application for the Apple iPad and the Apple Mac that controls an Icom IC-705 transceiver over a wireless local area network. A band scope and waterfall are displayed, and the operating frequency, mode, filter, receiver levels, scope settings and transmitter can all be adjusted from the application. Received audio is reproduced on the host device, and microphone audio can be transmitted under a push-to-talk regime with several safeguards. In this manual the theory on which the application rests is set out, the two protocols through which the radio is reached are described, and the structure of the software and the procedures for installation and operation are explained. Particular attention is given to the network protocol, which is undocumented by the manufacturer and has been reconstructed from open-source implementations.
+WaveDeck is an application for the Apple iPad and the Apple Mac that controls an Icom IC-705 transceiver over a wireless local area network. A band scope and waterfall are displayed, and the operating frequency, mode, filter, receiver levels, scope settings and transmitter can all be adjusted from the application. Received audio is reproduced on the host device, and microphone audio can be transmitted under a push-to-talk regime with several safeguards. Packets of 1200-baud AX.25 can be decoded from the received audio by a built-in software TNC, APRS reports are listed and shown on a map, and the received audio can be recorded for later study. In this manual the theory on which the application rests is set out, the two protocols through which the radio is reached are described, and the structure of the software and the procedures for installation and operation are explained. Particular attention is given to the network protocol, which is undocumented by the manufacturer and has been reconstructed from open-source implementations.
 
 ---
 
@@ -67,6 +67,14 @@ The usual remedy is a jitter buffer, in which a short reserve of audio is accumu
 Received audio is requested from the radio as signed 16-bit linear PCM at a sampling rate of 8 kHz in a single channel. By the Nyquist criterion that rate represents audio up to 4 kHz, which is adequate for single sideband speech and for Morse. The data rate of 128 kbit/s is modest enough to be sustained over a weak wireless link. The sampling rate can be raised to 16 kHz in the source code if higher fidelity is wanted.
 
 ---
+
+### 2.5 Packet radio, AX.25 and APRS
+
+Packet radio carries digital frames over ordinary voice transceivers. On the VHF bands the usual method transmits 1200 bits per second by audio frequency-shift keying, in which a tone of 1200 Hz, called mark, and a tone of 2200 Hz, called space, are applied to the microphone input of an FM transmitter, following the Bell 202 modem standard. The data are coded by NRZI, so that a change of tone represents a binary zero and the absence of a change represents a one. Since the tones pass through the pre-emphasis of the transmitter and the de-emphasis of the receiver, they seldom arrive at equal amplitude, and a demodulator must tolerate a difference of several decibels between them, a difference that is known as twist.
+
+The frames follow the AX.25 link-layer protocol, which is derived from HDLC [15]. Each frame is delimited by the flag 01111110, a zero is inserted after any five consecutive ones within the frame so that the flag cannot occur there, and the frame is closed by a 16-bit frame check sequence computed with the polynomial x^16 + x^12 + x^5 + 1. Bytes are sent with the least significant bit first. The address field holds the call signs of the destination, the source and up to eight digipeaters in seven bytes each, and the information field follows a control byte and a protocol identifier.
+
+The Automatic Packet Reporting System, APRS, uses unnumbered AX.25 frames to broadcast positions, objects, messages and status reports [16]. The kind of report is identified by the first byte of the information field. A position may be written as text in degrees and decimal minutes, compressed into characters of base 91, or encoded by the Mic-E method, in which the latitude is carried in the destination call sign and the longitude, speed and course in the information field. In Australia APRS is operated on 145.175 MHz.
 
 ## 3. The CI-V protocol
 
@@ -286,12 +294,15 @@ The software is divided into four layers, each of which depends only on the laye
 | Radio control | Radio | Command queue, polling, radio state, safeguards | RadioController, RigState |
 | CI-V codec | CIV | Meaning of CI-V frames, without state | CIVCodec, RadioCommand, RadioMessage |
 | Transport | Transport | Icom network protocol over UDP | RadioLink |
+| Packet (beside the others) | Packet | Software TNC and APRS decoder | PacketReceiver, AX25Frame, APRSReport |
 
 The transport layer conveys CI-V bytes and audio samples between the radio and the host without interpreting them. The codec layer converts commands into bytes and bytes into messages. The radio control layer maintains a model of the state of the radio, schedules commands and enforces the transmit safeguards. The graphical layer presents that state and turns the actions of the operator into calls on the radio control layer. The layers and the principal modules within them are illustrated in Figure 8.
 
 ![Figure 8](figures/fig08-layers.png)
 
 *Figure 8. The four layers of the software and the interfaces between them.*
+
+A fifth layer, named Packet, is placed beside the other four rather than among them. The software TNC and the APRS decoder are held in it, and since both operate on audio samples and frames alone, the layer is independent of every other part of the program. The received audio is passed to it by the graphical layer, and the frames and stations that it returns are displayed there. Its independence is enforced by the same script that checks the other boundaries.
 
 The layers share a single build target, so that the source can be placed unchanged into a Swift Playgrounds project. Their boundaries are therefore enforced by a script, app/scripts/check-layers.sh, which reports any file that refers to any layer other than the one directly beneath it. The one deliberate exception is the file GUI/RadioStore.swift, in which the network link is created and handed to the radio controller. A link of another kind, such as Bluetooth or USB, could be substituted at that point without changes elsewhere, and a different Icom radio could be supported by the addition of a new radio profile.
 
@@ -317,7 +328,13 @@ Two rules govern the interaction between interface controls and the radio, and b
 
 ### 5.5 Implementation
 
-The application is written entirely in Swift, with the interface in SwiftUI, and it depends on no third-party packages. The network protocol is built on the Network framework of Apple, audio on AVFoundation, and the keychain is reached through the Security framework. The source comprises about 6,150 lines in 51 files, of which about 4,750 are code and the remainder comments and blank lines, and it defines some 115 types. The graphical layer is the largest at about 2,200 lines of code, followed by the transport layer at about 1,200, the radio control layer at about 800 and the codec layer at about 550. The graphical layer is the largest because it holds the views, the keyboard map and the handling of audio, whereas the codec layer consists only of pure functions that translate between commands and bytes. A single multiplatform target builds the application for iPadOS 17 and macOS 14 or later, and the same files can be compiled in Swift Playgrounds. Thirty-two unit tests accompany the source, as described in Section 8.
+The application is written entirely in Swift, with the interface in SwiftUI, and it depends on no third-party packages. The network protocol is built on the Network framework of Apple, audio on AVFoundation, and the keychain is reached through the Security framework. The source comprises about 7,350 lines in 60 files, of which about 5,700 are code and the remainder comments and blank lines, and it defines some 140 types. The graphical layer is the largest at about 2,700 lines of code, followed by the transport layer at about 1,200, the radio control layer at about 800, the codec layer at about 550 and the packet layer at about 500. The graphical layer is the largest because it holds the views, the keyboard map and the handling of audio, whereas the codec layer consists only of pure functions that translate between commands and bytes. A single multiplatform target builds the application for iPadOS 17 and macOS 14 or later, and the same files can be compiled in Swift Playgrounds. Thirty-two unit tests accompany the source, as described in Section 8.
+
+### 5.6 The software TNC
+
+A terminal node controller, or TNC, is the modem and framing device that connects a radio to packet software. In WaveDeck its receiving half is implemented in software, in the Packet layer, and the radio's received audio is passed through four stages. In the first, each tone is measured by correlating the audio with a quadrature oscillator at its frequency over a sliding window of one bit period, and the two amplitudes are each divided by their own slowly decaying peak, so that twist is removed before the tones are compared. In the second, the bit timing is recovered by a digital phase-locked loop, in which the instants of sampling are moved a little towards the middle of each bit whenever a change of tone is observed. In the third, the bits are decoded from NRZI, flags are detected, stuffed zeros are removed and the frame check sequence is verified. In the fourth, the addresses, control byte and information field are separated, and the information field is interpreted as an APRS report where possible.
+
+The receiver operates at any audio rate from 8 kHz upward. A modulator of the same design is included, so that test signals can be generated, and the chain has been exercised with such signals to which noise and twist were added. At 8 kHz every frame was decoded at a signal-to-noise ratio of 10 dB measured across the whole audio band, and about half at 6 dB, while at 16 kHz every frame was decoded at 6 dB. Differences of up to one per cent in the bit rate of the transmitting station were tolerated. The receiver follows the published specifications [15], [16], and no code was taken from other packet software.
 
 ## 6. Installation
 
@@ -335,10 +352,11 @@ WaveDeck is distributed under the MIT License, the same licence as kappanhang [4
 | app/WaveDeck/Transport | RS-BA1 network protocol over UDP |
 | app/WaveDeck/CIV | CI-V codec |
 | app/WaveDeck/Radio | Radio control and the model of the state of the radio |
-| app/WaveDeck/GUI | SwiftUI views, audio playback and capture, keyboard map |
+| app/WaveDeck/GUI | SwiftUI views, audio playback and capture, keyboard map, packet screen |
+| app/WaveDeck/Packet | Software TNC and APRS decoder |
 | app/WaveDeck.xcodeproj | Xcode project with a single multiplatform target |
 | app/Info.plist | Texts of the permission requests |
-| app/WaveDeckTests | Unit tests, 38 in all |
+| app/WaveDeckTests | Unit tests, 51 in all |
 | README.md | Overview, quick start and acknowledgements |
 | doc/MANUAL.md | This manual |
 | doc/WaveDeck-overview.pptx | Overview presentation |
@@ -509,13 +527,21 @@ Every command of the interface can be assigned to a key, with or without modifie
 
 The commands for tuning, RIT offset, reference level and volume are repeated while the key is held. The preamplifier, attenuator and repeater tone commands carry no default keys but can be assigned in the same way as any other command. The assignments are saved together with a list of the commands that existed at the time of saving. Commands added in later versions of the application therefore receive their default keys automatically, unless those keys have already been assigned elsewhere.
 
+### 7.9 Packet radio and APRS
+
+The Packet screen is opened with the button marked by radio waves in the connection bar. When Decode packet is switched on, the received audio is passed to the software TNC described in Section 5.6, and each frame heard is listed under Monitor in the customary form, with the source, destination and path followed by the information field. APRS reports are collected under Stations, where the latest position, the latest report and the number of packets are shown for each station, and the stations whose positions are known are marked on a map under Map. Objects and items are listed under their own names. Decoding continues while the screen is closed, and the setting is remembered between launches.
+
+For APRS in Australia the radio is tuned to 145.175 MHz in FM. The squelch should be opened fully, since a squelch that opens only when a signal appears cuts off the start of each packet, and the flags at the start are needed by the receiver to lock to the bit timing.
+
+The received audio can be recorded with Record audio, so that signals can be collected for testing and for the improvement of the decoder. Each recording is written as a 16-bit mono WAV file at the audio rate of the radio, and its name records the date, time, frequency and mode, as in WaveDeck-20261214-091500-145.175MHz-FM.wav. A recording ends when it is stopped, when the connection is closed or after one hour, and at 8 kHz it occupies about 1 MB per minute. Recordings are listed under Recordings, where each can be decoded again, shared or deleted. On the iPad they are also visible in the Files application, in the folder Recordings under On My iPad and WaveDeck.
+
 ---
 
 ## 8. Testing and verification
 
 The application has been tested with an IC-705 on an iPad running iPadOS and on a Mac running macOS, with the radio both joined to an existing wireless network and operated as an access point. Reception, the scope and waterfall, tuning, the receiver controls and transmission were exercised with the radio.
 
-A unit test target, WaveDeckTests, is included and is run in Xcode with the Test command of the Product menu. No radio is needed. The tests examine the CI-V codec, including the encoding of frequencies, levels and scope settings and the decoding of replies. They examine the packet builders and parsers of the transport layer, using packets captured from a real IC-705 where possible, and they examine the encoding of passwords against known values. Further tests cover the snapping of frequencies to the tuning step, the stepping through lists of modes and settings, the conversion of meter readings, the choice of axis labels and the handling of key assignments. The pacing of transmit audio described in Section 7.7 is tested with a simulated clock, so that the reserve, the steady rate, the recovery from a delayed timer and the discarding of an old backlog are each checked without a radio, as is the conversion between samples and 16-bit PCM.
+A unit test target, WaveDeckTests, is included and is run in Xcode with the Test command of the Product menu. No radio is needed. The tests examine the CI-V codec, including the encoding of frequencies, levels and scope settings and the decoding of replies. They examine the packet builders and parsers of the transport layer, using packets captured from a real IC-705 where possible, and they examine the encoding of passwords against known values. Further tests cover the snapping of frequencies to the tuning step, the stepping through lists of modes and settings, the conversion of meter readings, the choice of axis labels and the handling of key assignments. The pacing of transmit audio described in Section 7.7 is tested with a simulated clock, so that the reserve, the steady rate, the recovery from a delayed timer and the discarding of an old backlog are each checked without a radio, as is the conversion between samples and 16-bit PCM. The packet layer is tested with signals generated by its own modulator, to which twist and noise are added, and the frame check sequence, bit stuffing, AX.25 addresses and the decoding of each kind of APRS report are compared with values from the specifications [15], [16]. The reading and writing of WAV files are tested as well.
 
 Two scripts allow the source to be checked without Xcode. The script app/scripts/check-brackets.py reports unbalanced brackets in any Swift file, and the script app/scripts/check-layers.sh reports any violation of the layer boundaries described in Section 5.1.
 
@@ -562,6 +588,8 @@ Interfaces for other software, of the kind provided by kappanhang, could usefull
 
 Each profile would be written from the CI-V reference guide of the radio concerned, with the rig files of wfview used only as a cross-check, since those files are distributed under the GNU General Public License. Each profile would finally have to be tested by an owner of the radio, with console logs supplied in the way that the support for the IC-705 was developed. The IC-7610 and the IC-9700 would be the natural first candidates, being common and well documented.
 
+The software TNC receives only. The transmission of packets, with access to the channel by carrier sensing and keying through CI-V, is to follow, together with beacons giving the position of the iPad, a gateway to the APRS-IS network and a KISS server through which other devices could use the iPad and radio as a TNC.
+
 ---
 
 ## 11. Development of the software
@@ -601,3 +629,7 @@ Questions, corrections and reports of faults may be sent to Philip VK2APL at phi
 [13] Icom Inc., *IC-7760 HF/50 MHz Transceiver*, product brochure. Osaka, Japan, Icom Inc., 2024.
 
 [14] Icom Inc., *IC-905 Basic Manual*, VHF/UHF/SHF all mode transceiver. Osaka, Japan, Icom Inc., 2023.
+
+[15] W. A. Beech, D. T. Nielsen and J. Taylor, *AX.25 Link Access Protocol for Amateur Packet Radio*, version 2.2. Tucson, Arizona, Tucson Amateur Packet Radio Corporation, 1998.
+
+[16] APRS Working Group, *APRS Protocol Reference*, version 1.0.1, ed. I. Wade. Tucson, Arizona, Tucson Amateur Packet Radio Corporation, 2000.
