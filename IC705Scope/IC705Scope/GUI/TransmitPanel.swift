@@ -65,12 +65,32 @@ struct TransmitPanel: View {
 
     @ViewBuilder
     private var message: some View {
-        if let text = store.transmitMessage {
+        if let warning = modInputWarning {
+            HStack(spacing: 8) {
+                Text(warning)
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+                    .lineLimit(2)
+                Button("Use WLAN audio") { store.useWLANAudio() }
+                    .controlSize(.small)
+                    .help("Set the radio's MOD Input (DATA OFF MOD and DATA MOD) to WLAN")
+            }
+        } else if let text = store.transmitMessage {
             Text(text)
                 .font(.caption)
                 .foregroundStyle(.orange)
                 .lineLimit(2)
         }
+    }
+
+    /// Shown when the radio would ignore audio sent from this app.
+    private var modInputWarning: String? {
+        guard store.rig.isConnected else { return nil }
+        var parts: [String] = []
+        if let voice = store.rig.voiceModSource, voice != .wlan { parts.append("voice from \(voice.name)") }
+        if let data = store.rig.dataModSource, data != .wlan { parts.append("data from \(data.name)") }
+        guard !parts.isEmpty else { return nil }
+        return "Radio takes transmit audio " + parts.joined(separator: ", ") + ", not WLAN."
     }
 
     private func meterText(_ title: String, _ value: String?, warn: Bool = false) -> some View {
@@ -85,7 +105,10 @@ struct TransmitPanel: View {
 
     private var powerBinding: Binding<Double> {
         Binding(get: { Double(store.rig.levels[.rfPower] ?? 0) },
-                set: { store.setLevel(.rfPower, to: Int($0.rounded())) })
+                set: { newValue in
+                    let value = Int(newValue.rounded())
+                    if value != store.rig.levels[.rfPower] { store.setLevel(.rfPower, to: value) }
+                })
     }
 }
 
@@ -111,12 +134,12 @@ struct PTTButton: View {
                     .onChanged { _ in
                         guard enabled, !pressing else { return }
                         pressing = true
-                        store.pttPressed()
+                        Task { @MainActor in store.pttPressed() }
                     }
                     .onEnded { _ in
                         guard pressing else { return }
                         pressing = false
-                        store.pttReleased()
+                        Task { @MainActor in store.pttReleased() }
                     }
             )
             .accessibilityAddTraits(.isButton)

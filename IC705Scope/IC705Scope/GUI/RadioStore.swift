@@ -197,28 +197,43 @@ final class RadioStore: ObservableObject {
         reconnectMessage = nil
     }
 
-    // MARK: Tuning
+    // MARK: Tuning and settings
+    //
+    // These run on the next turn of the main loop (see send), never during a screen update.
 
-    func setMode(_ mode: OperatingMode) { controller?.setMode(mode) }
-    func stepMode(_ direction: Int) { controller?.stepMode(direction) }
-    func tune(steps: Int, stepHz: Int) { controller?.tune(steps: steps, stepHz: stepHz) }
-    func setFrequency(_ hz: Int) { controller?.setFrequency(hz) }
-    func selectBand(_ band: Band) { controller?.selectBand(band) }
+    func setMode(_ mode: OperatingMode) { send { $0.setMode(mode) } }
+    func stepMode(_ direction: Int) { send { $0.stepMode(direction) } }
+    func tune(steps: Int, stepHz: Int) { send { $0.tune(steps: steps, stepHz: stepHz) } }
+    func setFrequency(_ hz: Int) { send { $0.setFrequency(hz) } }
+    func selectBand(_ band: Band) { send { $0.selectBand(band) } }
     /// +1 = next band up, -1 = next band down.
-    func selectAdjacentBand(_ direction: Int) { controller?.selectAdjacentBand(direction) }
-    func setFilter(_ filter: Int) { controller?.setFilter(filter) }
-    func stepFilter() { controller?.stepFilter() }
-    func setLevel(_ level: Level, to value: Int) { controller?.setLevel(level, to: value) }
+    func selectAdjacentBand(_ direction: Int) { send { $0.selectAdjacentBand(direction) } }
+    func setFilter(_ filter: Int) { send { $0.setFilter(filter) } }
+    func stepFilter() { send { $0.stepFilter() } }
+    func setLevel(_ level: Level, to value: Int) { send { $0.setLevel(level, to: value) } }
+    /// Sets the radio's MOD Input (voice and data) to WLAN so audio from this app is transmitted.
+    func useWLANAudio() { send { $0.useWLANAudio() } }
 
     // MARK: Scope settings
 
-    func setScopeMode(_ mode: ScopeMode) { controller?.setScopeMode(mode) }
-    func toggleScopeMode() { controller?.toggleScopeMode() }
-    func setScopeSpan(_ halfSpanHz: Int) { controller?.setScopeSpan(halfSpanHz) }
-    func stepScopeSpan(_ direction: Int) { controller?.stepScopeSpan(direction) }
-    func setScopeRef(_ dB: Double) { controller?.setScopeRef(dB) }
-    func adjustScopeRef(by dB: Double) { controller?.adjustScopeRef(by: dB) }
-    func setScopeSpeed(_ speed: ScopeSpeed) { controller?.setScopeSpeed(speed) }
+    func setScopeMode(_ mode: ScopeMode) { send { $0.setScopeMode(mode) } }
+    func toggleScopeMode() { send { $0.toggleScopeMode() } }
+    func setScopeSpan(_ halfSpanHz: Int) { send { $0.setScopeSpan(halfSpanHz) } }
+    func stepScopeSpan(_ direction: Int) { send { $0.stepScopeSpan(direction) } }
+    func setScopeRef(_ dB: Double) { send { $0.setScopeRef(dB) } }
+    func adjustScopeRef(by dB: Double) { send { $0.adjustScopeRef(by: dB) } }
+    func setScopeSpeed(_ speed: ScopeSpeed) { send { $0.setScopeSpeed(speed) } }
+
+    /// Runs `action` on the controller a moment later, on the main actor.
+    /// SwiftUI controls may call their setters while the screen is being drawn, and the
+    /// controller publishes its new state straight away; doing that mid-draw is not
+    /// allowed ("Publishing changes from within view updates") and can loop.
+    private func send(_ action: @escaping @Sendable @MainActor (RadioController) -> Void) {
+        Task { @MainActor [weak self] in
+            guard let controller = self?.controller else { return }
+            action(controller)
+        }
+    }
 
     // MARK: Audio
 
@@ -277,6 +292,7 @@ final class RadioStore: ObservableObject {
         }
         if wasTransmitting && !state.transmitting {
             transmitRequested = false
+            print("[PTT] transmit ended: \(state.transmitStopReason ?? "released")")
             microphone.stop()                       // time limit, radio unkeyed, or lost link
             if let reason = state.transmitStopReason { transmitMessage = reason }
         }

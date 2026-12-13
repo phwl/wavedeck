@@ -34,6 +34,12 @@ enum CIVCode {
     // Transmit (data: 00 receive, 01 transmit)
     static let transmit: [UInt8] = [0x1C, 0x00]
 
+    // Where the radio takes transmit audio from (SET > Connectors > MOD Input), IC-705
+    // menu numbers from the CI-V reference guide / wfview rigs/IC-705.rig.
+    // data: 00 MIC, 01 USB, 02 MIC+USB, 03 WLAN
+    static let dataOffModInput: [UInt8] = [0x1A, 0x05, 0x01, 0x18]   // voice modes (DATA OFF MOD)
+    static let dataModInput: [UInt8] = [0x1A, 0x05, 0x01, 0x19]      // data modes (DATA MOD)
+
     // Band scope. Settings take a main/sub byte (00 = main) before their data.
     static let scopeWaveData: [UInt8] = [0x27, 0x00]   // radio -> app: one sweep (or part of one)
     static let scopeOnOff: [UInt8] = [0x27, 0x10]      // data: 00 off, 01 on

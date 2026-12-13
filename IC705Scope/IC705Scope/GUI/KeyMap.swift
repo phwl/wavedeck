@@ -12,7 +12,7 @@ enum KeyCommand: String, CaseIterable, Identifiable, Codable {
     case stepCoarser, stepFiner, tuneUp, tuneDown, bandUp, bandDown
     case modeNext, modePrevious, filterNext
     // Scope
-    case spanWider, spanNarrower, refUp, refDown, scopeModeToggle
+    case spanWider, spanNarrower, refUp, refDown, scopeModeToggle, pauseToggle
     // Audio
     case muteToggle, volumeUp, volumeDown
     // Transmit
@@ -24,10 +24,10 @@ enum KeyCommand: String, CaseIterable, Identifiable, Codable {
 
     var title: String {
         switch self {
-        case .stepCoarser: return "Step marker left (coarser)"
-        case .stepFiner: return "Step marker right (finer)"
-        case .tuneUp: return "Tune up one step"
-        case .tuneDown: return "Tune down one step"
+        case .stepCoarser: return "Digit selector left (coarser)"
+        case .stepFiner: return "Digit selector right (finer)"
+        case .tuneUp: return "Selected digit up"
+        case .tuneDown: return "Selected digit down"
         case .bandUp: return "Next band up"
         case .bandDown: return "Next band down"
         case .modeNext: return "Next mode"
@@ -38,6 +38,7 @@ enum KeyCommand: String, CaseIterable, Identifiable, Codable {
         case .refUp: return "Reference level up"
         case .refDown: return "Reference level down"
         case .scopeModeToggle: return "Centre / fixed scope"
+        case .pauseToggle: return "Pause / resume display"
         case .muteToggle: return "Mute / unmute audio"
         case .volumeUp: return "Volume up"
         case .volumeDown: return "Volume down"
@@ -50,7 +51,7 @@ enum KeyCommand: String, CaseIterable, Identifiable, Codable {
         switch self {
         case .stepCoarser, .stepFiner, .tuneUp, .tuneDown, .bandUp, .bandDown,
              .modeNext, .modePrevious, .filterNext: return "Tuning"
-        case .spanWider, .spanNarrower, .refUp, .refDown, .scopeModeToggle: return "Scope"
+        case .spanWider, .spanNarrower, .refUp, .refDown, .scopeModeToggle, .pauseToggle: return "Scope"
         case .muteToggle, .volumeUp, .volumeDown: return "Audio"
         case .ptt: return "Transmit"
         case .connectToggle: return "Connection"
@@ -67,20 +68,22 @@ enum KeyCommand: String, CaseIterable, Identifiable, Codable {
 
     var defaultBinding: KeyBinding? {
         switch self {
-        case .stepCoarser: return KeyBinding(.leftArrow)
-        case .stepFiner: return KeyBinding(.rightArrow)
+        // h/l tune the selected digit, k/j move the digit selector.
+        case .tuneUp: return KeyBinding("l")
+        case .tuneDown: return KeyBinding("h")
+        case .stepCoarser: return KeyBinding("k")
+        case .stepFiner: return KeyBinding("j")
         case .bandUp: return KeyBinding(.upArrow)
         case .bandDown: return KeyBinding(.downArrow)
-        case .tuneUp: return KeyBinding("]")
-        case .tuneDown: return KeyBinding("[")
         case .modeNext: return KeyBinding("m")
         case .modePrevious: return KeyBinding("m", .shift)
         case .filterNext: return KeyBinding("f")
-        case .spanWider: return KeyBinding("=")
-        case .spanNarrower: return KeyBinding("-")
+        case .spanWider: return KeyBinding(.rightArrow)
+        case .spanNarrower: return KeyBinding(.leftArrow)
         case .refUp: return KeyBinding(".")
         case .refDown: return KeyBinding(",")
         case .scopeModeToggle: return KeyBinding("c")
+        case .pauseToggle: return KeyBinding("p")
         case .muteToggle: return KeyBinding("s")
         case .volumeUp: return KeyBinding(.upArrow, .shift)
         case .volumeDown: return KeyBinding(.downArrow, .shift)

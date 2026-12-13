@@ -17,6 +17,9 @@ final class CommandQueue {
 
     /// Called to actually transmit a command. Set by the owner.
     var transmit: (RadioCommand) -> Void = { _ in }
+    /// Called when a command that expects a reply is finished: with the reply frame,
+    /// or nil if it timed out. Lets the owner react to a refusal (FA, "not good").
+    var onFinished: (RadioCommand, CIVFrame?) -> Void = { _, _ in }
 
     private let timeout: Double
     private var waiting: [RadioCommand] = []
@@ -37,10 +40,22 @@ final class CommandQueue {
         sendNextIfIdle()
     }
 
+    /// Like enqueue, but goes ahead of everything waiting (for urgent commands such as PTT).
+    func enqueueFirst(_ command: RadioCommand) {
+        waiting.removeAll { $0.isSameKind(as: command) }
+        waiting.insert(command, at: 0)
+        sendNextIfIdle()
+    }
+
+    /// Drops waiting commands of the same kind as `command` (one already sent is unaffected).
+    func cancelWaiting(like command: RadioCommand) {
+        waiting.removeAll { $0.isSameKind(as: command) }
+    }
+
     /// Offer every frame from the radio; the queue moves on when it sees the reply it is waiting for.
     func handle(_ frame: CIVFrame) {
         guard let current = inFlight, CIVCodec.isReply(frame, to: current) else { return }
-        finishCurrent()
+        finishCurrent(reply: frame)
     }
 
     /// Drops everything, e.g. after a disconnect.
@@ -62,15 +77,17 @@ final class CommandQueue {
             timeoutTask = Task { [weak self] in
                 try? await Task.sleep(nanoseconds: nanoseconds)
                 guard !Task.isCancelled else { return }
-                self?.finishCurrent()                         // no reply: give up and move on
+                self?.finishCurrent(reply: nil)               // no reply: give up and move on
             }
         }
     }
 
-    private func finishCurrent() {
+    private func finishCurrent(reply: CIVFrame?) {
         timeoutTask?.cancel()
         timeoutTask = nil
+        let finished = inFlight
         inFlight = nil
+        if let finished { onFinished(finished, reply) }
         sendNextIfIdle()
     }
 }

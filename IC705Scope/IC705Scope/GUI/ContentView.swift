@@ -35,6 +35,14 @@ struct ContentView: View {
             }
         }
         .background(Color.black)
+        .overlay {
+            // Unmistakable on-air indicator: red frame round the whole window.
+            if store.rig.transmitting {
+                Rectangle()
+                    .strokeBorder(Color.red, lineWidth: 4)
+                    .allowsHitTesting(false)
+            }
+        }
         .focusable()
         .focused($keyboardFocus)
         .focusEffectDisabled()
@@ -56,15 +64,20 @@ struct ContentView: View {
 
     private func handle(_ press: KeyPress) -> KeyPress.Result {
         guard let command = keyMap.command(for: press) else { return .ignored }
-        switch press.phase {
-        case .down:
-            perform(command)
-        case .repeat:
-            if command.repeats { perform(command) }
-        case .up:
-            if command == .ptt { store.pttReleased() }
-        default:
-            break
+        let phase = press.phase
+        // Act a moment later, not inside SwiftUI's key handling, so state changes are never
+        // published while views are updating.
+        Task { @MainActor in
+            switch phase {
+            case .down:
+                perform(command)
+            case .repeat:
+                if command.repeats { perform(command) }
+            case .up:
+                if command == .ptt { store.pttReleased() }
+            default:
+                break
+            }
         }
         return .handled
     }
@@ -85,6 +98,7 @@ struct ContentView: View {
         case .refUp: store.adjustScopeRef(by: store.profile.scopeRefStep)
         case .refDown: store.adjustScopeRef(by: -store.profile.scopeRefStep)
         case .scopeModeToggle: store.toggleScopeMode()
+        case .pauseToggle: store.scope.togglePause()
         case .muteToggle: store.audioOn.toggle()
         case .volumeUp: store.adjustVolume(by: 0.05)
         case .volumeDown: store.adjustVolume(by: -0.05)

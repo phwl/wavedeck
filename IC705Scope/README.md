@@ -5,6 +5,8 @@ and waterfall, Icom-style tuning, bands, modes, filters, receiver levels, S-mete
 receive audio, transmit (push to talk with microphone audio), and a keyboard map you
 can customise.
 
+The full user and technical manual, including the protocol descriptions and references, is in `doc/MANUAL.md`.
+
 ## Using it
 
 - **Bands:** tap a band button. The app returns to the frequency and mode you last used
@@ -16,16 +18,20 @@ can customise.
   The red line marks where the radio is tuned.
 - **Keyboard** (Mac, or iPad with a keyboard): every command has a key, and you can
   change them with the keyboard button in the connection bar (click a command's key,
-  then press the new one; modifiers allowed). Defaults:
+  then press the new one; modifiers allowed). Defaults are vi-style
+  (if you changed keys before, press *Reset to defaults* to get these):
 
   | Key | Command | Key | Command |
   |---|---|---|---|
-  | ← / → | step marker coarser / finer | [ / ] | tune down / up one step |
-  | ↑ / ↓ | next band up / down | ⇧↑ / ⇧↓ | volume up / down |
+  | L / H | selected digit up / down | K / J | digit selector left / right |
+  | ↑ / ↓ | next band up / down | ← / → | narrower / wider span |
   | M / ⇧M | next / previous mode | F | next filter |
-  | = / - | wider / narrower span | . / , | reference level up / down |
+  | ⇧↑ / ⇧↓ | volume up / down | . / , | reference level up / down |
   | C | centre / fixed scope | S | mute / unmute |
   | Space | push to talk (hold) | ⌘K | connect / disconnect |
+  | P | pause / resume the scope display | | |
+- **Pause:** the Pause button (or P) freezes the spectrum and waterfall so you can study
+  them; the radio, audio, meters and tap-to-tune keep working. Press again to resume.
 - **Frequency axis:** labels at round frequencies across the scope (e.g. every 50 kHz on
   a 300 kHz span), with matching faint grid lines on the spectrum.
 - **Receiver:** the S-meter updates four times a second (green to S9, red above). The
@@ -36,7 +42,8 @@ can customise.
   and colours change only the app's waterfall and are remembered.
 - **Transmit:** switch **TX** on first (it starts off). Then hold **PTT** (or Space) to
   talk, or turn on **Latch** to press once to start and again to stop. PWR sets RF
-  power, MIC sets microphone gain; Po, SWR (red at 2:1 or more) and ALC show while
+  power, MIC sets microphone gain. While transmitting the frequency turns red, a red TX
+  badge appears and the window gets a red frame; Po, SWR (red at 2:1 or more) and ALC show while
   transmitting. Safeguards: transmit stops after 3 minutes, when the app stops being
   the active app, when the connection drops, and before any disconnect; PTT off is
   sent twice in case one is lost. Check that your licence allows remote operation.
@@ -174,8 +181,11 @@ options); timing at the top of `IcomUDPStream`; polling and reply timeout in `Ri
 2. **WLAN Set > Remote Settings**: Network Control **ON**; set Network User1 ID and
    password; leave ports at **50001 / 50002 / 50003**.
 3. **SET > Connectors > CI-V**: address at the default **A4h**.
-4. Note the radio's IP address.
-5. Close wfview, RS-BA1, SDR-Control and similar apps: only one network client can connect at a time.
+4. **SET > Connectors > MOD Input**: set **DATA OFF MOD** (voice modes) and **DATA MOD**
+   (data modes) to **WLAN**, or press **Use WLAN audio** in the app when it warns.
+   Otherwise the radio keys up but transmits its own microphone, not the app's audio.
+5. Note the radio's IP address.
+6. Close wfview, RS-BA1, SDR-Control and similar apps: only one network client can connect at a time.
 
 **Login tips:** the user ID and password are at most 16 plain ASCII characters, and
 leading/trailing spaces are ignored. If the radio refuses or ignores a login (it can do

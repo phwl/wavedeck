@@ -38,6 +38,7 @@ struct ScopeControlBar: View {
             }
             .labelsHidden()
             .pickerStyle(.segmented)
+            .disabled(store.rig.scope.mode == nil)
             .fixedSize()
 
             Picker("Span", selection: spanBinding) {
@@ -46,8 +47,8 @@ struct ScopeControlBar: View {
                 }
             }
             .pickerStyle(.menu)
-            .fixedSize()
-            .disabled(!isCentreMode)
+            .frame(width: 130)                 // fixed, so changing span never re-lays out the bar
+            .disabled(!isCentreMode || store.rig.scope.halfSpanHz == nil)
             .help("Span (centre modes only)")
 
             HStack(spacing: 4) {
@@ -67,6 +68,7 @@ struct ScopeControlBar: View {
             }
             .labelsHidden()
             .pickerStyle(.segmented)
+            .disabled(store.rig.scope.speed == nil)
             .fixedSize()
         }
         .disabled(!store.rig.isConnected)
@@ -76,6 +78,16 @@ struct ScopeControlBar: View {
 
     private var waterfallSettings: some View {
         HStack(spacing: 10) {
+            Button {
+                scope.togglePause()
+            } label: {
+                Label(scope.paused ? "Resume" : "Pause",
+                      systemImage: scope.paused ? "play.fill" : "pause.fill")
+                    .frame(width: 80)
+            }
+            .buttonStyle(.bordered)
+            .tint(scope.paused ? .orange : nil)
+            .help("Freeze the spectrum and waterfall")
             Text("Floor").foregroundStyle(.secondary)
             Slider(value: $scope.floor, in: 0...0.8)
                 .frame(width: 90)
@@ -99,30 +111,53 @@ struct ScopeControlBar: View {
         return mode == nil || mode == .center || mode == .scrollCenter
     }
 
+    // Pickers never get a nil selection (SwiftUI logs a warning on every redraw): until the
+    // radio reports a value the first item is shown, the picker is disabled, and nothing is sent.
     private var modeBinding: Binding<ScopeMode?> {
-        Binding(get: { store.rig.scope.mode },
-                set: { if let mode = $0 { store.setScopeMode(mode) } })
+        Binding(get: { store.rig.scope.mode ?? .center },
+                set: { newValue in
+                    guard let mode = newValue, let current = store.rig.scope.mode, mode != current else { return }
+                    store.setScopeMode(mode)
+                })
     }
 
     private var spanBinding: Binding<Int?> {
-        Binding(get: { store.rig.scope.halfSpanHz },
-                set: { if let hz = $0 { store.setScopeSpan(hz) } })
+        Binding(get: { Self.nearest(store.rig.scope.halfSpanHz, in: store.profile.scopeHalfSpans)
+                        ?? store.profile.scopeHalfSpans.first },
+                set: { newValue in
+                    guard let hz = newValue,
+                          let shown = Self.nearest(store.rig.scope.halfSpanHz, in: store.profile.scopeHalfSpans),
+                          hz != shown else { return }
+                    store.setScopeSpan(hz)
+                })
     }
 
     private var refBinding: Binding<Double> {
         Binding(get: { store.rig.scope.refDB ?? 0 },
-                set: { store.setScopeRef($0) })
+                set: { if $0 != (store.rig.scope.refDB ?? 0) { store.setScopeRef($0) } })
     }
 
     private var speedBinding: Binding<ScopeSpeed?> {
-        Binding(get: { store.rig.scope.speed },
-                set: { if let speed = $0 { store.setScopeSpeed(speed) } })
+        Binding(get: { store.rig.scope.speed ?? .mid },
+                set: { newValue in
+                    guard let speed = newValue, let current = store.rig.scope.speed, speed != current else { return }
+                    store.setScopeSpeed(speed)
+                })
     }
 
     /// Contrast 0...1 maps to a colour range of 100% ... 20% of full scale.
     private var contrastBinding: Binding<Double> {
-        Binding(get: { (1 - scope.range) / 0.8 },
-                set: { scope.range = 1 - 0.8 * $0 })
+        Binding(get: { min(max((1 - scope.range) / 0.8, 0), 1) },
+                set: { newValue in
+                    let range = 1 - 0.8 * min(max(newValue, 0), 1)
+                    if abs(range - scope.range) > 0.0001 { scope.range = range }
+                })
+    }
+
+    /// The listed span closest to the radio's, so the menu always shows one of its items.
+    static func nearest(_ hz: Int?, in spans: [Int]) -> Int? {
+        guard let hz else { return nil }
+        return spans.min { abs($0 - hz) < abs($1 - hz) }
     }
 
     static func spanLabel(_ hz: Int) -> String {

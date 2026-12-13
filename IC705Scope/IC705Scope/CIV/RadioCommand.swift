@@ -19,6 +19,8 @@ enum RadioCommand: Equatable, Sendable {
     // Transmit
     case readTransmit
     case setTransmit(Bool)
+    case readModInput(dataMode: Bool)        // false: voice modes, true: data modes
+    case setModInput(dataMode: Bool, ModSource)
 
     // Band scope
     case scope(on: Bool)
@@ -49,11 +51,13 @@ enum RadioCommand: Equatable, Sendable {
         case .readLevel(let level): return .data(code: level.code)
         case .readMeter(let meter): return .data(code: meter.code)
         case .readTransmit: return .data(code: CIVCode.transmit)
+        case .readModInput(let dataMode):
+            return .data(code: dataMode ? CIVCode.dataModInput : CIVCode.dataOffModInput)
         case .readScopeMode: return .data(code: CIVCode.scopeMode)
         case .readScopeSpan: return .data(code: CIVCode.scopeSpan)
         case .readScopeRef: return .data(code: CIVCode.scopeRef)
         case .readScopeSpeed: return .data(code: CIVCode.scopeSpeed)
-        case .setFrequency, .setMode, .setLevel, .setTransmit,
+        case .setFrequency, .setMode, .setLevel, .setTransmit, .setModInput,
              .scope, .scopeDataOutput, .setScopeMode, .setScopeSpan, .setScopeRef, .setScopeSpeed:
             return .acknowledgement
         case .raw:
@@ -74,6 +78,8 @@ enum RadioCommand: Equatable, Sendable {
              (.setScopeMode, .setScopeMode), (.setScopeSpan, .setScopeSpan),
              (.setScopeRef, .setScopeRef), (.setScopeSpeed, .setScopeSpeed):
             return true
+        case (.setModInput(let a, _), .setModInput(let b, _)):
+            return a == b
         case (.setLevel(let a, _), .setLevel(let b, _)):
             return a == b                    // a newer AF gain replaces an older one, etc.
         default:

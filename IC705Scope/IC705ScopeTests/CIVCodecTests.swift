@@ -28,6 +28,19 @@ final class CIVCodecTests: XCTestCase {
 
     // MARK: Encoding
 
+    func testModInputEncodeAndDecode() {
+        XCTAssertEqual(CIVCodec.encode(.setModInput(dataMode: false, .wlan), to: 0xA4, from: 0xE0),
+                       [0xFE, 0xFE, 0xA4, 0xE0, 0x1A, 0x05, 0x01, 0x18, 0x03, 0xFD])
+        XCTAssertEqual(CIVCodec.encode(.readModInput(dataMode: true), to: 0xA4, from: 0xE0),
+                       [0xFE, 0xFE, 0xA4, 0xE0, 0x1A, 0x05, 0x01, 0x19, 0xFD])
+        guard case .modInput(let dataMode, let source) =
+                CIVCodec.decode(frame([0xFE, 0xFE, 0xE0, 0xA4, 0x1A, 0x05, 0x01, 0x18, 0x00, 0xFD])) else {
+            return XCTFail("expected a MOD input reply")
+        }
+        XCTAssertFalse(dataMode)
+        XCTAssertEqual(source, .mic)
+    }
+
     func testEncodeReadFrequency() {
         XCTAssertEqual(CIVCodec.encode(.readFrequency, to: 0xA4, from: 0xE0),
                        [0xFE, 0xFE, 0xA4, 0xE0, 0x03, 0xFD])

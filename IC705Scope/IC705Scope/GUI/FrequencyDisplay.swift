@@ -13,6 +13,8 @@ struct FrequencyDisplay: View {
     let onTune: (Int) -> Void          // number of steps, negative = down
 
     var fontSize: CGFloat = 34
+    /// Digit colour; red while transmitting.
+    var color: Color = .primary
     private let dragStep: CGFloat = 14   // points of drag per tuning step
 
     @State private var dragStepsApplied = 0
@@ -25,6 +27,7 @@ struct FrequencyDisplay: View {
                 } else {
                     Text(item.text)
                         .font(font)
+                        .foregroundStyle(color)
                         .padding(.horizontal, item.text == " " ? 2 : 0)
                 }
             }
@@ -54,6 +57,7 @@ struct FrequencyDisplay: View {
             Text(text)
                 .font(font)
                 .monospacedDigit()
+                .foregroundStyle(color)
         }
         .contentShape(Rectangle())
         .onTapGesture { stepHz = place }

@@ -13,9 +13,9 @@ struct TuningPanel: View {
         HStack(spacing: 14) {
             stepButton(title: "−", steps: -1)
 
-            FrequencyDisplay(hz: store.rig.frequencyHz, stepHz: $stepHz) { steps in
-                store.tune(steps: steps, stepHz: stepHz)
-            }
+            FrequencyDisplay(hz: store.rig.frequencyHz, stepHz: $stepHz,
+                             onTune: { steps in store.tune(steps: steps, stepHz: stepHz) },
+                             color: store.rig.transmitting ? .red : .primary)
 
             stepButton(title: "+", steps: 1)
 
@@ -60,13 +60,18 @@ struct TuningPanel: View {
             }
         }
         .labelsHidden()
+        .disabled(store.rig.mode == nil)
     }
 
     /// Reading shows the radio's mode; choosing sends a set-mode command.
     private var modeBinding: Binding<OperatingMode?> {
         Binding(
-            get: { store.rig.mode },
-            set: { if let mode = $0 { store.setMode(mode) } })
+            // Never nil (see ReceiverPanel.filterBinding); disabled until the radio reports.
+            get: { store.rig.mode ?? store.profile.modes.first },
+            set: { newValue in
+                guard let mode = newValue, let current = store.rig.mode, mode != current else { return }
+                store.setMode(mode)
+            })
     }
 
     /// 10 -> "10 Hz", 1000 -> "1 kHz", 1000000 -> "1 MHz"

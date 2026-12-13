@@ -35,6 +35,10 @@ struct RigState: Equatable, Sendable {
     var sMeter: SMeter?
     var scope = ScopeSettings()
     var transmitting = false
+    /// Where the radio takes transmit audio from in voice and data modes (nil until read).
+    /// Audio from this app is only transmitted when the source is WLAN.
+    var voiceModSource: ModSource?
+    var dataModSource: ModSource?
     var transmitMeters = TransmitMeters()
     /// Why transmit last stopped on its own (time limit, lost connection, …), if it did.
     var transmitStopReason: String?

@@ -31,6 +31,18 @@ struct ScopePanel: View {
                             .allowsHitTesting(false)
                     }
                 }
+                .overlay(alignment: .topTrailing) {
+                    if scope.paused {
+                        Label("PAUSED", systemImage: "pause.fill")
+                            .font(.system(.footnote, design: .monospaced).weight(.semibold))
+                            .foregroundStyle(.black)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(Color.orange, in: Capsule())
+                            .padding(8)
+                            .allowsHitTesting(false)
+                    }
+                }
                 .contentShape(Rectangle())
                 .onTapGesture { location in
                     if let hz = frequency(atX: location.x, width: geometry.size.width) {

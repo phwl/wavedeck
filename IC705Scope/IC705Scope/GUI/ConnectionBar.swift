@@ -68,8 +68,19 @@ struct ConnectionBar: View {
 
     private var status: some View {
         VStack(alignment: .trailing, spacing: 2) {
-            if !store.rig.radioName.isEmpty {
-                Text(store.rig.radioName).font(.headline)
+            HStack(spacing: 8) {
+                if store.rig.transmitting {
+                    Text("TX")
+                        .font(.headline.monospaced())
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 1)
+                        .background(Color.red, in: RoundedRectangle(cornerRadius: 4))
+                        .accessibilityLabel("Transmitting")
+                }
+                if !store.rig.radioName.isEmpty {
+                    Text(store.rig.radioName).font(.headline)
+                }
             }
             Text(store.reconnectMessage ?? store.rig.statusText)
                 .font(.caption)

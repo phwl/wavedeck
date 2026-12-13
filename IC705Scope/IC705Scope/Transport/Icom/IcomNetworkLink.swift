@@ -62,6 +62,13 @@ final class IcomNetworkLink: RadioLink, @unchecked Sendable {
     private var audioSeq: UInt16 = 0
     private var pendingTransmitBytes: [UInt8] = []
     private let transmitChunkBytes = 320            // 20 ms of 16-bit mono at 8 kHz
+    // Transmit audio statistics, printed once a second while audio is being sent.
+    private var txStatsStart = Date()
+    private var txStatsSamples = 0
+    private var txStatsPackets = 0
+    private var txStatsResends = 0
+    private var txStatsSumSquares: Double = 0
+    private var txStatsPeak: Float = 0
     private var lastCIVData = Date.distantPast
 
     private var tokenRenewTimer: DispatchSourceTimer?
@@ -132,6 +139,30 @@ final class IcomNetworkLink: RadioLink, @unchecked Sendable {
                 self.pendingTransmitBytes.removeFirst(chunk)
                 stream.sendTracked(IcomPacket.audioData(bytes, audioSeq: self.audioSeq, ids: stream.ids))
                 self.audioSeq &+= 1
+                self.txStatsPackets += 1
+            }
+            self.txStatsSamples += audio.samples.count
+            for s in audio.samples {
+                self.txStatsSumSquares += Double(s * s)
+                self.txStatsPeak = max(self.txStatsPeak, abs(s))
+            }
+            let elapsed = Date().timeIntervalSince(self.txStatsStart)
+            if elapsed >= 1 {
+                if elapsed < 3 {                     // skip the first line after a pause
+                    let resends = stream.resendRequests - self.txStatsResends
+                    let rms = (self.txStatsSumSquares / Double(max(self.txStatsSamples, 1))).squareRoot()
+                    let dB = { (x: Double) in x > 0 ? 20 * log10(x) : -120 }
+                    print(String(format: "[TX audio] %.0f samples/s, %.0f packets/s, level %.0f dBFS rms / %.0f dBFS peak, %d resend requests",
+                                 Double(self.txStatsSamples) / elapsed,
+                                 Double(self.txStatsPackets) / elapsed,
+                                 dB(rms), dB(Double(self.txStatsPeak)), resends))
+                }
+                self.txStatsStart = Date()
+                self.txStatsSamples = 0
+                self.txStatsPackets = 0
+                self.txStatsResends = stream.resendRequests
+                self.txStatsSumSquares = 0
+                self.txStatsPeak = 0
             }
         }
     }

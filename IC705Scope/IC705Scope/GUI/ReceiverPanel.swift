@@ -54,6 +54,7 @@ struct ReceiverPanel: View {
         }
         .labelsHidden()
         .pickerStyle(.segmented)
+        .disabled(store.rig.filter == nil)
         .fixedSize()
     }
 
@@ -61,13 +62,21 @@ struct ReceiverPanel: View {
     private func levelBinding(_ level: Level) -> Binding<Double> {
         Binding(
             get: { Double(store.rig.levels[level] ?? 0) },
-            set: { store.setLevel(level, to: Int($0.rounded())) })
+            set: { newValue in
+                let value = Int(newValue.rounded())
+                if value != store.rig.levels[level] { store.setLevel(level, to: value) }
+            })
     }
 
+    // Pickers never get a nil selection (SwiftUI logs a warning on every redraw): until the
+    // radio reports a value the first item is shown, the picker is disabled, and nothing is sent.
     private var filterBinding: Binding<Int?> {
         Binding(
-            get: { store.rig.filter },
-            set: { if let filter = $0 { store.setFilter(filter) } })
+            get: { store.rig.filter ?? store.profile.filters.first },
+            set: { newValue in
+                guard let filter = newValue, let current = store.rig.filter, filter != current else { return }
+                store.setFilter(filter)
+            })
     }
 }
 

@@ -58,6 +58,8 @@ final class RadioController {
     private var scopeChangedAt = Date.distantPast
     private var transmitChangedAt = Date.distantPast
     private let settleTime = 1.5
+    /// True while the transmitter is keyed by this app (not by the radio's own PTT).
+    private var keyedByApp = false
 
     private var scopeWatchdog: Task<Void, Never>?
     private var scopeWanted = false
@@ -73,6 +75,7 @@ final class RadioController {
         self.bandMemory = BandMemory(model: profile.modelName)
 
         queue.transmit = { [weak self] command in self?.sendNow(command) }
+        queue.onFinished = { [weak self] command, reply in self?.commandFinished(command, reply: reply) }
 
         // The link calls these on its own background queue. Hop to the main thread
         // in arrival order (DispatchQueue.main is first-in, first-out).
@@ -234,6 +237,19 @@ final class RadioController {
         queue.enqueue(.scopeDataOutput(on: false))
     }
 
+    /// Reads radio settings that matter for transmitting from the app.
+    func refreshTransmitSettings() {
+        queue.enqueue(.readModInput(dataMode: false))
+        queue.enqueue(.readModInput(dataMode: true))
+    }
+
+    /// Makes the radio take transmit audio from Wi-Fi in both voice and data modes.
+    func useWLANAudio() {
+        queue.enqueue(.setModInput(dataMode: false, .wlan))
+        queue.enqueue(.setModInput(dataMode: true, .wlan))
+        refreshTransmitSettings()
+    }
+
     func refreshScopeSettings() {
         queue.enqueue(.readScopeMode)
         queue.enqueue(.readScopeSpan)
@@ -302,11 +318,14 @@ final class RadioController {
     /// Keys the transmitter. Released by stopTransmit, the time limit, or a lost connection.
     func startTransmit() {
         guard state.isConnected, !state.transmitting else { return }
+        keyedByApp = true
         state.transmitting = true
         state.transmitStopReason = nil
         state.transmitMeters = .init()
         transmitChangedAt = Date()
-        sendNow(.setTransmit(true))                 // straight away, not behind queued reads
+        // Ahead of queued reads, and through the queue so the radio's OK / NG reply is seen.
+        queue.enqueueFirst(.setTransmit(true))
+        print("[PTT] on: sending \(hex(CIVCodec.encode(.setTransmit(true), to: radioAddress, from: profile.controllerAddress)))")
 
         transmitLimitTask?.cancel()
         let limit = profile.maxTransmitSeconds
@@ -321,12 +340,15 @@ final class RadioController {
     func stopTransmit(reason: String? = nil) {
         transmitLimitTask?.cancel()
         transmitLimitTask = nil
+        keyedByApp = false
         let wasTransmitting = state.transmitting
         state.transmitting = false
         transmitChangedAt = Date()
         if let reason { state.transmitStopReason = reason }
+        queue.cancelWaiting(like: .setTransmit(true))   // never key after release
         guard wasTransmitting || reason != nil else { return }
 
+        print("[PTT] off")
         sendNow(.setTransmit(false))
         // Send it again shortly in case the first was lost (unless keyed again meanwhile).
         Task { [weak self] in
@@ -368,6 +390,7 @@ final class RadioController {
             state.radioName = name.isEmpty ? profile.modelName : name
             state.connection = .connected
             refresh()
+            refreshTransmitSettings()
             pollTask = repeatEvery(profile.pollInterval) { $0.poll() }
             meterTask = repeatEvery(profile.meterInterval) { $0.readMeters() }
         }
@@ -376,7 +399,10 @@ final class RadioController {
     private func poll() {
         refresh()
         pollCount += 1
-        if pollCount % scopeSettingsEveryNthPoll == 0 { refreshScopeSettings() }
+        if pollCount % scopeSettingsEveryNthPoll == 0 {
+            refreshScopeSettings()
+            refreshTransmitSettings()
+        }
     }
 
     /// S-meter while receiving; power, SWR and ALC while transmitting.
@@ -417,11 +443,20 @@ final class RadioController {
         case .meter(let meter, let raw):
             apply(meter: meter, raw: raw)
         case .transmitting(let on):
+            if keyedByApp || on { print("[PTT] radio reports \(on ? "TRANSMIT" : "receive")") }
             // Follow the radio (e.g. its own PTT or time-out), except just after we changed it.
             if !recentlyChanged(transmitChangedAt) && on != state.transmitting {
+                if state.transmitting && !on && keyedByApp {
+                    // We keyed the radio but it reports receive: it refused, or its own
+                    // time-out timer stopped it. Release cleanly and say so.
+                    state.transmitStopReason = "The radio is not transmitting (it refused the PTT command, or its own timer stopped it)"
+                    sendNow(.setTransmit(false))     // make sure it is not left keyed without audio
+                }
                 state.transmitting = on
-                if !on { transmitLimitTask?.cancel() }
+                if !on { transmitLimitTask?.cancel(); keyedByApp = false }
             }
+        case .modInput(let dataMode, let source):
+            if dataMode { state.dataModSource = source } else { state.voiceModSource = source }
         case .scopeMode(let mode):
             if !recentlyChanged(scopeChangedAt) { state.scope.mode = mode }
         case .scopeSpan(let halfSpanHz):
@@ -447,8 +482,30 @@ final class RadioController {
         case .s: state.sMeter = SMeter(raw: raw, scale: profile.sMeterScale)
         case .power: state.transmitMeters.powerWatts = profile.powerScale.value(forRaw: raw)
         case .swr: state.transmitMeters.swr = profile.swrScale.value(forRaw: raw)
-        case .alc: state.transmitMeters.alc = profile.alcScale.value(forRaw: raw)
+        case .alc:
+            state.transmitMeters.alc = profile.alcScale.value(forRaw: raw)
+            // Last of the three transmit meters read each cycle: log them together.
+            let m = state.transmitMeters
+            print(String(format: "[TX meters] Po %.1f W, SWR %.1f, ALC %.2f",
+                         m.powerWatts ?? -1, m.swr ?? -1, m.alc ?? -1))
         }
+    }
+
+    /// Reacts to the radio's answer to commands that matter (currently PTT on).
+    private func commandFinished(_ command: RadioCommand, reply: CIVFrame?) {
+        guard command == .setTransmit(true) else { return }
+        guard let reply else {
+            print("[PTT] no reply from the radio to PTT on (the status read will tell)")
+            return
+        }
+        print("[PTT] radio replied \(hex(reply.encoded))")
+        if reply.matches(CIVCode.notGood) {
+            stopTransmit(reason: "The radio refused the PTT command (NG). Check it is on an amateur band and not in TX inhibit.")
+        }
+    }
+
+    private func hex(_ bytes: [UInt8]) -> String {
+        bytes.map { String(format: "%02X", $0) }.joined(separator: " ")
     }
 
     // MARK: Helpers

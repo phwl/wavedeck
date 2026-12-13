@@ -19,6 +19,8 @@ final class IcomUDPStream: @unchecked Sendable {
     let label: String
     private(set) var ids: IcomPacket.StreamIDs
     private(set) var isReady = false
+    /// Packets the radio has asked us to send again (for diagnostics).
+    private(set) var resendRequests = 0
     var logPackets = false
 
     var onReady: (() -> Void)?
@@ -236,6 +238,7 @@ final class IcomUDPStream: @unchecked Sendable {
     }
 
     private func retransmit(_ seq: UInt16) {
+        resendRequests += 1
         if let p = sentHistory[seq] {
             send(p)
         } else {

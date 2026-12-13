@@ -30,6 +30,10 @@ final class ScopeModel: ObservableObject {
         }
     }
 
+    /// While true the spectrum and waterfall stay frozen; new sweeps are dropped.
+    /// The radio, audio and tap-to-tune carry on as normal.
+    @Published var paused = false
+
     let maxAmplitude: Int
     private let renderer: WaterfallRenderer
 
@@ -43,7 +47,10 @@ final class ScopeModel: ObservableObject {
         self.renderer = WaterfallRenderer(rows: waterfallRows, palette: WaterfallPalette.named(name))
     }
 
+    func togglePause() { paused.toggle() }
+
     func show(_ sweep: ScopeSweep) {
+        guard !paused else { return }
         spectrum = sweep.pixels
         waterfall = renderer.add(sweep.pixels, maxAmplitude: maxAmplitude, floor: floor, range: range)
         lowerEdgeHz = sweep.lowerEdgeHz

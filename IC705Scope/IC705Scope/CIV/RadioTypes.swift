@@ -55,6 +55,21 @@ enum Meter: Hashable, Sendable, CaseIterable {
     }
 }
 
+/// Where the radio takes its transmit audio from (SET > Connectors > MOD Input).
+/// Audio sent over Wi-Fi is only used when this is WLAN.
+enum ModSource: UInt8, Hashable, Sendable, CaseIterable {
+    case mic = 0, usb = 1, micAndUSB = 2, wlan = 3
+
+    var name: String {
+        switch self {
+        case .mic: return "MIC"
+        case .usb: return "USB"
+        case .micAndUSB: return "MIC,USB"
+        case .wlan: return "WLAN"
+        }
+    }
+}
+
 enum ScopeSpeed: UInt8, Hashable, Sendable, CaseIterable {
     case fast = 0, mid = 1, slow = 2
 }

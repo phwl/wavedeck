@@ -38,6 +38,10 @@ enum CIVCodec {
             return CIVCode.transmit
         case .setTransmit(let on):
             return CIVCode.transmit + [on ? 0x01 : 0x00]
+        case .readModInput(let dataMode):
+            return dataMode ? CIVCode.dataModInput : CIVCode.dataOffModInput
+        case .setModInput(let dataMode, let source):
+            return (dataMode ? CIVCode.dataModInput : CIVCode.dataOffModInput) + [source.rawValue]
         case .scope(let on):
             return CIVCode.scopeOnOff + [on ? 0x01 : 0x00]
         case .scopeDataOutput(let on):
@@ -91,6 +95,13 @@ enum CIVCodec {
         if frame.matches(CIVCode.transmit) {
             let d = frame.data(after: CIVCode.transmit)
             if let on = d.first { return .transmitting(on != 0) }
+        }
+        for (code, dataMode) in [(CIVCode.dataOffModInput, false), (CIVCode.dataModInput, true)]
+            where frame.matches(code) {
+            let d = frame.data(after: code)
+            if let b = d.first, let source = ModSource(rawValue: UInt8(BCD.byteToInt(b))) {
+                return .modInput(dataMode: dataMode, source)
+            }
         }
         if let message = decodeScopeSetting(frame) {
             return message
