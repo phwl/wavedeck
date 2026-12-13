@@ -100,7 +100,7 @@ function figStack(c) {
   c.arrow(6.75, 0.7, 7.05, 0.7, { color: C.amber, noHead: true, width: 1.25 });
   c.label(7.1, 0.45, 1.9, 0.5, "Icom CI-V\nReference Guide", { size: 10.5, align: "left", color: C.ink });
   c.arrow(6.75, 1.7, 7.05, 1.7, { color: C.teal, noHead: true, width: 1.25 });
-  c.label(7.1, 1.35, 1.9, 0.7, "Undocumented by\nIcom · reconstructed\nfrom wfview", { size: 10.5, align: "left", color: C.ink });
+  c.label(7.1, 1.35, 1.9, 0.7, "Undocumented by Icom ·\nreconstructed from\nkappanhang and wfview", { size: 10.5, align: "left", color: C.ink });
   c.arrow(6.75, 2.9, 7.05, 2.9, { color: C.grey, noHead: true, width: 1.25 });
   c.label(7.1, 2.65, 1.9, 0.5, "Apple Network\nframework (NWConnection)", { size: 10.5, align: "left", color: C.ink });
 }

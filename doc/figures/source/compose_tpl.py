@@ -189,8 +189,8 @@ content = [
   "The IC-705 is commanded through CI-V, a byte-oriented protocol that Icom documents for each radio. Over a network, CI-V "
   "frames are not sent as bare datagrams but are carried inside the session protocol of RS-BA1, which also provides "
   "authentication, sequence numbering, keepalive and audio. That session protocol has not been published by Icom, and its "
-  "structure is known from the open-source wfview and kappanhang projects. The implementation in WaveDeck follows wfview "
-  "and is built on Apple's Network framework."),
+  "structure is known from two open-source clients, kappanhang and wfview, and the implementation in WaveDeck draws on "
+  "both. It is built on Apple's Network framework."),
  (6, 2, "Protocol", "Connection Sequence",
   "Each stream is opened with a handshake, after which the login is carried by the control stream.",
   "Each of the three streams is established by the same short exchange of probe and readiness packets, after which the "
