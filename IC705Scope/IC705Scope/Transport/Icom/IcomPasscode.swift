@@ -4,6 +4,7 @@
 // The substitution table is taken from kappanhang (passcode.go, "sequence"),
 // Copyright (c) 2020 Norbert Varga HA2NON, Akos Marton ES1AKOS, used under the MIT License;
 // see LICENSES/kappanhang-MIT.txt. https://github.com/nonoo/kappanhang
+// kappanhang credits the passcode algorithm to W6EL.
 
 enum IcomPasscode {
 

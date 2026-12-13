@@ -342,7 +342,7 @@ function figInstall(c) {
 // 13. Radio settings
 function figRadio(c) {
   const cards = [
-    ["SET ▸ WLAN Set ▸ Remote Settings", "Network Control ON\nNetwork User1 ID and password\nports 50001, 50002, 50003", C.teal],
+    ["SET ▸ WLAN Set ▸ Remote Settings", "Network Control ON, User1 ID and password\nports 50001, 50002, 50003\nInternet Access Line FTTH (default)", C.teal],
     ["SET ▸ Connectors ▸ MOD Input", "DATA OFF MOD set to WLAN\nDATA MOD set to WLAN\n(also settable from the app)", C.red],
     ["SET ▸ Connectors ▸ CI-V", "CI-V address A4 (default)\nCI-V Transceive ON\n(immediate dial updates)", C.amber],
     ["WLAN Set ▸ Connection Type", "Station mode, DHCP address\nAccess point mode, 192.168.59.1\n(device on 192.168.59.x)", C.navy],
@@ -352,7 +352,7 @@ function figRadio(c) {
     c.box(x, y, 4.4, 0.5, t, { fill: col, color: C.white, size: 12, bold: true });
     c.box(x, y + 0.52, 4.4, 1.05, s, { fill: C.mist, line: col, size: 11.5, lineWidth: 1.5 });
   });
-  c.label(0, 3.6, 9, 0.35, "Network settings take effect after the radio is restarted.", { size: 11, color: C.grey });
+  c.label(0, 3.6, 9, 0.35, "Network settings take effect after a restart. Router settings, 20 MHz width and channel 1, 6 or 11.", { size: 11, color: C.grey });
 }
 
 const FIGURES = [

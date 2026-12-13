@@ -198,6 +198,7 @@ options); timing at the top of `IcomUDPStream`; polling and reply timeout in `Ri
    or use the radio's Access Point and join it from the iPad.
 2. **WLAN Set > Remote Settings**: Network Control **ON**; set Network User1 ID and
    password; leave ports at **50001 / 50002 / 50003**.
+   Leave **Internet Access Line** at the default **FTTH**.
 3. **SET > Connectors > CI-V**: address at the default **A4h**.
 4. **SET > Connectors > MOD Input**: set **DATA OFF MOD** (voice modes) and **DATA MOD**
    (data modes) to **WLAN**, or press **Use WLAN audio** in the app when it warns.
@@ -216,7 +217,11 @@ connects at launch with the last address, user ID and password. The console show
 **Wi-Fi quality matters.** The IC-705's Wi-Fi is 2.4 GHz only and not very strong. The
 app re-sends lost packets and re-sends the login, but a weak link still costs time. For
 the most reliable connection keep the radio close to the access point, or use the
-radio's own Access Point mode and join it directly from the iPad or Mac.
+radio's own Access Point mode and join it directly from the iPad or Mac. On your own
+router, a 20 MHz channel width and channel 1, 6 or 11 help, and rebooting the radio
+sometimes clears a connection that will not come up (tips from kappanhang). A steady
+count of retransmission requests is normal; audio gaps mean packets were actually lost.
+The radio's GPS data stream is not carried over the network.
 
 ## Build and run
 
@@ -281,7 +286,7 @@ radio, so faults were diagnosed from the console logs and screenshots the author
 
 ## Acknowledgements and licences
 
-IC705Scope is an independent implementation written in Swift. It contains no code from
+IC705Scope is an independent implementation written in Swift. It contains no program code from
 wfview or kappanhang, but both projects made it possible:
 
 - **[wfview](https://gitlab.com/eliggett/wfview)** (GPLv3) was used as the reference for the
@@ -291,7 +296,8 @@ wfview or kappanhang, but both projects made it possible:
 - **[kappanhang](https://github.com/nonoo/kappanhang)** (MIT) is the source of the 95-entry
   table Icom uses to encode the user ID and password at login
   (`Transport/Icom/IcomPasscode.swift`), used under the MIT License, Copyright (c) 2020
-  Norbert Varga HA2NON and Akos Marton ES1AKOS. The licence text is in
+  Norbert Varga HA2NON and Akos Marton ES1AKOS; kappanhang credits the passcode algorithm
+  to W6EL. The licence text is in
   `LICENSES/kappanhang-MIT.txt`.
 
 Many thanks to both teams.

@@ -210,7 +210,9 @@ content = [
   "example, packet 43 fails to arrive, the gap is noticed when packet 44 is received, and a retransmission request of type 01 "
   "is sent, after which the radio repeats the packet. Requests are repeated every 0.1 s and abandoned after four attempts. "
   "Pings are exchanged every half second, an idle packet is sent whenever nothing else has been sent for 0.1 s, and a stream "
-  "that falls silent for ten seconds is treated as lost."),
+  "that falls silent for ten seconds is treated as lost. A steady trickle of retransmission requests is normal on Wi-Fi and "
+  "has no audible effect, since the packets are recovered. Only packets for which every request fails are truly lost, and "
+  "those are heard as gaps in the audio. The kappanhang client uses this distinction to judge the quality of a link."),
  (9, 5, "Protocol", "CI-V Frames",
   "Commands and replies use Icom's CI-V format, with numbers in binary coded decimal.",
   "A CI-V frame begins with two FE bytes and ends with FD. Between them are the address of the receiving device, the address "
@@ -266,7 +268,11 @@ content = [
   "identifier and password must be defined. The MOD input settings must select WLAN, since otherwise the audio sent from the "
   "application is ignored. The CI-V address should remain at its default of A4, and CI-V Transceive allows changes at the "
   "front panel to appear at once. The connection type determines the address of the radio, which is fixed at 192.168.59.1 in "
-  "access point mode. Changes to the network settings take effect when the radio is restarted."),
+  "access point mode. The Internet Access Line should be left at its default of FTTH. Changes to the network settings take "
+  "effect when the radio is restarted. The Wi-Fi interface of the IC-705 has a short range and is easily disturbed, so the "
+  "radio is best kept near the access point. On a router, a channel width of 20 MHz and one of the non-overlapping "
+  "channels 1, 6 or 11 are recommended by the kappanhang authors, and a restart of the radio sometimes clears a "
+  "connection that cannot otherwise be made."),
 ]
 
 callouts = json.load(open("callouts.json"))
@@ -604,6 +610,53 @@ set_notes(dt, "The whole of the work took place on a single day, 13 December 202
     "testing carried out by the author and the intervals between requests, and so it overstates the time spent writing "
     "the code itself.")
 
+
+# ---- Related work (built on the extra slide at the end, then moved to follow the protocol stack)
+rw = slides[25]
+prepare_content(rw, "Protocol", "Related Work", "Two open-source clients document the protocol, and each serves a different purpose.")
+cols = [
+    ("wfview", "C++ and Qt.  Windows, macOS, Linux", [
+        ("Role", "Full control, spectrum and waterfall for the network-capable Icom radios"),
+        ("Radios", "Many Icom models, each described by a rig file"),
+        ("Licence", "GPLv3"),
+        ("Use here", "Reference for packet layouts, field offsets and the connection sequence. No code taken.")]),
+    ("kappanhang", "Go.  Linux", [
+        ("Role", "Bridge for other software, with a virtual sound card, rigctld for Hamlib, a virtual serial port and TCP port 4531"),
+        ("Radios", "IC-705, IC-9700, IC-7610, IC-785x"),
+        ("Licence", "MIT"),
+        ("Use here", "Password table (algorithm by W6EL), radio settings and Wi-Fi advice")]),
+    ("IC705Scope", "Swift and SwiftUI.  iPadOS, macOS", [
+        ("Role", "Self-contained display and control on a tablet or a Mac, with no other software needed"),
+        ("Radios", "IC-705"),
+        ("Licence", "See the repository"),
+        ("Next", "A rigctld server and profiles for other radios")]),
+]
+cw, gap, cy, ch = 2.8, 0.19, 1.38, 2.9
+for ci, (name, sub, rows) in enumerate(cols):
+    x = 0.61 + ci * (cw + gap)
+    card(rw, x, cy, cw, ch, f"Client {ci + 1}")
+    tb = lines_box(rw, x + 0.12, cy + 0.1, cw - 0.24, ch - 0.2,
+                   [(name, 13, True, OCHRE if name == "IC705Scope" else RGBColor(0, 0, 0), None),
+                    (sub, 9.5, False, GREY_TXT, None)], f"Client {ci + 1} text")
+    tf = tb.text_frame
+    for label, text in rows:
+        para = tf.add_paragraph(); para.space_before = Pt(5); para.space_after = Pt(0)
+        r = para.add_run(); r.text = label
+        r.font.size = Pt(8.5); r.font.bold = True; r.font.name = "Arial"; r.font.color.rgb = OCHRE
+        para = tf.add_paragraph(); para.space_after = Pt(0)
+        r = para.add_run(); r.text = text
+        r.font.size = Pt(9.5); r.font.name = "Arial"; r.font.color.rgb = RGBColor(0, 0, 0)
+set_notes(rw, "Since Icom has not published the network protocol, its structure is known only from independent "
+    "implementations, of which two are relevant here. The wfview project, written in C++, provides full control and a "
+    "spectrum display for the network-capable Icom radios, and it served as the reference against which the packet layouts "
+    "and the connection sequence of IC705Scope were checked. No code was taken from it. The kappanhang client, written in Go "
+    "for Linux, has no display of its own. It acts as a bridge, presenting the radio to other programs as a sound card, a "
+    "Hamlib rigctld server and a serial port, so that software such as WSJT-X can use the radio over Wi-Fi. The table used "
+    "to obfuscate the user identifier and password was taken from kappanhang under the MIT licence, and its authors credit "
+    "the algorithm to W6EL. Its documentation also contributed the advice on radio settings and on the Wi-Fi link. "
+    "IC705Scope differs from both in being a self-contained application for a tablet. A rigctld server of the kind that "
+    "kappanhang offers, and profiles for the other radios that share the protocol, are natural extensions.")
+
 # Shapes added with python-pptx carry a theme style that adds a shadow; the template uses none.
 for sl in prs.slides:
     for sp in sl.shapes._spTree.iter(P + "sp"):
@@ -611,5 +664,19 @@ for sl in prs.slides:
         if style is not None:
             sp.remove(style)
 
+# Move the related-work slide to follow the protocol stack (slide 6 becomes 7), in the slide list and its section.
+lst = prs.slides._sldIdLst
+el = list(lst)[25]; lst.remove(el); lst.insert(6, el)
+sid = el.get("id")
+P14 = "{http://schemas.microsoft.com/office/powerpoint/2010/main}"
+for sec_ids in prs.part._element.iter(P14 + "sldIdLst"):
+    kids = list(sec_ids)
+    mine = [k for k in kids if k.get("id") == sid]
+    if mine:
+        prev = list(lst)[5].get("id")
+        sec_ids.remove(mine[0])
+        for i, k in enumerate(list(sec_ids)):
+            if k.get("id") == prev:
+                sec_ids.insert(i + 1, mine[0]); break
 prs.save(OUT)
 print("saved", OUT)
