@@ -269,6 +269,19 @@ Then open `wavedeck/app/WaveDeck.xcodeproj` and continue below.
 4. Allow **Local Network** access when asked, then enter the radio IP, Network User ID
    and password and tap **Connect**.
 
+**Installing on the iPad (first time only):**
+- In the destination menu at the top of Xcode pick **your iPad by name** (under iOS
+  Devices), not "My Mac" or "My Mac (Designed for iPad)", or the app runs on the Mac.
+  If the iPad is missing, install the iOS platform in Xcode > Settings > Components.
+- Turn on **Settings > Privacy & Security > Developer Mode** on the iPad (it appears after
+  the iPad has been connected to Xcode once); the iPad restarts.
+- If the iPad says **Untrusted Developer**: Settings > General > VPN & Device Management >
+  your Apple ID under Developer App > **Trust**. The iPad needs internet for this, so join
+  your normal Wi-Fi, not the radio's access point.
+- After that the app runs on the iPad by itself, without the Mac. With a free Apple ID it
+  expires after 7 days; press ⌘R again to reinstall. Window > Devices and Simulators >
+  *Connect via network* lets later builds go over Wi-Fi instead of the cable.
+
 The Mac build runs sandboxed with network access and microphone input enabled
 (build settings `ENABLE_APP_SANDBOX`, `ENABLE_*_NETWORK_CONNECTIONS`,
 `ENABLE_RESOURCE_ACCESS_AUDIO_INPUT`). Microphone permission is asked the first time
