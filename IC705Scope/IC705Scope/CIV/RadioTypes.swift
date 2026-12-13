@@ -1,0 +1,47 @@
+// CI-V CODEC LAYER
+// Plain value types that describe the radio. Every layer above this one may use them.
+
+import Foundation
+
+/// Operating mode, with its CI-V code. Codes from wfview's rigs/IC-705.rig.
+struct OperatingMode: Hashable, Sendable {
+    let code: UInt8
+    let name: String
+
+    static let lsb = OperatingMode(code: 0x00, name: "LSB")
+    static let usb = OperatingMode(code: 0x01, name: "USB")
+    static let am = OperatingMode(code: 0x02, name: "AM")
+    static let cw = OperatingMode(code: 0x03, name: "CW")
+    static let rtty = OperatingMode(code: 0x04, name: "RTTY")
+    static let fm = OperatingMode(code: 0x05, name: "FM")
+    static let wfm = OperatingMode(code: 0x06, name: "WFM")
+    static let cwReverse = OperatingMode(code: 0x07, name: "CW-R")
+    static let rttyReverse = OperatingMode(code: 0x08, name: "RTTY-R")
+    static let dv = OperatingMode(code: 0x17, name: "DV")
+
+    static let known: [OperatingMode] = [.lsb, .usb, .am, .cw, .rtty, .fm, .wfm, .cwReverse, .rttyReverse, .dv]
+
+    /// The mode for a CI-V code; unknown codes get a hex name rather than failing.
+    static func from(code: UInt8) -> OperatingMode {
+        known.first { $0.code == code } ?? OperatingMode(code: code, name: String(format: "0x%02X", code))
+    }
+}
+
+enum ScopeMode: UInt8, Sendable {
+    case center = 0, fixed = 1, scrollCenter = 2, scrollFixed = 3
+}
+
+/// One `27 00` message: a whole sweep, or one part of a sweep.
+struct ScopeWavePart: Sendable {
+    struct Header: Sendable {
+        let mode: ScopeMode
+        let lowerEdgeHz: Int
+        let upperEdgeHz: Int
+        let outOfRange: Bool
+    }
+
+    let part: Int            // 1...parts
+    let parts: Int
+    let header: Header?      // only in part 1
+    let pixels: [UInt8]      // amplitudes; empty in a USB part 1
+}

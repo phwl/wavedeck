@@ -1,0 +1,60 @@
+// CI-V CODEC LAYER
+// Raw CI-V command codes. Only CIVCodec should need these; everything above
+// this layer uses RadioCommand and RadioMessage instead.
+// Codes come from the IC-705 CI-V reference and wfview's rigs/IC-705.rig.
+
+enum CIVCode {
+
+    // Replies
+    static let ok: [UInt8] = [0xFB]
+    static let notGood: [UInt8] = [0xFA]
+
+    // Sent by the radio, unasked, when the frequency or mode changes ("CI-V transceive")
+    static let frequencyReport: [UInt8] = [0x00]
+    static let modeReport: [UInt8] = [0x01]
+
+    // Frequency and mode
+    static let readFrequency: [UInt8] = [0x03]
+    static let readMode: [UInt8] = [0x04]
+    static let setFrequency: [UInt8] = [0x05]   // data: 5 BCD bytes
+    static let setMode: [UInt8] = [0x06]        // data: mode, filter
+
+    // Band scope
+    static let scopeWaveData: [UInt8] = [0x27, 0x00]   // radio -> app: one sweep (or part of one)
+    static let scopeOnOff: [UInt8] = [0x27, 0x10]      // data: 00 off, 01 on
+    static let scopeDataOutput: [UInt8] = [0x27, 0x11] // data: 00 off, 01 send sweeps over CI-V
+}
+
+/// Icom's packed-BCD number formats.
+enum BCD {
+    /// One byte holding two decimal digits, e.g. 0x42 -> 42.
+    static func byteToInt(_ b: UInt8) -> Int {
+        Int(b >> 4) * 10 + Int(b & 0x0F)
+    }
+
+    static func intToByte(_ v: Int) -> UInt8 {
+        UInt8(((v / 10) % 10) << 4 | (v % 10))
+    }
+
+    /// Frequency in Hz from BCD bytes, least significant pair first.
+    static func frequency<C: Collection>(_ bytes: C) -> Int where C.Element == UInt8 {
+        var value = 0
+        var scale = 1
+        for b in bytes {
+            value += byteToInt(b) * scale
+            scale *= 100
+        }
+        return value
+    }
+
+    /// BCD bytes, least significant pair first, from a frequency in Hz.
+    static func frequencyBytes(_ hz: Int, count: Int = 5) -> [UInt8] {
+        var out: [UInt8] = []
+        var v = max(0, hz)
+        for _ in 0..<count {
+            out.append(intToByte(v % 100))
+            v /= 100
+        }
+        return out
+    }
+}

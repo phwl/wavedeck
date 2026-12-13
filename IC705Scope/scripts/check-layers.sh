@@ -1,0 +1,36 @@
+#!/bin/sh
+# Checks that each layer only uses the layer directly below it.
+# Run from the project folder:  sh scripts/check-layers.sh
+#
+#   GUI -> Radio -> CIV -> Transport
+#
+# Exceptions (by design):
+#   - GUI/RadioStore.swift creates the IcomNetworkLink (the one wiring point).
+#   - Plain value types from CIV/RadioTypes.swift (OperatingMode, ScopeMode)
+#     may be used by any layer above CIV.
+
+cd "$(dirname "$0")/../IC705Scope" || exit 1
+status=0
+
+check() {   # check <folder> <forbidden regex> <description> [file to skip]
+    hits=$(grep -rnE "$2" "$1" --include='*.swift' | grep -v '^\s*//' | grep -vE ':[0-9]+:\s*//' )
+    if [ -n "$4" ]; then hits=$(printf '%s\n' "$hits" | grep -v "$4"); fi
+    hits=$(printf '%s\n' "$hits" | sed '/^$/d')
+    if [ -n "$hits" ]; then
+        echo "✗ $3"; printf '%s\n' "$hits" | sed 's/^/    /'; status=1
+    else
+        echo "✓ $3"
+    fi
+}
+
+check Transport 'CIVFrame|CIVCodec|CIVCode|RadioCommand|RadioMessage|OperatingMode|RadioController|RigState|RigProfile|CommandQueue|ScopeSweep|SwiftUI|ObservableObject' \
+      "Transport knows nothing above it"
+check CIV 'Icom[A-Z]|RadioLink|LinkState|RadioController|RigState|RigProfile|CommandQueue|ScopeSweep|import Network|SwiftUI|ObservableObject' \
+      "CIV codec knows nothing about transport, radio control or GUI"
+check Radio 'Icom[A-Z]|import Network|SwiftUI|ObservableObject|@Published' \
+      "Radio control uses only the RadioLink interface and the CIV codec"
+check GUI 'IcomPacket|IcomUDPStream|RadioLink|LinkState|CIVFrame|CIVCodec|CIVCode|RadioCommand|RadioMessage|CommandQueue|ScopeAssembler|ScopeWavePart|import Network' \
+      "GUI uses only the radio control layer"
+check GUI 'IcomNetworkLink' "Only RadioStore wires in the transport" 'GUI/RadioStore.swift'
+
+exit $status
