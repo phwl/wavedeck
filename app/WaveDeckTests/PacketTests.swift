@@ -182,4 +182,60 @@ final class PacketTests: XCTestCase {
         XCTAssertEqual(audio.samples.count, 4)
         for (a, b) in zip(samples, audio.samples) { XCTAssertEqual(a, b, accuracy: 1.0 / 16384) }
     }
+
+    // MARK: Sending
+
+    func testAPRSEncoderRoundTrip() {
+        XCTAssertEqual(APRSEncoder.coordinate(-(33 + 51.20 / 60), degreeDigits: 2, positive: "N", negative: "S"), "3351.20S")
+        XCTAssertEqual(APRSEncoder.coordinate(151 + 12.40 / 60, degreeDigits: 3, positive: "E", negative: "W"), "15112.40E")
+        XCTAssertEqual(APRSEncoder.coordinate(10.999999, degreeDigits: 2, positive: "N", negative: "S"), "1100.00N",
+                       "59.9999 minutes rounds up to the next degree")
+        let info = APRSEncoder.position(latitude: -33.8688, longitude: 151.2093, symbolTable: "/", symbolCode: "-",
+                                        comment: "WaveDeck | test")
+        XCTAssertEqual(info, "!3352.13S/15112.56E-WaveDeck  test")
+        guard case .position(let p) = report(info) else { return XCTFail() }
+        XCTAssertEqual(p.latitude, -33.8688, accuracy: 0.0001)
+        XCTAssertEqual(p.longitude, 151.2093, accuracy: 0.0001)
+        XCTAssertEqual(p.symbolCode, "-")
+    }
+
+    func testTXDelayFlags() {
+        XCTAssertEqual(AFSKModulator.flags(forMilliseconds: 300), 45)      // 300 ms at 1200 baud, 8 bits a flag
+        XCTAssertEqual(AFSKModulator.flags(forMilliseconds: 0), 1)
+    }
+
+    func testChannelBusyWhileAPacketIsHeard() {
+        let rate = 8_000.0
+        let audio = [Float](repeating: 0, count: 4000)
+            + AFSKModulator.audio(for: frame(String(repeating: "x", count: 60)).bytes, sampleRate: rate, leadingFlags: 36)
+        var receiver = PacketReceiver(sampleRate: rate)
+        var busy: [Bool] = []
+        var i = 0
+        while i < audio.count {
+            _ = receiver.process(Array(audio[i..<min(i + 160, audio.count)]))
+            busy.append(receiver.channelBusy)
+            i += 160
+        }
+        XCTAssertFalse(busy[..<25].contains(true), "silence: clear")
+        let packetBlocks = busy[(25 + 8)..<(busy.count - 2)]       // from 64 ms into the flags
+        XCTAssertFalse(packetBlocks.isEmpty)
+        XCTAssertTrue(packetBlocks.allSatisfy { $0 }, "busy from the opening flags to the end of the frame")
+    }
+
+    func testBeaconSettingsValidation() {
+        var settings = BeaconSettings()
+        XCTAssertNil(settings.source, "no call sign yet")
+        settings.callsign = " vk2apl-7 "
+        XCTAssertEqual(settings.source, AX25Address(call: "VK2APL", ssid: 7))
+        XCTAssertEqual(settings.pathAddresses?.map(\.text), ["WIDE1-1", "WIDE2-1"])
+        settings.path = ""
+        XCTAssertEqual(settings.pathAddresses?.count, 0, "an empty path is allowed")
+        settings.path = "WIDE1-1,TOO-LONG-CALL"
+        XCTAssertNil(settings.pathAddresses)
+        settings.fixedLatitude = "-33.8688"
+        settings.fixedLongitude = "151.2093"
+        XCTAssertEqual(settings.fixedPosition?.latitude, -33.8688)
+        settings.fixedLatitude = "95"
+        XCTAssertNil(settings.fixedPosition)
+    }
 }

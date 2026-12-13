@@ -8,6 +8,10 @@
 	<true/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>WaveDeck puts this device's position in the APRS beacons it transmits.</string>
+	<key>NSLocationUsageDescription</key>
+	<string>WaveDeck puts this device's position in the APRS beacons it transmits.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>WaveDeck connects to your Icom IC-705 over Wi-Fi to show its band scope.</string>
 </dict>

@@ -20,6 +20,9 @@ struct PacketReceiver {
         clock = BitClock(sampleRate: sampleRate)
     }
 
+    /// A packet is being heard (data carrier detect), so the channel is busy.
+    var channelBusy: Bool { hdlc.isBusy }
+
     /// Decodes a block of audio (mono, -1...1). Returns the frames completed in it.
     mutating func process(_ samples: [Float]) -> [AX25Frame] {
         var frames: [AX25Frame] = []

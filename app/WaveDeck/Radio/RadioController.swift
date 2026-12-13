@@ -74,6 +74,11 @@ final class RadioController {
     /// How long PTT is held after the end of an over: the link's 80 ms audio reserve
     /// plus a packet in flight, so that the end of the last word is not cut off.
     private static let releaseTailNanoseconds: UInt64 = 150_000_000
+    /// Release after a prepared clip, scheduled for when it will have been played.
+    private var clipRelease: Task<Void, Never>?
+    /// Audio still in flight when a clip has been sent: the link's 80 ms reserve and the
+    /// radio's 150 ms transmit buffer, with a margin.
+    private static let clipTailSeconds = 0.35
 
     init(link: RadioLink, profile: RigProfile = .ic705) {
         self.link = link
@@ -432,6 +437,8 @@ final class RadioController {
         let wasKeyed = mayBeKeyed
         pendingRelease?.cancel()
         pendingRelease = nil
+        clipRelease?.cancel()
+        clipRelease = nil
         transmitLimitTask?.cancel()
         transmitLimitTask = nil
         keyedByApp = false
@@ -450,6 +457,23 @@ final class RadioController {
             guard let self, !self.state.transmitting, !self.keyedByApp else { return }
             self.sendNow(.setTransmit(false))
         }
+    }
+
+    /// Transmits prepared audio (a packet, say): keys the radio, sends the whole clip, and
+    /// releases the radio once it has been played. Returns the seconds until the release,
+    /// or nil if the radio cannot transmit now. The usual safeguards apply throughout.
+    @discardableResult
+    func transmitClip(_ samples: [Float]) -> Double? {
+        guard state.isConnected, !mayBeKeyed, !samples.isEmpty else { return nil }
+        startTransmit()
+        link.sendAudio(LinkAudio(samples: samples, sampleRate: transmitSampleRate, live: false))
+        let seconds = Double(samples.count) / transmitSampleRate + Self.clipTailSeconds
+        clipRelease = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+            guard !Task.isCancelled else { return }
+            self?.stopTransmit()
+        }
+        return seconds
     }
 
     /// Microphone audio while transmitting, mono samples at transmitSampleRate.
@@ -653,6 +677,7 @@ final class RadioController {
         scopeWatchdog?.cancel(); scopeWatchdog = nil
         transmitLimitTask?.cancel(); transmitLimitTask = nil
         pendingRelease?.cancel(); pendingRelease = nil
+        clipRelease?.cancel(); clipRelease = nil
     }
 
     /// Runs `action` every `seconds` on the main thread until cancelled.

@@ -102,6 +102,9 @@ final class RadioStore: ObservableObject {
             self?.controller?.sendTransmitAudio(block)
             self?.transmitMeter.show(block.samples)
         }
+        packet.transmitClip = { [weak self] make in
+            self?.transmitClip(make: make) ?? .refused("Not connected to the radio.")
+        }
         microphone.onError = { [weak self] message in
             self?.transmitMessage = message
             self?.stopTransmit()
@@ -302,6 +305,24 @@ final class RadioStore: ObservableObject {
         transmitRequested = false
         stopMicrophone()
         if rig.transmitting { controller?.endOver() }
+    }
+
+    enum ClipTransmission: Equatable {
+        case started(seconds: Double)
+        case refused(String)
+    }
+
+    /// Transmits prepared audio, such as a packet. `make` is given the sample rate the radio
+    /// expects. The radio is released when the clip has been played (RadioController.transmitClip).
+    func transmitClip(make: (Double) -> [Float]) -> ClipTransmission {
+        guard transmitEnabled else { return .refused("Transmit is off: switch on TX first.") }
+        guard let controller, rig.isConnected else { return .refused("Not connected to the radio.") }
+        guard !rig.transmitting else { return .refused("Already transmitting.") }
+        guard let seconds = controller.transmitClip(make(controller.transmitSampleRate)) else {
+            return .refused("The radio is still transmitting.")
+        }
+        transmitMessage = nil
+        return .started(seconds: seconds)
     }
 
     /// Hold mode: press starts, release stops. Toggle mode: each press flips.

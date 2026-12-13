@@ -8,7 +8,7 @@
 //   :          message       >   status
 //   }          third-party traffic (the inner report is decoded instead)
 // Positions may be uncompressed ("3351.20S/15112.40E>") or compressed (base 91).
-// Anything else is kept as text.
+// Anything else is kept as text. APRSEncoder makes position reports for sending.
 
 import Foundation
 
@@ -239,5 +239,29 @@ enum APRSParser {
     /// Bytes as Latin-1 text, so that no byte is lost.
     static func text<C: Collection>(_ bytes: C) -> String where C.Element == UInt8 {
         String(bytes.map { Character(Unicode.Scalar($0)) })
+    }
+}
+
+enum APRSEncoder {
+
+    /// A position report without timestamp, from a station without messaging:
+    /// "!3351.20S/15112.40E>comment". The comment is limited to 43 printable ASCII characters.
+    static func position(latitude: Double, longitude: Double,
+                         symbolTable: Character, symbolCode: Character, comment: String) -> String {
+        let clean = comment.filter { $0.isASCII && ($0.asciiValue ?? 0) >= 0x20 && $0 != "|" && $0 != "~" }
+        return "!" + coordinate(latitude, degreeDigits: 2, positive: "N", negative: "S")
+            + String(symbolTable)
+            + coordinate(longitude, degreeDigits: 3, positive: "E", negative: "W")
+            + String(symbolCode)
+            + String(clean.prefix(43))
+    }
+
+    /// Degrees and minutes to two decimals: -33.8533 -> "3351.20S".
+    static func coordinate(_ value: Double, degreeDigits: Int, positive: Character, negative: Character) -> String {
+        let hundredths = Int((abs(value) * 6000).rounded())         // hundredths of a minute
+        let degrees = hundredths / 6000
+        let minutes = hundredths % 6000
+        let text = String(format: "%0\(degreeDigits)d%02d.%02d", degrees, minutes / 100, minutes % 100)
+        return text + String(value < 0 ? negative : positive)
     }
 }

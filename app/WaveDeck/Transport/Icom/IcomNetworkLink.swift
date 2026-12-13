@@ -130,7 +130,7 @@ final class IcomNetworkLink: RadioLink, @unchecked Sendable {
         guard settings.audio.txEnabled, !audio.samples.isEmpty else { return }
         queue.async {
             guard let stream = self.audio, stream.isReady else { return }
-            self.pacer.add(IcomAudioPCM.encode(audio.samples), now: Self.now())
+            self.pacer.add(IcomAudioPCM.encode(audio.samples), now: Self.now(), live: audio.live)
             self.startPacerIfNeeded()
             if Self.logTransmitAudio { self.logTransmitStats(audio.samples, stream: stream) }
         }

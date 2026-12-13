@@ -36,7 +36,10 @@ enum FrameCheck {
     }
 }
 
-/// Data bits in, checked frames (without FCS) out.
+/// Data bits in, checked frames (without FCS) out. Also says whether the channel is busy
+/// (data carrier detect): flags arriving closely together mean a packet is starting, and
+/// the channel stays busy until that frame ends or is aborted. Random noise rarely gives
+/// three flags within 120 bits.
 struct HDLCDecoder {
     /// Shortest frame kept: two addresses (14), control, PID and FCS (2).
     static let minimumBytes = 18
@@ -47,11 +50,28 @@ struct HDLCDecoder {
     private var inFrame = false
     private var bits: [Bool] = []
 
+    // Data carrier detect
+    private let flagWindowBits = 120
+    private let flagsForBusy = 3
+    private var bitCount = 0
+    private var recentFlags: [Int] = []                 // bit numbers of recent flags
+    private var busyLatched = false
+
+    /// A packet is being received (or its opening flags are being heard).
+    var isBusy: Bool {
+        recentFlags.count >= flagsForBusy || (busyLatched && inFrame)
+    }
+
     mutating func process(_ bit: Bool) -> [UInt8]? {
+        bitCount += 1
+        if let oldest = recentFlags.first, bitCount - oldest > flagWindowBits {
+            recentFlags.removeFirst()
+        }
         if bit {
             ones += 1
             if ones >= 7 {                              // abort, or a channel of noise
                 inFrame = false
+                busyLatched = false
                 bits.removeAll(keepingCapacity: true)
                 return nil
             }
@@ -61,6 +81,8 @@ struct HDLCDecoder {
         defer { ones = 0 }
         switch ones {
         case 6:                                         // flag: 0 111111 0
+            recentFlags.append(bitCount)
+            if recentFlags.count >= flagsForBusy { busyLatched = true }
             let frame = finishFrame()
             inFrame = true                              // a flag also opens the next frame
             bits.removeAll(keepingCapacity: true)

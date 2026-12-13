@@ -2,7 +2,7 @@
 //
 // The Packet screen: switch the packet decoder on, record the received audio, and look at
 // what was heard as raw frames (Monitor), APRS stations (Stations), on a map (Map), or
-// decode a saved recording (Recordings).
+// decode a saved recording (Recordings). Beacon sets up and sends APRS position reports.
 
 import SwiftUI
 import MapKit
@@ -14,7 +14,7 @@ struct PacketView: View {
     @Environment(\.dismiss) private var dismiss
 
     enum Tab: String, CaseIterable, Identifiable {
-        case monitor = "Monitor", stations = "Stations", map = "Map", recordings = "Recordings"
+        case monitor = "Monitor", stations = "Stations", map = "Map", beacon = "Beacon", recordings = "Recordings"
         var id: String { rawValue }
     }
     @State private var tab = Tab.monitor
@@ -35,6 +35,7 @@ struct PacketView: View {
                 case .monitor: monitor
                 case .stations: stationList
                 case .map: map
+                case .beacon: beaconForm
                 case .recordings: recordingList
                 }
             }
@@ -57,6 +58,12 @@ struct PacketView: View {
             HStack(spacing: 16) {
                 Toggle("Decode packet (1200 baud)", isOn: $packet.decoding)
                     .fixedSize()
+                if packet.decoding {
+                    Circle()
+                        .fill(packet.hearingPacket ? Color.green : Color.secondary.opacity(0.3))
+                        .frame(width: 10, height: 10)
+                        .help(packet.hearingPacket ? "Packet being heard (channel busy)" : "Channel clear")
+                }
                 Button {
                     if recorder.isRecording { recorder.stop() } else { recorder.start(label: recordingLabel) }
                 } label: {
@@ -101,8 +108,10 @@ struct PacketView: View {
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
                     Text(heard.frame.source.text).bold()
-                    if heard.fromRecording {
-                        Text("recording").font(.caption2).foregroundStyle(.orange)
+                    switch heard.origin {
+                    case .recording: Text("recording").font(.caption2).foregroundStyle(.orange)
+                    case .sent: Text("sent").font(.caption2).foregroundStyle(.red)
+                    case .radio: EmptyView()
                     }
                     if let summary = heard.report?.packet.summary {
                         Text(summary).foregroundStyle(.secondary).lineLimit(1)
@@ -170,6 +179,73 @@ struct PacketView: View {
                     .padding()
             }
         }
+    }
+
+    // MARK: Beacon
+
+    private var beaconForm: some View {
+        Form {
+            Section("Station") {
+                TextField("Call sign, e.g. VK2APL-7", text: $packet.beacon.callsign)
+                    .plainTextEntry()
+                Picker("Symbol", selection: $packet.beacon.symbol) {
+                    ForEach(BeaconSettings.symbols) { Text($0.name).tag($0.code) }
+                }
+                TextField("Comment", text: $packet.beacon.comment)
+                TextField("Path, e.g. WIDE1-1,WIDE2-1", text: $packet.beacon.path)
+                    .plainTextEntry()
+            }
+            Section("Position") {
+                Toggle("Use this device's location", isOn: $packet.beacon.useDeviceLocation)
+                if packet.beacon.useDeviceLocation {
+                    if let p = packet.location.position {
+                        Text(String(format: "%.5f, %.5f  (±%.0f m)", p.latitude, p.longitude, p.accuracyMetres))
+                            .monospacedDigit()
+                    } else {
+                        Text(packet.location.isDenied ? "Location access is off for WaveDeck." : "No position yet.")
+                            .foregroundStyle(.secondary)
+                    }
+                    Button("Get location") { packet.location.start() }
+                } else {
+                    TextField("Latitude, e.g. -33.8688", text: $packet.beacon.fixedLatitude)
+                        .plainTextEntry(numeric: true)
+                    TextField("Longitude, e.g. 151.2093", text: $packet.beacon.fixedLongitude)
+                        .plainTextEntry(numeric: true)
+                }
+            }
+            Section {
+                Picker("Beacon interval", selection: $packet.beacon.intervalMinutes) {
+                    ForEach(BeaconSettings.intervals, id: \.self) { Text("\($0) min").tag($0) }
+                }
+                Stepper("TX delay \(packet.beacon.txDelayMilliseconds) ms",
+                        value: $packet.beacon.txDelayMilliseconds, in: 100...1000, step: 50)
+                HStack {
+                    Button("Send beacon now") { packet.sendBeaconNow() }
+                        .buttonStyle(.borderedProminent)
+                    Toggle("Beacon every \(packet.beacon.intervalMinutes) min", isOn: $packet.beaconing)
+                }
+                if let last = packet.lastBeacon {
+                    Text("Last beacon \(PacketModel.timeText(last))").foregroundStyle(.secondary)
+                }
+                if let status = packet.sendStatus {
+                    Text(status).foregroundStyle(.secondary)
+                }
+                if let warning = radioWarning {
+                    Text(warning).foregroundStyle(.orange)
+                }
+            } header: {
+                Text("Sending")
+            } footer: {
+                Text("Packets are sent only while TX is switched on in the main window, and only when no packet is being heard (decoding must be on for that). TX delay is the run of flags sent before each packet: time for the radio to key up and for other receivers to lock on. Set WLAN MOD Level on the radio for about 3 kHz deviation.")
+            }
+        }
+    }
+
+    /// A reminder when the radio is clearly not set up for APRS on 2 m.
+    private var radioWarning: String? {
+        if !store.transmitEnabled { return "TX is switched off in the main window." }
+        if let mode = store.rig.mode, mode != .fm { return "The radio is in \(mode.name); APRS on 2 m uses FM." }
+        return nil
     }
 
     // MARK: Recordings

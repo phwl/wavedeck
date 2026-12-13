@@ -75,6 +75,13 @@ The full user and technical manual, with figures, protocol descriptions and refe
   Packet screen. Switch on **Decode packet** and tune to 145.175 MHz FM (Australian APRS)
   with the squelch fully open. Frames appear under **Monitor**, APRS stations under
   **Stations** and on the **Map**. Decoding carries on while the screen is closed.
+- **APRS beacon (transmit):** on the **Beacon** tab enter your call sign (e.g. `VK2APL-7`),
+  symbol, comment and path (default `WIDE1-1,WIDE2-1`). Position comes from the iPad's (or
+  Mac's) location, or a fixed position in decimal degrees. **Send beacon now** sends one;
+  **Beacon every N min** (10 to 60) repeats, and is always off at launch. Packets go out
+  only with **TX** on, after waiting for a clear channel (p-persistent CSMA, decoding must
+  be on to hear other stations), with a 300 ms TX delay of flags. Sent frames show in the
+  Monitor marked *sent*. Set WLAN MOD Level for about 3 kHz deviation.
 - **Audio recording:** **Record audio** on the Packet screen saves the received audio as
   16-bit mono WAV (`WaveDeck-20261214-091500-145.175MHz-FM.wav`, about 1 MB a minute at
   8 kHz, up to an hour). Under **Recordings** each file can be decoded again, shared, or
@@ -190,10 +197,10 @@ Paths are relative to `app/WaveDeck`.
 |---|---|
 | `PacketReceiver.swift` | Audio in, AX.25 frames out (the receive chain) |
 | `AFSKDemodulator.swift` | Bell 202 tone correlators with twist correction; `BitClock` (PLL) |
-| `HDLC.swift` | Flags, bit stuffing, FCS (CRC-16/X-25); decoder and encoder |
+| `HDLC.swift` | Flags, bit stuffing, FCS (CRC-16/X-25); decoder (with busy-channel detection) and encoder |
 | `AX25Frame.swift` | Addresses, control, PID, information; monitor text |
-| `AFSKModulator.swift` | Frame to AFSK audio (test signals; later transmit) |
-| `APRS.swift` | APRS positions (plain, compressed, Mic-E), objects, items, messages, status |
+| `AFSKModulator.swift` | Frame to AFSK audio for transmit (and test signals); TX delay flags |
+| `APRS.swift` | APRS decoding (plain, compressed and Mic-E positions, objects, items, messages, status) and position encoding |
 
 **GUI/**
 | File | Contents |
@@ -209,7 +216,8 @@ Paths are relative to `app/WaveDeck`.
 | `AudioPlayer.swift` | Plays received audio with a short jitter buffer |
 | `SpectrumView.swift`, `WaterfallView.swift`, `WaterfallRenderer.swift` | Scope drawing |
 | `FrequencyScale.swift`, `FrequencyTicks.swift` | Frequency axis labels and grid lines |
-| `PacketModel.swift`, `PacketView.swift` | Packet decoding, heard frames and stations; the Packet screen |
+| `PacketModel.swift`, `PacketView.swift` | Packet decoding, heard frames and stations, CSMA send queue, APRS beacon; the Packet screen |
+| `LocationProvider.swift` | This device's position for beacons (Core Location) |
 | `AudioRecorder.swift` | Records received audio to WAV; `WAVFile` reader and writer |
 | `RadioChoice.swift` | Picker bindings for radio settings (never nil, only real changes sent) |
 

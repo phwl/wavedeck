@@ -153,4 +153,24 @@ final class TransportTests: XCTestCase {
         pacer.reset()
         XCTAssertTrue(pacer.pending.isEmpty)
     }
+
+    func testPacerSendsAClipWhole() {
+        var pacer = TransmitPacer(packetBytes: 4)
+        pacer.add(packets(1...40), now: 0, live: false)                    // 0.8 s, a packet's worth of audio
+        var sent: [[UInt8]] = []
+        var t = 0.0
+        while t < 0.6 {
+            sent += pacer.tick(now: t)
+            t += 0.0201
+        }
+        XCTAssertFalse(pacer.isIdle(now: t), "not idle while the rest of the clip is waiting")
+        while t < 1.2 {
+            sent += pacer.tick(now: t)
+            t += 0.0201
+        }
+        XCTAssertEqual(sent.count, 40, "nothing dropped from a clip")
+        XCTAssertEqual(sent.first, [1, 1, 1, 1])
+        XCTAssertEqual(sent.last, [40, 40, 40, 40])
+        XCTAssertTrue(pacer.isIdle(now: t))
+    }
 }

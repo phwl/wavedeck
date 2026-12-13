@@ -7,6 +7,12 @@ import Foundation
 
 enum AFSKModulator {
 
+    /// The number of flags that last at least `milliseconds` (TXDELAY): time for the
+    /// radio to key up and for receivers to open their squelch and lock on.
+    static func flags(forMilliseconds milliseconds: Double) -> Int {
+        max(1, Int((milliseconds / 1000 * AFSKDemodulator.baud / 8).rounded(.up)))
+    }
+
     /// Audio for one frame (given without FCS), samples in -amplitude...amplitude.
     /// The leading flags give the receiver time to lock (and the radio time to key up).
     static func audio(for frame: [UInt8], sampleRate: Double,

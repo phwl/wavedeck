@@ -10,10 +10,13 @@
 
 import Foundation
 
-/// A block of received audio: mono samples in -1...1.
+/// A block of audio: mono samples in -1...1.
 struct LinkAudio: Sendable {
     let samples: [Float]
     let sampleRate: Double
+    /// Transmit only. true: live microphone audio, where old audio may be dropped to keep
+    /// the delay short. false: a prepared clip (a packet, say), which is sent whole.
+    var live = true
 }
 
 enum LinkState: Equatable, Sendable {
@@ -43,7 +46,8 @@ protocol RadioLink: AnyObject {
     /// Sample rate that sendAudio expects.
     var transmitSampleRate: Double { get }
 
-    /// Sends microphone audio (mono, -1...1, at transmitSampleRate) for transmission.
+    /// Sends audio (mono, -1...1, at transmitSampleRate) for transmission: live microphone
+    /// audio, or a prepared clip (live = false) that is sent whole at the radio's pace.
     /// The radio only transmits it while PTT is on. Safe from any thread.
     func sendAudio(_ audio: LinkAudio)
 }

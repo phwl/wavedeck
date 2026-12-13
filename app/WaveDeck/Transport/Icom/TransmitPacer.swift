@@ -22,15 +22,18 @@ struct TransmitPacer {
     private var start = 0.0
     private var sent = 0
     private var lastAdded = 0.0
+    private var holdingClip = false             // a prepared clip is queued: drop nothing
 
     init(packetBytes: Int) {
         self.packetBytes = packetBytes
     }
 
-    /// New audio, already encoded, at time `now` (seconds, any fixed origin).
-    mutating func add(_ bytes: [UInt8], now: Double) {
+    /// New audio, already encoded, at time `now` (seconds, any fixed origin). Live audio may
+    /// be trimmed to keep the delay short; a clip (live = false) is always sent whole.
+    mutating func add(_ bytes: [UInt8], now: Double, live: Bool = true) {
         pending += bytes
         lastAdded = now
+        if !live { holdingClip = true }
     }
 
     /// Call every `interval`. Returns the packets due at `now`: none until the reserve is
@@ -44,7 +47,7 @@ struct TransmitPacer {
             start = now
             sent = 0
         }
-        if queued > maxBacklogPackets {                 // keep the delay bounded
+        if queued > maxBacklogPackets && !holdingClip { // keep the delay of live audio bounded
             pending.removeFirst((queued - reservePackets) * packetBytes)
         }
         var due = Int((now - start) / interval) + 1 - sent
@@ -57,6 +60,7 @@ struct TransmitPacer {
         while due > 0 {
             guard pending.count >= packetBytes else {
                 pacing = false                          // ran dry: gather the reserve again
+                holdingClip = false
                 break
             }
             packets.append(Array(pending.prefix(packetBytes)))
@@ -67,14 +71,16 @@ struct TransmitPacer {
         return packets
     }
 
-    /// No audio has arrived for a while, so the over has ended and the timer can stop.
+    /// No audio has arrived for a while, and nothing is still being paced out (a clip
+    /// finishes first), so the timer can stop and any remnant be dropped.
     func isIdle(now: Double) -> Bool {
-        now - lastAdded > idleAfter
+        now - lastAdded > idleAfter && (!pacing || pending.count < packetBytes)
     }
 
     /// Drops anything left over (less than one packet at the end of an over).
     mutating func reset() {
         pending.removeAll()
         pacing = false
+        holdingClip = false
     }
 }
