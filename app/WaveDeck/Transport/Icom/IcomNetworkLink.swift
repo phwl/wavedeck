@@ -12,9 +12,9 @@
 //   CI-V stream (UDP 50002)
 //     handshake -> "open" (repeated every 0.1 s until CI-V data arrives) -> connected
 //   Audio stream (UDP 50003)
-//     handshake, then keepalives. wfview always opens it alongside CI-V, and the radio
-//     drops the session within seconds if it never connects. The audio itself is
-//     discarded for now (see RadioLink: an audio channel will be added there).
+//     handshake, then received audio (onAudio) and transmit audio (sendAudio, paced
+//     by TransmitPacer). wfview always opens it alongside CI-V, and the radio drops the
+//     session within seconds if it never connects.
 //
 // All state lives on a private serial queue.
 
@@ -57,32 +57,18 @@ final class IcomNetworkLink: RadioLink, @unchecked Sendable {
     private var streamRequested = false
     private var streamOpened = false
 
-    // CI-V stream state
+    // CI-V and audio stream state
     private var civSeq: UInt16 = 0
     private var audioSeq: UInt16 = 0
-    private var pendingTransmitBytes: [UInt8] = []
-    private let transmitChunkBytes = 320            // 20 ms of 16-bit mono at 8 kHz
-    // Transmit pacing. Microphone audio arrives in irregular blocks (often 100 ms at a time,
-    // and via the main thread), but the radio plays from a short buffer, so packets are sent
-    // on a steady 20 ms clock from a small reserve instead of in bursts.
-    private var txPacer: DispatchSourceTimer?
-    private var txPacing = false                    // reserve reached, packets going out
-    private var txPaceStart = DispatchTime.now()
-    private var txPacketsPaced = 0
-    private var txIdleTicks = 0
-    private static let txPacketInterval = 0.02      // seconds per packet
-    private static let txReservePackets = 4         // 80 ms gathered before sending starts
-    private static let txMaxBacklogPackets = 12     // older audio beyond 240 ms is dropped
-    // Transmit audio statistics, printed once a second while audio is being sent.
-    private var txStatsStart = Date()
-    private var txStatsSamples = 0
-    private var txStatsPackets = 0
-    private var txStatsResends = 0
-    /// Set to true to print transmit audio rate and level once a second (for debugging).
-    private static let logTransmitAudio = false
-    private var txStatsSumSquares: Double = 0
-    private var txStatsPeak: Float = 0
     private var lastCIVData = Date.distantPast
+
+    // Transmit audio: 320 bytes = 20 ms of 16-bit mono at 8 kHz per packet.
+    private var pacer = TransmitPacer(packetBytes: 320)
+    private var pacerTimer: DispatchSourceTimer?
+    /// Set to true to print the transmit packet rate, peak level and resend requests once
+    /// a second (for debugging transmit audio).
+    private static let logTransmitAudio = false
+    private var txStats = (start: Date(), packets: 0, peak: Float(0), resends: 0)
 
     private var tokenRenewTimer: DispatchSourceTimer?
     private var requestFallbackTimer: DispatchSourceTimer?
@@ -144,111 +130,49 @@ final class IcomNetworkLink: RadioLink, @unchecked Sendable {
         guard settings.audio.txEnabled, !audio.samples.isEmpty else { return }
         queue.async {
             guard let stream = self.audio, stream.isReady else { return }
-            self.pendingTransmitBytes += Self.encode(audio.samples, codec: self.settings.audio.txCodec)
-            if self.txPacer == nil {
-                self.txPacing = false
-                self.txIdleTicks = 0
-                self.txPacer = makeRepeatingTimer(queue: self.queue, every: Self.txPacketInterval) { [weak self] in
+            self.pacer.add(IcomAudioPCM.encode(audio.samples), now: Self.now())
+            if self.pacerTimer == nil {
+                self.pacerTimer = makeRepeatingTimer(queue: self.queue, every: self.pacer.interval) { [weak self] in
                     self?.paceTransmit()
                 }
             }
-            guard Self.logTransmitAudio else { return }
-            self.txStatsSamples += audio.samples.count
-            for s in audio.samples {
-                self.txStatsSumSquares += Double(s * s)
-                self.txStatsPeak = max(self.txStatsPeak, abs(s))
-            }
-            let elapsed = Date().timeIntervalSince(self.txStatsStart)
-            if elapsed >= 1 {
-                if elapsed < 3 {                     // skip the first line after a pause
-                    let resends = stream.resendRequests - self.txStatsResends
-                    let rms = (self.txStatsSumSquares / Double(max(self.txStatsSamples, 1))).squareRoot()
-                    let dB = { (x: Double) in x > 0 ? 20 * log10(x) : -120 }
-                    print(String(format: "[TX audio] %.0f samples/s, %.0f packets/s, level %.0f dBFS rms / %.0f dBFS peak, %d resend requests",
-                                 Double(self.txStatsSamples) / elapsed,
-                                 Double(self.txStatsPackets) / elapsed,
-                                 dB(rms), dB(Double(self.txStatsPeak)), resends))
-                }
-                self.txStatsStart = Date()
-                self.txStatsSamples = 0
-                self.txStatsPackets = 0
-                self.txStatsResends = stream.resendRequests
-                self.txStatsSumSquares = 0
-                self.txStatsPeak = 0
-            }
+            if Self.logTransmitAudio { self.logTransmitStats(audio.samples, stream: stream) }
         }
     }
 
-    private var transmitChunk: Int {
-        settings.audio.txCodec == IcomPacket.Audio.codecPCM16 ? transmitChunkBytes : transmitChunkBytes / 2
-    }
-
-    /// Runs every 20 ms on the link queue while transmit audio is flowing: sends the packets
-    /// that are due since pacing began, so that timer jitter does not change the rate.
+    /// Every 20 ms while transmit audio is flowing: sends the packets that are due.
     private func paceTransmit() {
         guard let stream = audio, stream.isReady else { stopPacer(); return }
-        let chunk = transmitChunk
-        let queued = pendingTransmitBytes.count / chunk
-        if !txPacing {
-            guard queued >= Self.txReservePackets else {
-                // Nothing more arriving (PTT released): stop after half a second of silence.
-                if queued == 0 {
-                    txIdleTicks += 1
-                    if txIdleTicks > 25 { stopPacer() }
-                }
-                return
-            }
-            txPacing = true
-            txPaceStart = .now()
-            txPacketsPaced = 0
-        }
-        txIdleTicks = 0
-        // Keep the delay bounded if audio arrives faster than it is sent.
-        if queued > Self.txMaxBacklogPackets {
-            pendingTransmitBytes.removeFirst((queued - Self.txReservePackets) * chunk)
-        }
-        let elapsed = Double(DispatchTime.now().uptimeNanoseconds - txPaceStart.uptimeNanoseconds) / 1e9
-        var due = Int(elapsed / Self.txPacketInterval) + 1 - txPacketsPaced
-        if due > 3 {                    // the timer was held up: restart the clock, no burst
-            txPaceStart = .now()
-            txPacketsPaced = 0
-            due = 1
-        }
-        while due > 0 {
-            guard pendingTransmitBytes.count >= chunk else {
-                txPacing = false        // ran dry: gather the reserve again
-                return
-            }
-            let bytes = Array(pendingTransmitBytes.prefix(chunk))
-            pendingTransmitBytes.removeFirst(chunk)
+        let now = Self.now()
+        for bytes in pacer.tick(now: now) {
             stream.sendTracked(IcomPacket.audioData(bytes, audioSeq: audioSeq, ids: stream.ids))
             audioSeq &+= 1
-            txPacketsPaced += 1
-            txStatsPackets += 1
-            due -= 1
+            txStats.packets += 1
         }
+        if pacer.isIdle(now: now) { stopPacer() }
     }
 
     private func stopPacer() {
-        txPacer?.cancel()
-        txPacer = nil
-        txPacing = false
-        txIdleTicks = 0
-        pendingTransmitBytes.removeAll()
+        pacerTimer?.cancel()
+        pacerTimer = nil
+        pacer.reset()
     }
 
-    /// -1...1 samples to the radio's PCM format.
-    private static func encode(_ samples: [Float], codec: UInt8) -> [UInt8] {
-        if codec == IcomPacket.Audio.codecPCM8 {
-            return samples.map { UInt8(clamping: Int((max(-1, min(1, $0)) * 127).rounded()) + 128) }
+    /// Monotonic time in seconds, for the pacer.
+    private static func now() -> Double {
+        Double(DispatchTime.now().uptimeNanoseconds) / 1e9
+    }
+
+    private func logTransmitStats(_ samples: [Float], stream: IcomUDPStream) {
+        txStats.peak = samples.reduce(txStats.peak) { max($0, abs($1)) }
+        let elapsed = Date().timeIntervalSince(txStats.start)
+        guard elapsed >= 1 else { return }
+        if elapsed < 3 {                                // skip the first line after a pause
+            let peakDB = txStats.peak > 0 ? 20 * log10(Double(txStats.peak)) : -120
+            print(String(format: "[TX audio] %.0f packets/s, peak %.0f dBFS, %d resend requests",
+                         Double(txStats.packets) / elapsed, peakDB, stream.resendRequests - txStats.resends))
         }
-        var out = [UInt8](repeating: 0, count: samples.count * 2)
-        for (i, s) in samples.enumerated() {
-            let v = UInt16(bitPattern: Int16(clamping: Int((max(-1, min(1, s)) * 32767).rounded())))
-            out[2 * i] = UInt8(truncatingIfNeeded: v)
-            out[2 * i + 1] = UInt8(truncatingIfNeeded: v >> 8)
-        }
-        return out
+        txStats = (start: Date(), packets: 0, peak: 0, resends: stream.resendRequests)
     }
 
     func sendCIV(_ civFrame: [UInt8]) {
@@ -270,13 +194,20 @@ final class IcomNetworkLink: RadioLink, @unchecked Sendable {
 
     // MARK: Control stream
 
-    private func openControlStream() {
-        let s = IcomUDPStream(label: "Control", host: settings.host, port: settings.controlPort, queue: queue)
-        s.logPackets = settings.logPackets
-        s.onReady = { [weak self] in self?.sendLogin() }
-        s.onPacket = { [weak self] b in self?.handleControlPacket(b) }
+    /// A stream to the radio that reports its progress and failures through this link.
+    private func makeStream(_ label: String, port: UInt16, localPort: UInt16? = nil,
+                            logPackets: Bool) -> IcomUDPStream {
+        let s = IcomUDPStream(label: label, host: settings.host, port: port, localPort: localPort, queue: queue)
+        s.logPackets = logPackets
         s.onNotice = { [weak self] m in self?.step(m) }
         s.onFailure = { [weak self] m in self?.finish(error: m) }
+        return s
+    }
+
+    private func openControlStream() {
+        let s = makeStream("Control", port: settings.controlPort, logPackets: settings.logPackets)
+        s.onReady = { [weak self] in self?.sendLogin() }
+        s.onPacket = { [weak self] b in self?.handleControlPacket(b) }
         control = s
         step("Contacting \(settings.host)…")
         s.start()
@@ -443,13 +374,9 @@ final class IcomNetworkLink: RadioLink, @unchecked Sendable {
     // MARK: CI-V stream
 
     private func openCIVStream(port: UInt16) {
-        let s = IcomUDPStream(label: "CI-V", host: settings.host, port: port,
-                              localPort: settings.localCIVPort, queue: queue)
-        s.logPackets = settings.logPackets
+        let s = makeStream("CI-V", port: port, localPort: settings.localCIVPort, logPackets: settings.logPackets)
         s.onReady = { [weak self] in self?.civStreamReady() }
         s.onPacket = { [weak self] b in self?.handleCIVPacket(b) }
-        s.onNotice = { [weak self] m in self?.step(m) }
-        s.onFailure = { [weak self] m in self?.finish(error: m) }
         civ = s
         step("Opening CI-V stream…")
         s.start()
@@ -458,12 +385,9 @@ final class IcomNetworkLink: RadioLink, @unchecked Sendable {
     // MARK: Audio stream
 
     private func openAudioStream(port: UInt16) {
-        let s = IcomUDPStream(label: "Audio", host: settings.host, port: port,
-                              localPort: settings.localAudioPort, queue: queue)
-        s.logPackets = false                    // audio packets would flood the console
+        // Audio packets would flood the console, so they are never logged.
+        let s = makeStream("Audio", port: port, localPort: settings.localAudioPort, logPackets: false)
         s.onPacket = { [weak self] b in self?.handleAudioPacket(b) }
-        s.onNotice = { [weak self] m in self?.step(m) }
-        s.onFailure = { [weak self] m in self?.finish(error: m) }
         audio = s
         s.start()
     }
@@ -471,22 +395,7 @@ final class IcomNetworkLink: RadioLink, @unchecked Sendable {
     /// Turns the radio's audio bytes into samples for onAudio.
     private func handleAudioPacket(_ b: [UInt8]) {
         guard let onAudio, let pcm = IcomPacket.audioPayload(b) else { return }
-        let samples: [Float]
-        switch settings.audio.rxCodec {
-        case IcomPacket.Audio.codecPCM16:
-            let count = pcm.count / 2
-            var out = [Float](repeating: 0, count: count)
-            for i in 0..<count {
-                let raw = UInt16(pcm[2 * i]) | (UInt16(pcm[2 * i + 1]) << 8)
-                out[i] = Float(Int16(bitPattern: raw)) / 32768
-            }
-            samples = out
-        case IcomPacket.Audio.codecPCM8:
-            samples = pcm.map { (Float($0) - 128) / 128 }
-        default:
-            return                              // µ-law and Opus are not decoded yet
-        }
-        onAudio(LinkAudio(samples: samples, sampleRate: Double(settings.audio.rxSampleRate)))
+        onAudio(LinkAudio(samples: IcomAudioPCM.decode(pcm), sampleRate: Double(settings.audio.rxSampleRate)))
     }
 
     private func civStreamReady() {
@@ -533,8 +442,8 @@ final class IcomNetworkLink: RadioLink, @unchecked Sendable {
     private func finish(error: String?) {
         guard !finished else { return }
         finished = true
-        for t in [tokenRenewTimer, requestFallbackTimer, openRetryTimer, civWatchdogTimer, txPacer] { t?.cancel() }
-        txPacer = nil
+        for t in [tokenRenewTimer, requestFallbackTimer, openRetryTimer, civWatchdogTimer, pacerTimer] { t?.cancel() }
+        pacerTimer = nil
 
         if let civ {
             if civ.isReady { sendOpenClose(open: false) }

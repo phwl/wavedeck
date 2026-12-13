@@ -94,4 +94,63 @@ final class TransportTests: XCTestCase {
         XCTAssertEqual(status?.audioPort, 50003)
         XCTAssertEqual(status?.failed, false)
     }
+
+    // MARK: Transmit audio
+
+    func testPCMEncodeAndDecode() {
+        XCTAssertEqual(IcomAudioPCM.encode([0, 1, -1, 0.5, 2]),
+                       [0x00, 0x00, 0xFF, 0x7F, 0x01, 0x80, 0x00, 0x40, 0xFF, 0x7F],
+                       "little-endian, full scale = 32767, out-of-range samples clipped")
+        let samples: [Float] = [0, 0.25, -0.5, 0.999]
+        let decoded = IcomAudioPCM.decode(IcomAudioPCM.encode(samples))
+        for (a, b) in zip(samples, decoded) { XCTAssertEqual(a, b, accuracy: 1.0 / 16384) }
+        XCTAssertEqual(IcomAudioPCM.decode([0x00, 0x40, 0x7F]).count, 1, "an odd trailing byte is ignored")
+    }
+
+    /// `n` packets of 4 bytes, each filled with its own number, so order can be checked.
+    private func packets(_ range: ClosedRange<UInt8>) -> [UInt8] {
+        range.flatMap { [UInt8](repeating: $0, count: 4) }
+    }
+
+    func testPacerWaitsForReserveThenSendsOneEveryInterval() {
+        var pacer = TransmitPacer(packetBytes: 4)
+        pacer.add(packets(1...3), now: 0)
+        XCTAssertTrue(pacer.tick(now: 0).isEmpty, "nothing until 4 packets (80 ms) are gathered")
+        pacer.add(packets(4...6), now: 0.001)
+        XCTAssertEqual(pacer.tick(now: 0.001), [[1, 1, 1, 1]])
+        XCTAssertTrue(pacer.tick(now: 0.011).isEmpty, "next packet not yet due")
+        XCTAssertEqual(pacer.tick(now: 0.022), [[2, 2, 2, 2]])
+        XCTAssertEqual(pacer.tick(now: 0.042), [[3, 3, 3, 3]])
+        XCTAssertEqual(pacer.tick(now: 0.083), [[4, 4, 4, 4], [5, 5, 5, 5]], "a late tick catches up")
+    }
+
+    func testPacerRestartsClockAfterLongDelayAndRunsDry() {
+        var pacer = TransmitPacer(packetBytes: 4)
+        pacer.add(packets(1...6), now: 0)
+        XCTAssertEqual(pacer.tick(now: 0).count, 1)
+        XCTAssertEqual(pacer.tick(now: 1.0).count, 1, "after a long stall: one packet, no burst")
+        XCTAssertEqual(pacer.tick(now: 1.021).count, 1)
+        XCTAssertEqual(pacer.tick(now: 1.041).count, 1)
+        XCTAssertEqual(pacer.tick(now: 1.061).count, 1)
+        XCTAssertEqual(pacer.tick(now: 1.081).count, 1)
+        XCTAssertTrue(pacer.tick(now: 1.101).isEmpty, "ran dry")
+        pacer.add(packets(7...8), now: 1.11)
+        XCTAssertTrue(pacer.tick(now: 1.121).isEmpty, "the reserve is gathered again first")
+    }
+
+    func testPacerDropsOldBacklog() {
+        var pacer = TransmitPacer(packetBytes: 4)
+        pacer.add(packets(1...20), now: 0)
+        XCTAssertEqual(pacer.tick(now: 0), [[17, 17, 17, 17]], "only the newest 4 packets are kept")
+        XCTAssertEqual(pacer.pending.count, 3 * 4)
+    }
+
+    func testPacerIdleAfterHalfASecond() {
+        var pacer = TransmitPacer(packetBytes: 4)
+        pacer.add(packets(1...1), now: 10)
+        XCTAssertFalse(pacer.isIdle(now: 10.4))
+        XCTAssertTrue(pacer.isIdle(now: 10.6))
+        pacer.reset()
+        XCTAssertTrue(pacer.pending.isEmpty)
+    }
 }

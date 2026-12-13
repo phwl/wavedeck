@@ -76,13 +76,7 @@ struct TuningPanel: View {
 
     /// Reading shows the radio's mode; choosing sends a set-mode command.
     private var modeBinding: Binding<OperatingMode?> {
-        Binding(
-            // Never nil (see ReceiverPanel.filterBinding); disabled until the radio reports.
-            get: { store.rig.mode ?? store.profile.modes.first },
-            set: { newValue in
-                guard let mode = newValue, let current = store.rig.mode, mode != current else { return }
-                store.setMode(mode)
-            })
+        radioChoice(store.rig.mode, fallback: store.profile.modes.first) { store.setMode($0) }
     }
 
     /// 10 -> "10 Hz", 1000 -> "1 kHz", 1000000 -> "1 MHz"

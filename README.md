@@ -197,11 +197,11 @@ Paths are relative to `app/WaveDeck`.
 7. `GUI/ScopeControlBar.swift`: the Ref stepper.
 8. `app/WaveDeckTests/CIVCodecTests.swift`: a test for the bytes.
 
-**Add a keyboard command:** a case in `KeyCommand` (`GUI/KeyMap.swift`) with a title,
-group and default key, then one line in `ContentView.perform(_:)`.
+**Add a keyboard command:** a case in `KeyCommand` (`GUI/KeyMap.swift`) and its row in
+`spec` (title, group, default key, repeats), then one line in `ContentView.perform(_:)`.
 
-Until a reply is decoded it arrives in `RadioController.onOtherFrame`; print frames
-there to see what the radio sends.
+Replies the codec does not decode yet are ignored; set `logPackets` in
+`IcomNetworkLink.Settings` to see what the radio sends.
 
 **Another Icom radio:** add a `RigProfile` (CI-V address, modes, scope size) and pass it
 to `RadioStore(profile:)`.
@@ -349,7 +349,7 @@ WaveDeck is released under the **MIT License**, the same licence as kappanhang. 
 
 ## Contact
 
-Philip VK2APL, [vk2apl.philip@gmail.com](mailto:vk2apl.philip@gmail.com)
+Philip VK2APL, [philip.vk2apl@gmail.com](mailto:philip.vk2apl@gmail.com)
 
 ## Acknowledgements and licences
 

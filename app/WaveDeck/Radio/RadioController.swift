@@ -13,8 +13,9 @@
 //
 // To add a feature:
 //   CIV layer:  RadioCommand case + RadioMessage case + CIVCodec encode/decode
-//   here:       a RigState field, a method that enqueues the command, and a branch
-//               in handle(_:) that updates the state (add it to refresh() to poll it)
+//   here:       a RigState field, a setter that calls change(_:_:update:), and a branch
+//               in handle(_:) that updates the state unless recentlyChanged (add the read
+//               to refresh() to poll it)
 
 import Foundation
 
@@ -26,8 +27,6 @@ final class RadioController {
     var onStateChange: ((RigState) -> Void)?
     var onScopeSweep: ((ScopeSweep) -> Void)?
     var onAudio: ((AudioBlock) -> Void)?
-    /// Frames the codec does not decode yet. Handy while adding commands.
-    var onOtherFrame: ((CIVFrame) -> Void)?
 
     private(set) var state = RigState() {
         didSet { if state != oldValue { onStateChange?(state) } }
@@ -52,22 +51,16 @@ final class RadioController {
     private var pollCount = 0
     private let scopeSettingsEveryNthPoll = 5
 
-    /// When each level was last changed here; polled values are ignored briefly
-    /// afterwards so a slider being dragged does not jump back.
-    private var levelChangedAt: [Level: Date] = [:]
-    private var scopeChangedAt = Date.distantPast
-    private var functionChangedAt: [RadioFunction: Date] = [:]
-    private var ritChangedAt = Date.distantPast
-    private var dataChangedAt = Date.distantPast
-    private var repeaterChangedAt = Date.distantPast
-    /// When the app last changed the frequency. Reports from the radio are ignored for a
-    /// moment after that: while a key is held, replies to earlier steps (and the radio's
-    /// own change reports) arrive late, and applying them made the next step start from an
-    /// old frequency, so the display jumped back and forth.
-    private var frequencyChangedAt = Date.distantPast
-    private let frequencySettleTime = 0.8
-    private var transmitChangedAt = Date.distantPast
-    private let settleTime = 1.5
+    /// Settings the app changes. After a change, reports of that setting from the radio
+    /// are ignored for a moment (see settleTime), so a slider being dragged does not jump
+    /// back, and while a tuning key is held, late replies to earlier steps do not make the
+    /// next step start from an old frequency.
+    private enum Setting: Hashable {
+        case frequency, transmit, scope, rit, data, repeater
+        case level(Level)
+        case function(RadioFunction)
+    }
+    private var changedAt: [Setting: Date] = [:]
     /// True while the transmitter is keyed by this app (not by the radio's own PTT).
     private var keyedByApp = false
 
@@ -117,7 +110,7 @@ final class RadioController {
     }
 
     func disconnect() {
-        if state.transmitting || pendingRelease != nil { stopTransmit(reason: nil) }
+        if mayBeKeyed { stopTransmit(reason: nil) }
         if scopeWanted { sendNow(.scopeDataOutput(on: false)) }
         stopTasks()
         link.disconnect()
@@ -137,11 +130,11 @@ final class RadioController {
 
     func setFrequency(_ hz: Int) {
         guard hz > 0 else { return }
-        state.frequencyHz = hz                      // show it at once; the read confirms it
-        state.band = profile.band(containing: hz)
-        frequencyChangedAt = Date()
-        queue.enqueue(.setFrequency(hz: hz))
-        queue.enqueue(.readFrequency)
+        let band = profile.band(containing: hz)
+        change(.frequency, .setFrequency(hz: hz), .readFrequency) {
+            $0.frequencyHz = hz
+            $0.band = band
+        }
     }
 
     /// Moves `steps` steps of `stepHz` (negative = down), snapping to the step grid
@@ -152,17 +145,10 @@ final class RadioController {
     }
 
     nonisolated static func snappedFrequency(from hz: Int, steps: Int, stepHz: Int) -> Int {
-        guard stepHz > 0 else { return hz }
-        var f = hz
-        for _ in 0..<abs(steps) {
-            let remainder = f % stepHz
-            if steps > 0 {
-                f = f - remainder + stepHz
-            } else {
-                f = remainder == 0 ? f - stepHz : f - remainder
-            }
-        }
-        return max(stepHz, f)
+        guard stepHz > 0, steps != 0 else { return hz }
+        // Up: from the grid line at or below. Down: from the grid line at or above.
+        let gridLine = steps > 0 ? hz / stepHz : (hz + stepHz - 1) / stepHz
+        return max(stepHz, (gridLine + steps) * stepHz)
     }
 
     func setMode(_ mode: OperatingMode) {
@@ -173,10 +159,7 @@ final class RadioController {
 
     /// Next (+1) or previous (-1) mode in the profile's list.
     func stepMode(_ direction: Int) {
-        let modes = profile.modes
-        guard !modes.isEmpty else { return }
-        let index = state.mode.flatMap { modes.firstIndex(of: $0) } ?? 0
-        setMode(modes[(index + direction + modes.count) % modes.count])
+        if let mode = profile.modes.cycled(after: state.mode, by: direction) { setMode(mode) }
     }
 
     /// Selects FIL1...FIL3 for the current mode.
@@ -189,10 +172,7 @@ final class RadioController {
 
     /// Next filter, wrapping FIL3 -> FIL1.
     func stepFilter() {
-        let filters = profile.filters
-        guard !filters.isEmpty else { return }
-        let index = state.filter.flatMap { filters.firstIndex(of: $0) } ?? -1
-        setFilter(filters[(index + 1) % filters.count])
+        if let filter = profile.filters.cycled(after: state.filter) { setFilter(filter) }
     }
 
     // MARK: Levels
@@ -200,9 +180,7 @@ final class RadioController {
     /// Sets AF gain, RF gain, squelch or RF power (0...255).
     func setLevel(_ level: Level, to value: Int) {
         let v = min(max(value, 0), 255)
-        state.levels[level] = v
-        levelChangedAt[level] = Date()
-        queue.enqueue(.setLevel(level, value: v))
+        change(.level(level), .setLevel(level, value: v)) { $0.levels[level] = v }
     }
 
     // MARK: Bands
@@ -266,10 +244,9 @@ final class RadioController {
     }
 
     func setFunction(_ function: RadioFunction, value: UInt8) {
-        state.functions[function] = value           // show it at once; the read confirms it
-        functionChangedAt[function] = Date()
-        queue.enqueue(.setFunction(function, value: value))
-        queue.enqueue(.readFunction(function))
+        change(.function(function), .setFunction(function, value: value), .readFunction(function)) {
+            $0.functions[function] = value
+        }
     }
 
     /// NB, NR, RIT: off <-> on. Attenuator: off <-> the profile's attenuation.
@@ -280,25 +257,19 @@ final class RadioController {
 
     /// OFF -> P.AMP1 -> P.AMP2 -> OFF (the radio refuses levels a band does not have).
     func cyclePreamp() {
-        let levels = profile.preampLevels
-        guard !levels.isEmpty else { return }
-        let index = levels.firstIndex(of: state.functions[.preamp] ?? 0) ?? 0
-        setFunction(.preamp, value: levels[(index + 1) % levels.count])
+        if let level = profile.preampLevels.cycled(after: state.functions[.preamp] ?? 0) {
+            setFunction(.preamp, value: level)
+        }
     }
 
     /// FAST -> MID -> SLOW -> FAST.
     func cycleAGC() {
-        let all = AGCSpeed.allCases
-        let index = state.agc.flatMap { all.firstIndex(of: $0) } ?? -1
-        setFunction(.agc, value: all[(index + 1) % all.count].rawValue)
+        if let speed = Array(AGCSpeed.allCases).cycled(after: state.agc) { setFunction(.agc, value: speed.rawValue) }
     }
 
     func setRITOffset(_ hz: Int) {
         let limited = max(-profile.ritLimitHz, min(profile.ritLimitHz, hz))
-        state.ritOffsetHz = limited
-        ritChangedAt = Date()
-        queue.enqueue(.setRITOffset(hz: limited))
-        queue.enqueue(.readRITOffset)
+        change(.rit, .setRITOffset(hz: limited), .readRITOffset) { $0.ritOffsetHz = limited }
     }
 
     /// RIT offset up (+1) or down (-1) by the profile's RIT step.
@@ -307,11 +278,7 @@ final class RadioController {
     }
 
     func setDataMode(_ on: Bool) {
-        state.dataMode = on
-        dataChangedAt = Date()
-        queue.enqueue(.setDataMode(on: on, filter: state.filter ?? 1))
-        queue.enqueue(.readDataMode)
-        queue.enqueue(.readMode)
+        change(.data, .setDataMode(on: on, filter: state.filter ?? 1), .readDataMode, .readMode) { $0.dataMode = on }
     }
 
     // MARK: Repeater (FM / DV)
@@ -328,31 +295,20 @@ final class RadioController {
     }
 
     func setDuplex(_ duplex: Duplex) {
-        state.duplex = duplex
-        repeaterChangedAt = Date()
-        queue.enqueue(.setDuplex(duplex))
-        queue.enqueue(.readDuplex)
+        change(.repeater, .setDuplex(duplex), .readDuplex) { $0.duplex = duplex }
     }
 
     /// SIMP -> DUP− -> DUP+ -> SIMP.
     func cycleDuplex() {
-        let choices = Duplex.choices
-        let index = state.duplex.flatMap { choices.firstIndex(of: $0) } ?? -1
-        setDuplex(choices[(index + 1) % choices.count])
+        if let duplex = Duplex.choices.cycled(after: state.duplex) { setDuplex(duplex) }
     }
 
     func setDuplexOffset(_ hz: Int) {
-        state.duplexOffsetHz = hz
-        repeaterChangedAt = Date()
-        queue.enqueue(.setDuplexOffset(hz: hz))
-        queue.enqueue(.readDuplexOffset)
+        change(.repeater, .setDuplexOffset(hz: hz), .readDuplexOffset) { $0.duplexOffsetHz = hz }
     }
 
     func setToneFrequency(tenths: Int) {
-        state.toneTenths = tenths
-        repeaterChangedAt = Date()
-        queue.enqueue(.setToneFrequency(tenths: tenths))
-        queue.enqueue(.readToneFrequency)
+        change(.repeater, .setToneFrequency(tenths: tenths), .readToneFrequency) { $0.toneTenths = tenths }
     }
 
     /// Reads radio settings that matter for transmitting from the app.
@@ -376,10 +332,7 @@ final class RadioController {
     }
 
     func setScopeMode(_ mode: ScopeMode) {
-        state.scope.mode = mode
-        scopeChangedAt = Date()
-        queue.enqueue(.setScopeMode(mode))
-        queue.enqueue(.readScopeMode)
+        change(.scope, .setScopeMode(mode), .readScopeMode) { $0.scope.mode = mode }
     }
 
     /// Switches between centre and fixed mode.
@@ -389,10 +342,7 @@ final class RadioController {
 
     /// Centre-mode half-span in Hz (one of profile.scopeHalfSpans).
     func setScopeSpan(_ halfSpanHz: Int) {
-        state.scope.halfSpanHz = halfSpanHz
-        scopeChangedAt = Date()
-        queue.enqueue(.setScopeSpan(halfSpanHz: halfSpanHz))
-        queue.enqueue(.readScopeSpan)
+        change(.scope, .setScopeSpan(halfSpanHz: halfSpanHz), .readScopeSpan) { $0.scope.halfSpanHz = halfSpanHz }
     }
 
     /// Next wider (+1) or narrower (-1) span.
@@ -409,10 +359,7 @@ final class RadioController {
         let step = profile.scopeRefStep
         let clamped = min(max(dB, profile.scopeRefRange.lowerBound), profile.scopeRefRange.upperBound)
         let value = (clamped / step).rounded() * step
-        state.scope.refDB = value
-        scopeChangedAt = Date()
-        queue.enqueue(.setScopeRef(dB: value))
-        queue.enqueue(.readScopeRef)
+        change(.scope, .setScopeRef(dB: value), .readScopeRef) { $0.scope.refDB = value }
     }
 
     func adjustScopeRef(by dB: Double) {
@@ -420,10 +367,7 @@ final class RadioController {
     }
 
     func setScopeSpeed(_ speed: ScopeSpeed) {
-        state.scope.speed = speed
-        scopeChangedAt = Date()
-        queue.enqueue(.setScopeSpeed(speed))
-        queue.enqueue(.readScopeSpeed)
+        change(.scope, .setScopeSpeed(speed), .readScopeSpeed) { $0.scope.speed = speed }
     }
 
     private func requestScopeData() {
@@ -442,7 +386,7 @@ final class RadioController {
         state.transmitting = true
         state.transmitStopReason = nil
         state.transmitMeters = .init()
-        transmitChangedAt = Date()
+        changedAt[.transmit] = Date()
         // Ahead of queued reads, and through the queue so the radio's OK / NG reply is seen.
         queue.enqueueFirst(.setTransmit(true))
         logTransmit("[PTT] on: sending \(hex(CIVCodec.encode(.setTransmit(true), to: radioAddress, from: profile.controllerAddress)))")
@@ -456,19 +400,12 @@ final class RadioController {
         }
     }
 
-    /// Releases the transmitter. `reason` is shown if it stopped on its own.
     /// End of an over (PTT released): the display returns to receive at once, but the radio
     /// is released only after the audio still held by the link has been sent.
     /// Safety stops use stopTransmit(reason:), which releases the radio immediately.
     func endOver() {
         guard state.transmitting else { return }
-        transmitLimitTask?.cancel()
-        transmitLimitTask = nil
-        keyedByApp = false
-        state.transmitting = false
-        transmitChangedAt = Date()
-        queue.cancelWaiting(like: .setTransmit(true))   // never key after release
-        pendingRelease?.cancel()
+        endKeying()
         pendingRelease = Task { [weak self] in
             try? await Task.sleep(nanoseconds: Self.releaseTailNanoseconds)
             guard !Task.isCancelled, let self else { return }
@@ -478,20 +415,30 @@ final class RadioController {
         }
     }
 
+    /// Releases the transmitter at once. `reason` is shown if it stopped on its own.
     func stopTransmit(reason: String? = nil) {
-        let releasePending = pendingRelease != nil
+        let wasKeyed = endKeying()
+        if let reason { state.transmitStopReason = reason }
+        if wasKeyed || reason != nil { releaseRadio() }
+    }
+
+    /// The radio may still be keyed: transmitting, or waiting for the release at the end of an over.
+    private var mayBeKeyed: Bool { state.transmitting || pendingRelease != nil }
+
+    /// Shows receive and stops everything that could key or hold the radio (time limit,
+    /// pending release, a queued PTT on). Returns whether the radio may still be keyed.
+    @discardableResult
+    private func endKeying() -> Bool {
+        let wasKeyed = mayBeKeyed
         pendingRelease?.cancel()
         pendingRelease = nil
         transmitLimitTask?.cancel()
         transmitLimitTask = nil
         keyedByApp = false
-        let wasTransmitting = state.transmitting || releasePending
         state.transmitting = false
-        transmitChangedAt = Date()
-        if let reason { state.transmitStopReason = reason }
+        changedAt[.transmit] = Date()
         queue.cancelWaiting(like: .setTransmit(true))   // never key after release
-        guard wasTransmitting || reason != nil else { return }
-        releaseRadio()
+        return wasKeyed
     }
 
     /// Sends PTT off, and again shortly in case the first was lost (unless keyed again meanwhile).
@@ -511,13 +458,6 @@ final class RadioController {
         link.sendAudio(LinkAudio(samples: block.samples, sampleRate: block.sampleRate))
     }
 
-    // MARK: Any command
-
-    /// Queues any command, e.g. send(.raw([0x1A, 0x05, ...])).
-    func send(_ command: RadioCommand) {
-        queue.enqueue(command)
-    }
-
     // MARK: Link events
 
     private func linkChanged(_ s: LinkState) {
@@ -525,9 +465,9 @@ final class RadioController {
         case .idle:
             reset(error: nil)
         case .failed(let reason):
-            if state.transmitting {
-                sendNow(.setTransmit(false))        // best effort; the link may already be gone
-                state.transmitStopReason = "Transmit stopped: connection lost"
+            if mayBeKeyed {
+                // Best effort: the link may already be gone.
+                stopTransmit(reason: "Transmit stopped: connection lost")
             }
             reset(error: reason)
         case .connecting(let step):
@@ -582,8 +522,7 @@ final class RadioController {
     private func handle(_ message: RadioMessage) {
         switch message {
         case .frequency(let hz):
-            // Stale while the app is changing the frequency (see frequencyChangedAt).
-            if Date().timeIntervalSince(frequencyChangedAt) < frequencySettleTime { break }
+            if recentlyChanged(.frequency) { break }
             state.frequencyHz = hz
             state.band = profile.band(containing: hz)
         case .mode(let mode, let filter):
@@ -592,14 +531,14 @@ final class RadioController {
             state.filter = filter
             if enteredRepeaterMode { refreshRepeater() }
         case .level(let level, let value):
-            if recentlyChanged(levelChangedAt[level]) { break }
+            if recentlyChanged(.level(level)) { break }
             state.levels[level] = value
         case .meter(let meter, let raw):
             apply(meter: meter, raw: raw)
         case .transmitting(let on):
             if keyedByApp || on { logTransmit("[PTT] radio reports \(on ? "TRANSMIT" : "receive")") }
             // Follow the radio (e.g. its own PTT or time-out), except just after we changed it.
-            if !recentlyChanged(transmitChangedAt) && on != state.transmitting {
+            if !recentlyChanged(.transmit) && on != state.transmitting {
                 if state.transmitting && !on && keyedByApp {
                     // We keyed the radio but it reports receive: it refused, or its own
                     // time-out timer stopped it. Release cleanly and say so.
@@ -610,36 +549,34 @@ final class RadioController {
                 if !on { transmitLimitTask?.cancel(); keyedByApp = false }
             }
         case .function(let function, let value):
-            if !recentlyChanged(functionChangedAt[function]) { state.functions[function] = value }
+            if !recentlyChanged(.function(function)) { state.functions[function] = value }
         case .ritOffset(let hz):
-            if !recentlyChanged(ritChangedAt) { state.ritOffsetHz = hz }
+            if !recentlyChanged(.rit) { state.ritOffsetHz = hz }
         case .dataMode(let on, _):
-            if !recentlyChanged(dataChangedAt) { state.dataMode = on }
+            if !recentlyChanged(.data) { state.dataMode = on }
         case .duplex(let duplex):
-            if !recentlyChanged(repeaterChangedAt) { state.duplex = duplex }
+            if !recentlyChanged(.repeater) { state.duplex = duplex }
         case .duplexOffset(let hz):
-            if !recentlyChanged(repeaterChangedAt) { state.duplexOffsetHz = hz }
+            if !recentlyChanged(.repeater) { state.duplexOffsetHz = hz }
         case .toneFrequency(let tenths):
-            if !recentlyChanged(repeaterChangedAt) { state.toneTenths = tenths }
+            if !recentlyChanged(.repeater) { state.toneTenths = tenths }
         case .modInput(let dataMode, let source):
             if dataMode { state.dataModSource = source } else { state.voiceModSource = source }
         case .scopeMode(let mode):
-            if !recentlyChanged(scopeChangedAt) { state.scope.mode = mode }
+            if !recentlyChanged(.scope) { state.scope.mode = mode }
         case .scopeSpan(let halfSpanHz):
-            if !recentlyChanged(scopeChangedAt) { state.scope.halfSpanHz = halfSpanHz }
+            if !recentlyChanged(.scope) { state.scope.halfSpanHz = halfSpanHz }
         case .scopeRef(let dB):
-            if !recentlyChanged(scopeChangedAt) { state.scope.refDB = dB }
+            if !recentlyChanged(.scope) { state.scope.refDB = dB }
         case .scopeSpeed(let speed):
-            if !recentlyChanged(scopeChangedAt) { state.scope.speed = speed }
+            if !recentlyChanged(.scope) { state.scope.speed = speed }
         case .scopeWave(let part):
             if let sweep = scopeAssembler.add(part) {
                 lastSweep = Date()
                 onScopeSweep?(sweep)
             }
-        case .ok, .notGood:
-            break                                   // the queue already used it
-        case .other(let frame):
-            onOtherFrame?(frame)
+        case .ok, .notGood, .other:
+            break                                   // the queue already used acknowledgements
         }
     }
 
@@ -683,8 +620,18 @@ final class RadioController {
 
     // MARK: Helpers
 
-    private func recentlyChanged(_ date: Date?) -> Bool {
-        guard let date else { return false }
+    /// Shows a change at once, sends it and reads it back: the read confirms it, and replies
+    /// about the setting are ignored for a moment (see Setting).
+    private func change(_ setting: Setting, _ commands: RadioCommand..., update: (inout RigState) -> Void) {
+        update(&state)
+        changedAt[setting] = Date()
+        for command in commands { queue.enqueue(command) }
+    }
+
+    private func recentlyChanged(_ setting: Setting) -> Bool {
+        guard let date = changedAt[setting] else { return false }
+        // Tuning keys repeat quickly, so the frequency settles sooner than other settings.
+        let settleTime = setting == .frequency ? 0.8 : 1.5
         return Date().timeIntervalSince(date) < settleTime
     }
 
@@ -705,6 +652,7 @@ final class RadioController {
         meterTask?.cancel(); meterTask = nil
         scopeWatchdog?.cancel(); scopeWatchdog = nil
         transmitLimitTask?.cancel(); transmitLimitTask = nil
+        pendingRelease?.cancel(); pendingRelease = nil
     }
 
     /// Runs `action` every `seconds` on the main thread until cancelled.

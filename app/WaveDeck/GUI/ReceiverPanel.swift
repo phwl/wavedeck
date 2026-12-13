@@ -89,15 +89,8 @@ struct ReceiverPanel: View {
             })
     }
 
-    // Pickers never get a nil selection (SwiftUI logs a warning on every redraw): until the
-    // radio reports a value the first item is shown, the picker is disabled, and nothing is sent.
     private var filterBinding: Binding<Int?> {
-        Binding(
-            get: { store.rig.filter ?? store.profile.filters.first },
-            set: { newValue in
-                guard let filter = newValue, let current = store.rig.filter, filter != current else { return }
-                store.setFilter(filter)
-            })
+        radioChoice(store.rig.filter, fallback: store.profile.filters.first) { store.setFilter($0) }
     }
 }
 

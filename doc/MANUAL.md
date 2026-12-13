@@ -4,7 +4,7 @@
 
 ### User and Technical Manual
 
-Philip VK2APL, [vk2apl.philip@gmail.com](mailto:vk2apl.philip@gmail.com)
+Philip VK2APL, [philip.vk2apl@gmail.com](mailto:philip.vk2apl@gmail.com)
 
 ---
 
@@ -317,7 +317,7 @@ Two rules govern the interaction between interface controls and the radio, and b
 
 ### 5.5 Implementation
 
-The application is written entirely in Swift, with the interface in SwiftUI, and it depends on no third-party packages. The network protocol is built on the Network framework of Apple, audio on AVFoundation, and the keychain is reached through the Security framework. The source comprises about 6,000 lines in 46 files, of which about 4,700 are code and the remainder comments and blank lines, and it defines some 110 types. The graphical layer is the largest at about 2,200 lines of code, followed by the transport layer at about 1,100, the radio control layer at about 800 and the codec layer at about 550. The graphical layer is the largest because it holds the views, the keyboard map and the handling of audio, whereas the codec layer consists only of pure functions that translate between commands and bytes. A single multiplatform target builds the application for iPadOS 17 and macOS 14 or later, and the same files can be compiled in Swift Playgrounds. Thirty-two unit tests accompany the source, as described in Section 8.
+The application is written entirely in Swift, with the interface in SwiftUI, and it depends on no third-party packages. The network protocol is built on the Network framework of Apple, audio on AVFoundation, and the keychain is reached through the Security framework. The source comprises about 6,150 lines in 51 files, of which about 4,750 are code and the remainder comments and blank lines, and it defines some 115 types. The graphical layer is the largest at about 2,200 lines of code, followed by the transport layer at about 1,200, the radio control layer at about 800 and the codec layer at about 550. The graphical layer is the largest because it holds the views, the keyboard map and the handling of audio, whereas the codec layer consists only of pure functions that translate between commands and bytes. A single multiplatform target builds the application for iPadOS 17 and macOS 14 or later, and the same files can be compiled in Swift Playgrounds. Thirty-two unit tests accompany the source, as described in Section 8.
 
 ## 6. Installation
 
@@ -338,7 +338,7 @@ WaveDeck is distributed under the MIT License, the same licence as kappanhang [4
 | app/WaveDeck/GUI | SwiftUI views, audio playback and capture, keyboard map |
 | app/WaveDeck.xcodeproj | Xcode project with a single multiplatform target |
 | app/Info.plist | Texts of the permission requests |
-| app/WaveDeckTests | Unit tests, 32 in all |
+| app/WaveDeckTests | Unit tests, 38 in all |
 | README.md | Overview, quick start and acknowledgements |
 | doc/MANUAL.md | This manual |
 | doc/WaveDeck-overview.pptx | Overview presentation |
@@ -515,11 +515,11 @@ The commands for tuning, RIT offset, reference level and volume are repeated whi
 
 The application has been tested with an IC-705 on an iPad running iPadOS and on a Mac running macOS, with the radio both joined to an existing wireless network and operated as an access point. Reception, the scope and waterfall, tuning, the receiver controls and transmission were exercised with the radio.
 
-A unit test target, WaveDeckTests, is included and is run in Xcode with the Test command of the Product menu. No radio is needed. The tests examine the CI-V codec, including the encoding of frequencies, levels and scope settings and the decoding of replies. They examine the packet builders and parsers of the transport layer, using packets captured from a real IC-705 where possible, and they examine the encoding of passwords against known values. Further tests cover the snapping of frequencies to the tuning step, the conversion of meter readings, the choice of axis labels and the handling of key assignments.
+A unit test target, WaveDeckTests, is included and is run in Xcode with the Test command of the Product menu. No radio is needed. The tests examine the CI-V codec, including the encoding of frequencies, levels and scope settings and the decoding of replies. They examine the packet builders and parsers of the transport layer, using packets captured from a real IC-705 where possible, and they examine the encoding of passwords against known values. Further tests cover the snapping of frequencies to the tuning step, the stepping through lists of modes and settings, the conversion of meter readings, the choice of axis labels and the handling of key assignments. The pacing of transmit audio described in Section 7.7 is tested with a simulated clock, so that the reserve, the steady rate, the recovery from a delayed timer and the discarding of an old backlog are each checked without a radio, as is the conversion between samples and 16-bit PCM.
 
 Two scripts allow the source to be checked without Xcode. The script app/scripts/check-brackets.py reports unbalanced brackets in any Swift file, and the script app/scripts/check-layers.sh reports any violation of the layer boundaries described in Section 5.1.
 
-For diagnosis of connection problems, every packet other than keepalives and audio can be written to the console by setting the property logPackets of IcomNetworkLink.Settings to true. CI-V frames that are not recognised by the codec are passed to the handler onOtherFrame of the radio controller, where they can be printed for study.
+For diagnosis of connection problems, every packet other than keepalives and audio can be written to the console by setting the property logPackets of IcomNetworkLink.Settings to true. CI-V frames that are not recognised by the codec are ignored by the radio controller, and they can be studied in that packet log.
 
 ---
 
@@ -570,7 +570,7 @@ The application, its unit tests, the README, this manual, its figures and the ac
 
 The work took place on a single day, 13 December 2026, from the first request at about 9.55 am to the completion of the documentation at about 9.25 pm, Sydney time. The first source files were written at about midday. The login and connection faults were removed during the afternoon, and transmission was working by about 7.35 pm, after an investigation that showed the fault to lie partly in a setting of the radio. The receiver functions, duplex operation, access point mode and the documentation followed in the evening. The elapsed time of about eleven and a half hours includes the building and testing carried out by the author and the intervals between requests, and so it overstates the time spent writing the code.
 
-Questions, corrections and reports of faults may be sent to Philip VK2APL at vk2apl.philip@gmail.com.
+Questions, corrections and reports of faults may be sent to Philip VK2APL at philip.vk2apl@gmail.com.
 
 ## References
 

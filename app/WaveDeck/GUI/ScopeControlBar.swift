@@ -111,25 +111,15 @@ struct ScopeControlBar: View {
         return mode == nil || mode == .center || mode == .scrollCenter
     }
 
-    // Pickers never get a nil selection (SwiftUI logs a warning on every redraw): until the
-    // radio reports a value the first item is shown, the picker is disabled, and nothing is sent.
+    // Pickers of radio settings: see RadioChoice.swift.
     private var modeBinding: Binding<ScopeMode?> {
-        Binding(get: { store.rig.scope.mode ?? .center },
-                set: { newValue in
-                    guard let mode = newValue, let current = store.rig.scope.mode, mode != current else { return }
-                    store.setScopeMode(mode)
-                })
+        radioChoice(store.rig.scope.mode, fallback: .center) { store.setScopeMode($0) }
     }
 
+    /// Shows the listed span nearest the radio's, so the menu always has a matching item.
     private var spanBinding: Binding<Int?> {
-        Binding(get: { Self.nearest(store.rig.scope.halfSpanHz, in: store.profile.scopeHalfSpans)
-                        ?? store.profile.scopeHalfSpans.first },
-                set: { newValue in
-                    guard let hz = newValue,
-                          let shown = Self.nearest(store.rig.scope.halfSpanHz, in: store.profile.scopeHalfSpans),
-                          hz != shown else { return }
-                    store.setScopeSpan(hz)
-                })
+        radioChoice(Self.nearest(store.rig.scope.halfSpanHz, in: store.profile.scopeHalfSpans),
+                    fallback: store.profile.scopeHalfSpans.first) { store.setScopeSpan($0) }
     }
 
     private var refBinding: Binding<Double> {
@@ -138,11 +128,7 @@ struct ScopeControlBar: View {
     }
 
     private var speedBinding: Binding<ScopeSpeed?> {
-        Binding(get: { store.rig.scope.speed ?? .mid },
-                set: { newValue in
-                    guard let speed = newValue, let current = store.rig.scope.speed, speed != current else { return }
-                    store.setScopeSpeed(speed)
-                })
+        radioChoice(store.rig.scope.speed, fallback: .mid) { store.setScopeSpeed($0) }
     }
 
     /// Contrast 0...1 maps to a colour range of 100% ... 20% of full scale.

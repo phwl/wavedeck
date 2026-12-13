@@ -129,9 +129,9 @@ for sh in list(t.shapes):
         r = p2.add_run(); r.text = "Philip VK2APL"
         r.font.size = Pt(12); r.font.name = "Arial"; r.font.bold = True; r.font.color.rgb = RGBColor(0x41, 0x41, 0x41)
         p3 = tf.add_paragraph()
-        r = p3.add_run(); r.text = "vk2apl.philip@gmail.com"
+        r = p3.add_run(); r.text = "philip.vk2apl@gmail.com"
         r.font.size = Pt(12); r.font.name = "Arial"; r.font.color.rgb = OCHRE
-        r.hyperlink.address = "mailto:vk2apl.philip@gmail.com"
+        r.hyperlink.address = "mailto:philip.vk2apl@gmail.com"
     elif sh.shape_type == 13:  # the template photograph
         x, y, w, h = sh.left, sh.top, sh.width, sh.height
         sh._element.getparent().remove(sh._element)
@@ -148,7 +148,7 @@ set_notes(t, "This presentation describes WaveDeck, an application for the iPad 
              "and a waterfall display for the Icom IC-705. It covers the network protocol through which the radio is reached, "
              "the organisation of the software, and the installation of the application from GitHub. The picture shows "
              "the main window of the application on the Mac. Questions and reports of faults may be sent to Philip VK2APL "
-             "at vk2apl.philip@gmail.com.")
+             "at philip.vk2apl@gmail.com.")
 
 # ---- Section breaks
 breaks = {1: ("Introduction", "This section introduces the application and its main window."),
@@ -381,7 +381,7 @@ from pptx.enum.chart import XL_CHART_TYPE, XL_LABEL_POSITION
 sw = slides[13]
 prepare_content(sw, "Software", "Implementation in Swift",
                 "The application is written entirely in Swift and SwiftUI, and no third-party packages are used.")
-stats = [("4,700", "lines of Swift code"), ("46", "source files in four layers"), ("32", "unit tests, run without a radio")]
+stats = [("4,750", "lines of Swift code"), ("51", "source files in four layers"), ("38", "unit tests, run without a radio")]
 for i, (num, label) in enumerate(stats):
     y = 1.42 + i * 0.86
     card = sw.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(0.61), Inches(y), Inches(2.75), Inches(0.76))
@@ -391,7 +391,7 @@ for i, (num, label) in enumerate(stats):
     textbox(sw, 1.85, y + 0.04, 1.48, 0.68, label, size=10.5, name=f"Stat {i + 1} label")
 cd = CategoryChartData()
 cd.categories = ["Graphical interface", "Transport", "Radio control", "CI-V codec"]
-cd.add_series("Lines of code", (2214, 1140, 802, 549))
+cd.add_series("Lines of code", (2228, 1183, 783, 549))
 gf = sw.shapes.add_chart(XL_CHART_TYPE.BAR_CLUSTERED, Inches(3.6), Inches(1.36), Inches(5.79), Inches(2.6), cd)
 gf.name = "Code per layer"
 ch = gf.chart
@@ -426,8 +426,8 @@ textbox(sw, 3.6, 4.36, 5.79, 0.26,
         size=10, color=RGBColor(0x59, 0x59, 0x59), name="Platforms")
 set_notes(sw, "WaveDeck is written entirely in Swift, with the user interface in SwiftUI, and it depends on no "
     "third-party packages. The network protocol is built on Apple's Network framework, audio on AVFoundation, and the "
-    "password is held in the system keychain through the Security framework. The source amounts to about 6,000 lines in "
-    "46 files, of which about 4,700 are code and the remainder comments and blank lines, and it defines some 110 types. "
+    "password is held in the system keychain through the Security framework. The source amounts to about 6,150 lines in "
+    "51 files, of which about 4,750 are code and the remainder comments and blank lines, and it defines some 115 types. "
     "The chart gives the code in each of the four layers. The graphical interface is the largest, since it holds the views, "
     "the keyboard map and the audio playback and capture, while the codec layer is the smallest because it consists only "
     "of pure functions that translate between commands and bytes. All radio state and all interface updates are confined "
@@ -486,7 +486,7 @@ groups = [
                      ("app/WaveDeck/CIV", "CI-V codec"), ("app/WaveDeck/Radio", "radio control and state"),
                      ("app/WaveDeck/GUI", "SwiftUI views, audio, keys")]),
     ("Project and tests", [("app/WaveDeck.xcodeproj", "Xcode project, one target"), ("app/Info.plist", "permission texts"),
-                           ("app/WaveDeckTests", "32 unit tests")]),
+                           ("app/WaveDeckTests", "38 unit tests")]),
     ("Documentation", [("README.md", "overview and quick start"), ("doc/MANUAL.md", "user and technical manual"),
                        ("doc/WaveDeck-overview.pptx", "this presentation"), ("doc/figures", "figures and their source")]),
     ("Tools and licences", [("app/scripts/check-layers.sh", "layer check"),

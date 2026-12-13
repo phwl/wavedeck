@@ -19,14 +19,14 @@ extension IcomPacket {
         var token: UInt32
     }
 
-    /// Audio settings sent in the stream request. The app never opens the audio
-    /// stream yet, but the radio expects these fields to be filled in.
+    /// Audio settings sent in the stream request. Audio is always 16-bit PCM mono in both
+    /// directions (IcomAudioPCM); the radio's other codecs are not used.
     struct AudioOptions {
         var rxEnabled = true
-        var rxCodec: UInt8 = 0x04          // 16-bit PCM mono
+        let rxCodec = Audio.codecPCM16
         var rxSampleRate: UInt32 = 8000        // 8000 suits SSB/CW and weak Wi-Fi; 16000 sounds better
         var txEnabled = true               // needed for transmit audio; the radio only sends on PTT
-        var txCodec: UInt8 = 0x04          // 16-bit PCM mono
+        let txCodec = Audio.codecPCM16
         var txSampleRate: UInt32 = 8000
         var txBufferMs: UInt32 = 150
     }

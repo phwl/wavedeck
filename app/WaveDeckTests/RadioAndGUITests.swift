@@ -12,6 +12,18 @@ final class RadioAndGUITests: XCTestCase {
         XCTAssertEqual(RadioController.snappedFrequency(from: 14_074_350, steps: -1, stepHz: 1_000), 14_074_000)
         XCTAssertEqual(RadioController.snappedFrequency(from: 14_075_000, steps: -1, stepHz: 1_000), 14_074_000)
         XCTAssertEqual(RadioController.snappedFrequency(from: 14_074_350, steps: 3, stepHz: 100), 14_074_600)
+        XCTAssertEqual(RadioController.snappedFrequency(from: 14_074_350, steps: -2, stepHz: 1_000), 14_073_000)
+        XCTAssertEqual(RadioController.snappedFrequency(from: 500, steps: -3, stepHz: 1_000), 1_000, "never below one step")
+    }
+
+    func testCycledWrapsRound() {
+        let items = [1, 2, 3]
+        XCTAssertEqual(items.cycled(after: 1), 2)
+        XCTAssertEqual(items.cycled(after: 3), 1, "wraps to the start")
+        XCTAssertEqual(items.cycled(after: 1, by: -1), 3, "wraps to the end going back")
+        XCTAssertEqual(items.cycled(after: nil), 1, "unknown: first item")
+        XCTAssertEqual(items.cycled(after: 9, by: -1), 3, "not listed, going back: last item")
+        XCTAssertNil([Int]().cycled(after: 1))
     }
 
     func testSMeterScale() {
