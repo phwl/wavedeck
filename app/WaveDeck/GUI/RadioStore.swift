@@ -55,6 +55,8 @@ final class RadioStore: ObservableObject {
         }
     }
     @Published private(set) var transmitMessage: String?
+    /// Peak level of the audio being sent, for the meter beside the MIC slider.
+    let transmitMeter = TransmitMeter()
 
     @Published var autoReconnect: Bool {
         didSet { UserDefaults.standard.set(autoReconnect, forKey: "autoReconnect") }
@@ -93,6 +95,7 @@ final class RadioStore: ObservableObject {
         microphone.micGain = Float(micGain)
         microphone.onAudio = { [weak self] block in
             self?.controller?.sendTransmitAudio(block)
+            self?.transmitMeter.show(block.samples)
         }
         microphone.onError = { [weak self] message in
             self?.transmitMessage = message
@@ -275,23 +278,36 @@ final class RadioStore: ObservableObject {
     }
 
     /// PTT released (or toggled off). Safe to call at any time.
+    private func stopMicrophone() {
+        microphone.stop()
+        transmitMeter.reset()
+    }
+
     func stopTransmit() {
         transmitRequested = false
-        microphone.stop()
+        stopMicrophone()
         if rig.transmitting { controller?.stopTransmit() }
+    }
+
+    /// End of an over: the microphone stops now, and the radio is released a moment later,
+    /// once the last of the audio has been sent (see RadioController.endOver).
+    func endOver() {
+        transmitRequested = false
+        stopMicrophone()
+        if rig.transmitting { controller?.endOver() }
     }
 
     /// Hold mode: press starts, release stops. Toggle mode: each press flips.
     func pttPressed() {
         if pttToggles && rig.transmitting {
-            stopTransmit()
+            endOver()
         } else {
             startTransmit()
         }
     }
 
     func pttReleased() {
-        if !pttToggles { stopTransmit() }
+        if !pttToggles { endOver() }
     }
 
     // MARK: Private
@@ -307,13 +323,13 @@ final class RadioStore: ObservableObject {
         }
         if wasTransmitting && !state.transmitting {
             transmitRequested = false
-            microphone.stop()                       // time limit, radio unkeyed, or lost link
+            stopMicrophone()                       // time limit, radio unkeyed, or lost link
             if let reason = state.transmitStopReason { transmitMessage = reason }
         }
         if case .disconnected(let error) = state.connection {
             self.controller = nil
             audio.stop()
-            microphone.stop()
+            stopMicrophone()
             if let error { scheduleReconnect(after: error) }
         }
     }

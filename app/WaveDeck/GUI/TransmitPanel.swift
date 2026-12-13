@@ -47,6 +47,8 @@ struct TransmitPanel: View {
                 Text("\(Int((store.micGain * 100).rounded()))%")
                     .monospacedDigit().foregroundStyle(.secondary)
                     .frame(width: 44, alignment: .leading)
+                TransmitLevelBar(meter: store.transmitMeter)
+                    .opacity(store.rig.transmitting ? 1 : 0.3)
             }
         }
     }

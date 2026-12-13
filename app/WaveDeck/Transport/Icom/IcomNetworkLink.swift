@@ -62,6 +62,17 @@ final class IcomNetworkLink: RadioLink, @unchecked Sendable {
     private var audioSeq: UInt16 = 0
     private var pendingTransmitBytes: [UInt8] = []
     private let transmitChunkBytes = 320            // 20 ms of 16-bit mono at 8 kHz
+    // Transmit pacing. Microphone audio arrives in irregular blocks (often 100 ms at a time,
+    // and via the main thread), but the radio plays from a short buffer, so packets are sent
+    // on a steady 20 ms clock from a small reserve instead of in bursts.
+    private var txPacer: DispatchSourceTimer?
+    private var txPacing = false                    // reserve reached, packets going out
+    private var txPaceStart = DispatchTime.now()
+    private var txPacketsPaced = 0
+    private var txIdleTicks = 0
+    private static let txPacketInterval = 0.02      // seconds per packet
+    private static let txReservePackets = 4         // 80 ms gathered before sending starts
+    private static let txMaxBacklogPackets = 12     // older audio beyond 240 ms is dropped
     // Transmit audio statistics, printed once a second while audio is being sent.
     private var txStatsStart = Date()
     private var txStatsSamples = 0
@@ -134,14 +145,12 @@ final class IcomNetworkLink: RadioLink, @unchecked Sendable {
         queue.async {
             guard let stream = self.audio, stream.isReady else { return }
             self.pendingTransmitBytes += Self.encode(audio.samples, codec: self.settings.audio.txCodec)
-            let chunk = self.settings.audio.txCodec == IcomPacket.Audio.codecPCM16
-                ? self.transmitChunkBytes : self.transmitChunkBytes / 2
-            while self.pendingTransmitBytes.count >= chunk {
-                let bytes = Array(self.pendingTransmitBytes.prefix(chunk))
-                self.pendingTransmitBytes.removeFirst(chunk)
-                stream.sendTracked(IcomPacket.audioData(bytes, audioSeq: self.audioSeq, ids: stream.ids))
-                self.audioSeq &+= 1
-                self.txStatsPackets += 1
+            if self.txPacer == nil {
+                self.txPacing = false
+                self.txIdleTicks = 0
+                self.txPacer = makeRepeatingTimer(queue: self.queue, every: Self.txPacketInterval) { [weak self] in
+                    self?.paceTransmit()
+                }
             }
             guard Self.logTransmitAudio else { return }
             self.txStatsSamples += audio.samples.count
@@ -168,6 +177,64 @@ final class IcomNetworkLink: RadioLink, @unchecked Sendable {
                 self.txStatsPeak = 0
             }
         }
+    }
+
+    private var transmitChunk: Int {
+        settings.audio.txCodec == IcomPacket.Audio.codecPCM16 ? transmitChunkBytes : transmitChunkBytes / 2
+    }
+
+    /// Runs every 20 ms on the link queue while transmit audio is flowing: sends the packets
+    /// that are due since pacing began, so that timer jitter does not change the rate.
+    private func paceTransmit() {
+        guard let stream = audio, stream.isReady else { stopPacer(); return }
+        let chunk = transmitChunk
+        let queued = pendingTransmitBytes.count / chunk
+        if !txPacing {
+            guard queued >= Self.txReservePackets else {
+                // Nothing more arriving (PTT released): stop after half a second of silence.
+                if queued == 0 {
+                    txIdleTicks += 1
+                    if txIdleTicks > 25 { stopPacer() }
+                }
+                return
+            }
+            txPacing = true
+            txPaceStart = .now()
+            txPacketsPaced = 0
+        }
+        txIdleTicks = 0
+        // Keep the delay bounded if audio arrives faster than it is sent.
+        if queued > Self.txMaxBacklogPackets {
+            pendingTransmitBytes.removeFirst((queued - Self.txReservePackets) * chunk)
+        }
+        let elapsed = Double(DispatchTime.now().uptimeNanoseconds - txPaceStart.uptimeNanoseconds) / 1e9
+        var due = Int(elapsed / Self.txPacketInterval) + 1 - txPacketsPaced
+        if due > 3 {                    // the timer was held up: restart the clock, no burst
+            txPaceStart = .now()
+            txPacketsPaced = 0
+            due = 1
+        }
+        while due > 0 {
+            guard pendingTransmitBytes.count >= chunk else {
+                txPacing = false        // ran dry: gather the reserve again
+                return
+            }
+            let bytes = Array(pendingTransmitBytes.prefix(chunk))
+            pendingTransmitBytes.removeFirst(chunk)
+            stream.sendTracked(IcomPacket.audioData(bytes, audioSeq: audioSeq, ids: stream.ids))
+            audioSeq &+= 1
+            txPacketsPaced += 1
+            txStatsPackets += 1
+            due -= 1
+        }
+    }
+
+    private func stopPacer() {
+        txPacer?.cancel()
+        txPacer = nil
+        txPacing = false
+        txIdleTicks = 0
+        pendingTransmitBytes.removeAll()
     }
 
     /// -1...1 samples to the radio's PCM format.
@@ -466,7 +533,8 @@ final class IcomNetworkLink: RadioLink, @unchecked Sendable {
     private func finish(error: String?) {
         guard !finished else { return }
         finished = true
-        for t in [tokenRenewTimer, requestFallbackTimer, openRetryTimer, civWatchdogTimer] { t?.cancel() }
+        for t in [tokenRenewTimer, requestFallbackTimer, openRetryTimer, civWatchdogTimer, txPacer] { t?.cancel() }
+        txPacer = nil
 
         if let civ {
             if civ.isReady { sendOpenClose(open: false) }

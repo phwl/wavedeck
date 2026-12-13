@@ -289,7 +289,7 @@ function figCommand(c) {
 function figAudio(c) {
   const rx = [["IC-705", "AF out"], ["UDP audio", "8 kHz, 16-bit"], ["Jitter buffer", "0.15 to 0.5 s"],
               ["AVAudioEngine", "volume, mute"], ["Speaker", ""]];
-  const tx = [["Microphone", "44.1 or 48 kHz"], ["Converter", "8 kHz mono, gain"], ["Packets", "320 bytes = 20 ms"],
+  const tx = [["Microphone", "44.1 or 48 kHz"], ["Converter", "8 kHz mono, limiter"], ["Paced packets", "every 20 ms"],
               ["UDP audio", "50 packets/s"], ["IC-705", "MOD input WLAN"]];
   c.label(0, 0.05, 1.0, 0.8, "Receive", { size: 13, bold: true, color: C.teal, align: "left" });
   c.label(0, 2.05, 1.0, 0.8, "Transmit", { size: 13, bold: true, color: C.red, align: "left" });

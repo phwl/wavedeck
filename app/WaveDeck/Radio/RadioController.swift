@@ -76,6 +76,11 @@ final class RadioController {
     private var lastSweep = Date.distantPast
 
     private var transmitLimitTask: Task<Void, Never>?
+    /// PTT off scheduled at the end of an over, after the last audio has been sent.
+    private var pendingRelease: Task<Void, Never>?
+    /// How long PTT is held after the end of an over: the link's 80 ms audio reserve
+    /// plus a packet in flight, so that the end of the last word is not cut off.
+    private static let releaseTailNanoseconds: UInt64 = 150_000_000
 
     init(link: RadioLink, profile: RigProfile = .ic705) {
         self.link = link
@@ -112,7 +117,7 @@ final class RadioController {
     }
 
     func disconnect() {
-        if state.transmitting { stopTransmit(reason: nil) }
+        if state.transmitting || pendingRelease != nil { stopTransmit(reason: nil) }
         if scopeWanted { sendNow(.scopeDataOutput(on: false)) }
         stopTasks()
         link.disconnect()
@@ -431,6 +436,8 @@ final class RadioController {
     /// Keys the transmitter. Released by stopTransmit, the time limit, or a lost connection.
     func startTransmit() {
         guard state.isConnected, !state.transmitting else { return }
+        pendingRelease?.cancel()            // keyed again during the tail of the last over
+        pendingRelease = nil
         keyedByApp = true
         state.transmitting = true
         state.transmitStopReason = nil
@@ -450,23 +457,50 @@ final class RadioController {
     }
 
     /// Releases the transmitter. `reason` is shown if it stopped on its own.
-    func stopTransmit(reason: String? = nil) {
+    /// End of an over (PTT released): the display returns to receive at once, but the radio
+    /// is released only after the audio still held by the link has been sent.
+    /// Safety stops use stopTransmit(reason:), which releases the radio immediately.
+    func endOver() {
+        guard state.transmitting else { return }
         transmitLimitTask?.cancel()
         transmitLimitTask = nil
         keyedByApp = false
-        let wasTransmitting = state.transmitting
+        state.transmitting = false
+        transmitChangedAt = Date()
+        queue.cancelWaiting(like: .setTransmit(true))   // never key after release
+        pendingRelease?.cancel()
+        pendingRelease = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: Self.releaseTailNanoseconds)
+            guard !Task.isCancelled, let self else { return }
+            self.pendingRelease = nil
+            guard !self.keyedByApp else { return }       // keyed again meanwhile
+            self.releaseRadio()
+        }
+    }
+
+    func stopTransmit(reason: String? = nil) {
+        let releasePending = pendingRelease != nil
+        pendingRelease?.cancel()
+        pendingRelease = nil
+        transmitLimitTask?.cancel()
+        transmitLimitTask = nil
+        keyedByApp = false
+        let wasTransmitting = state.transmitting || releasePending
         state.transmitting = false
         transmitChangedAt = Date()
         if let reason { state.transmitStopReason = reason }
         queue.cancelWaiting(like: .setTransmit(true))   // never key after release
         guard wasTransmitting || reason != nil else { return }
+        releaseRadio()
+    }
 
+    /// Sends PTT off, and again shortly in case the first was lost (unless keyed again meanwhile).
+    private func releaseRadio() {
         logTransmit("[PTT] off")
         sendNow(.setTransmit(false))
-        // Send it again shortly in case the first was lost (unless keyed again meanwhile).
         Task { [weak self] in
             try? await Task.sleep(nanoseconds: 200_000_000)
-            guard let self, !self.state.transmitting else { return }
+            guard let self, !self.state.transmitting, !self.keyedByApp else { return }
             self.sendNow(.setTransmit(false))
         }
     }

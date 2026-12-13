@@ -14,7 +14,12 @@ final class MicrophoneCapture {
     /// Called with a message if the microphone cannot be used.
     var onError: ((String) -> Void)?
 
-    var micGain: Float = 1.0
+    /// Applied to the microphone before the limiter. Takes effect at once, also mid-transmission.
+    var micGain: Float {
+        get { gain.value }
+        set { gain.value = newValue }
+    }
+    private let gain = SharedGain(1.0)
 
     private let engine = AVAudioEngine()
     private(set) var isRunning = false
@@ -57,9 +62,9 @@ final class MicrophoneCapture {
             onError?("Microphone not available")
             return
         }
-        let gain = micGain
+        let gain = self.gain
         input.installTap(onBus: 0, bufferSize: 1024, format: inputFormat) { [weak self] buffer, _ in
-            let samples = converter.convert(buffer, gain: gain)
+            let samples = converter.convert(buffer, gain: gain.value)
             guard !samples.isEmpty else { return }
             let block = AudioBlock(samples: samples, sampleRate: sampleRate)
             DispatchQueue.main.async {
@@ -118,12 +123,17 @@ final class MicrophoneCapture {
 private final class MonoConverter: @unchecked Sendable {
     private let converter: AVAudioConverter
     private let outputFormat: AVAudioFormat
+    // Limiter: peaks above `limit` are turned down smoothly instead of being clipped.
+    private let limit: Float = 0.7              // about -3 dBFS
+    private let release: Float                  // envelope decay per sample
+    private var envelope: Float = 0
 
     init?(from input: AVAudioFormat, toSampleRate rate: Double) {
         guard let output = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 1),
               let converter = AVAudioConverter(from: input, to: output) else { return nil }
         self.converter = converter
         self.outputFormat = output
+        self.release = Float(exp(-1.0 / (0.15 * rate)))     // recovers over about 150 ms
     }
 
     func convert(_ buffer: AVAudioPCMBuffer, gain: Float) -> [Float] {
@@ -143,7 +153,27 @@ private final class MonoConverter: @unchecked Sendable {
             return buffer
         }
         guard error == nil, let channel = output.floatChannelData?[0] else { return [] }
-        return (0..<Int(output.frameLength)).map { max(-1, min(1, channel[$0] * gain)) }
+        let n = Int(output.frameLength)
+        var samples = [Float](repeating: 0, count: n)
+        for i in 0..<n {
+            var y = channel[i] * gain
+            let a = abs(y)
+            envelope = a > envelope ? a : envelope * release     // instant attack, slow release
+            if envelope > limit { y *= limit / envelope }
+            samples[i] = max(-1, min(1, y))
+        }
+        return samples
+    }
+}
+
+/// A gain value shared between the main thread and the audio thread.
+final class SharedGain: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: Float
+    init(_ value: Float) { stored = value }
+    var value: Float {
+        get { lock.lock(); defer { lock.unlock() }; return stored }
+        set { lock.lock(); stored = newValue; lock.unlock() }
     }
 }
 

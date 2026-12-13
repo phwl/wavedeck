@@ -167,7 +167,7 @@ for i, (name, note) in breaks.items():
 # ---- Content slides: (slide index, figure index or None, tag, title, lead, notes)
 content = [
  (2, 0, "Introduction", "System Overview",
-  "The application and the radio exchange three UDP streams over the radio's Wi-Fi interface.",
+  "Three UDP streams are exchanged between the application and the radio over Wi-Fi.",
   "WaveDeck controls an Icom IC-705 over its wireless network interface and displays the band scope as a spectrum and a "
   "waterfall. The radio contains a server for Icom's RS-BA1 remote control protocol, and the application communicates with "
   "that server over three UDP streams. The control stream carries the login and the negotiation of the other streams, the "
@@ -175,7 +175,7 @@ content = [
   "radio may either join an existing network or act as an access point itself, in which case its address is fixed at "
   "192.168.59.1."),
  (3, None, "Introduction", "The Main Window",
-  "All controls share one window, with the radio settings above and the scope below.",
+  "All controls are placed in one window, with the radio settings above the scope.",
   "The main window is shown as it appears on the Mac during reception on the two-metre band, and the numbered regions follow "
   "the window from top to bottom. The connection bar holds the address, user identifier and password of the radio. The "
   "frequency is displayed in the Icom manner, the marker above the digits indicating the tuning step, and it is followed by "
@@ -185,14 +185,14 @@ content = [
   "the red line marks the tuned frequency. In the example, a repeater output near 146.875 MHz is received at S5, with a "
   "600 kHz negative offset set for transmission."),
  (5, 1, "Protocol", "Protocol Stack",
-  "CI-V frames are carried inside Icom's RS-BA1 session protocol, which runs over UDP.",
+  "CI-V frames are carried inside Icom's RS-BA1 session protocol, which is run over UDP.",
   "The IC-705 is commanded through CI-V, a byte-oriented protocol that Icom documents for each radio. Over a network, CI-V "
   "frames are not sent as bare datagrams but are carried inside the session protocol of RS-BA1, which also provides "
   "authentication, sequence numbering, keepalive and audio. That session protocol has not been published by Icom, and its "
   "structure is known from the open-source wfview and kappanhang projects. The implementation in WaveDeck follows wfview "
   "and is built on Apple's Network framework."),
  (6, 2, "Protocol", "Connection Sequence",
-  "Each stream opens with a handshake, and the control stream then carries the login.",
+  "Each stream is opened with a handshake, after which the login is carried by the control stream.",
   "Each of the three streams is established by the same short exchange of probe and readiness packets, after which the "
   "control stream carries the login and the negotiation of the other two streams. The hexadecimal numbers on the arrows "
   "identify the packets, but they are of two different kinds. The values 03, 04 and 06 on the first four lines are packet "
@@ -207,13 +207,13 @@ content = [
   "password are sent in an obfuscated form, and the radio replies with a token that is renewed every minute. The status "
   "reply gives the ports of the CI-V and audio streams, which are then opened in the same way."),
  (7, 3, "Protocol", "Packet Header",
-  "Every packet begins with the same 16-byte header.",
+  "The same 16-byte header is placed at the start of every packet.",
   "Every packet on every stream begins with a sixteen-byte header holding the total length, the packet type, a sequence "
   "number and the identifiers of the sending and receiving streams. All fields are little-endian. Most packet kinds can also "
   "be recognised from their length alone, a property that the implementation relies on throughout. The seven packet types "
   "shown account for the whole of the session layer, and in data packets the payload follows the header."),
  (8, 4, "Protocol", "Keepalive and Loss Recovery",
-  "Lost packets are detected from gaps in the sequence numbers and requested again.",
+  "Lost packets are detected from gaps in the sequence numbers and are requested again.",
   "Since UDP gives no guarantee of delivery, the session layer detects lost packets from gaps in the sequence numbers. In the "
   "example, packet 43 fails to arrive, the gap is noticed when packet 44 is received, and a retransmission request of type 01 "
   "is sent, after which the radio repeats the packet. Requests are repeated every 0.1 s and abandoned after four attempts. "
@@ -222,28 +222,28 @@ content = [
   "has no audible effect, since the packets are recovered. Only packets for which every request fails are truly lost, and "
   "those are heard as gaps in the audio. The kappanhang client uses this distinction to judge the quality of a link."),
  (9, 5, "Protocol", "CI-V Frames",
-  "Commands and replies use Icom's CI-V format, with numbers in binary coded decimal.",
+  "Commands and replies are written in Icom's CI-V format, with numbers held in binary coded decimal.",
   "A CI-V frame begins with two FE bytes and ends with FD. Between them are the address of the receiving device, the address "
   "of the sender, a command, an optional subcommand and the data. Numbers are sent in binary coded decimal, so that the "
   "frequency 14.074 000 MHz becomes the five bytes 00 40 07 14 00, the least significant pair of digits being sent first. The "
   "radio acknowledges a setting with FB or refuses it with FA, and changes made at its front panel are announced unprompted "
   "to the broadcast address."),
  (11, 6, "Protocol", "Scope Data",
-  "The radio computes the spectrum, and the application assigns colours to each sweep.",
+  "The spectrum is computed by the radio, and colours are assigned to each sweep by the application.",
   "The spectrum is computed inside the radio, and the application receives the finished sweeps as CI-V frames with command "
   "27 00. Over the network each sweep arrives as a single part of 475 points, each an amplitude between 0 and 160. The sweeps "
   "are assembled and passed to the renderer, which maps amplitude to colour according to the floor and contrast settings and "
   "the selected palette. A steady carrier appears in the waterfall as a vertical line and a voice signal as a ragged band. The "
   "Pause control freezes the display without interrupting the radio."),
  (14, 7, "Software", "Software Layers",
-  "The code is divided into four layers, each depending only on the layer below.",
+  "The code is divided into four layers, and each layer is built only on the one below.",
   "The software is divided into four layers. The transport layer implements the network protocol, the codec layer translates "
   "between commands and CI-V bytes, the radio-control layer keeps the model of the state of the radio and schedules commands, "
   "and the graphical layer presents that state. Each layer depends only on the layer immediately beneath it, and a script in "
   "the repository checks that rule. A different link, such as Bluetooth, or a different Icom radio could therefore be "
   "supported by changes confined to a single layer."),
  (15, 8, "Software", "Path of a Command",
-  "A tuning step passes down through the layers to the radio, and the reply returns the same way.",
+  "A tuning step is passed down through the layers to the radio, and the reply is returned the same way.",
   "The path of a single tuning step is traced from the key press to the radio and back. The new frequency is displayed at "
   "once, and the command is placed on a queue that keeps only one command in flight, so that the radio is not overrun. The "
   "codec turns the command into a CI-V frame, which the network link sends on the CI-V stream. Replies and unprompted reports "
@@ -251,11 +251,14 @@ content = [
   "that arrive within 0.8 s of a change made by the application are disregarded, so that holding a key steps the frequency "
   "evenly."),
  (16, 9, "Software", "Audio Paths",
-  "Audio travels in both directions as 16-bit PCM at 8 kHz.",
+  "Audio is carried in both directions as 16-bit PCM at 8 kHz.",
   "Received audio is requested as 16-bit linear PCM at 8 kHz, which is sufficient for speech and for Morse. A jitter buffer of "
   "0.15 s absorbs the variation in arrival times over Wi-Fi, and any backlog beyond 0.5 s is discarded so that the audio "
-  "remains close to real time. For transmission, the microphone signal is converted to the same format and sent in blocks of "
-  "20 ms. The radio uses this audio only when its MOD input settings, DATA OFF MOD and DATA MOD, are set to WLAN."),
+  "remains close to real time. For transmission, the microphone signal is converted to the same format, and its peaks are "
+  "held below full scale by a limiter rather than clipped. The microphone delivers audio in irregular blocks, often 100 ms "
+  "at a time, whereas the radio plays from a buffer of only 150 ms, so packets are not sent as they arrive. A reserve of "
+  "80 ms is gathered first, and one packet of 20 ms is then sent at a steady pace, as wfview also does. Without that "
+  "pacing the radio's buffer runs empty between bursts and the transmitted speech sounds broken. The radio uses this audio only when its MOD input settings, DATA OFF MOD and DATA MOD, are set to WLAN."),
  (17, 10, "Software", "Transmit Safeguards",
   "Transmission is disabled by default and is released under several conditions.",
   "Transmission remains disabled until the TX switch is enabled, and microphone access is requested at the first use. The "
@@ -264,14 +267,14 @@ content = [
   "and when the radio refuses the command or reports that it has returned to receive. While the radio is transmitting, the "
   "window frame, the frequency digits and a TX badge are shown in red."),
  (20, 11, "Installation", "Installation from GitHub",
-  "The source is available from github.com/phwl/wavedeck and builds with Xcode or Swift Playgrounds.",
+  "The source is published at github.com/phwl/wavedeck and is built with Xcode or Swift Playgrounds.",
   "The source is published in the GitHub repository phwl/wavedeck, where the application is held in the folder app. It may "
   "be downloaded as a ZIP archive or cloned, and it is built with Xcode 16 or later once a development team has been chosen "
   "for signing. A free Apple account is sufficient. The application runs on iPadOS 17 and macOS 14 or later, and the unit "
   "tests run without a radio. The same Swift files can also be used in Swift Playgrounds. Since the radio serves only one "
   "client at a time, any other client must be closed before the first connection."),
  (21, 12, "Installation", "Radio Settings",
-  "Four groups of settings on the IC-705 are required before the first connection.",
+  "Four groups of settings must be made on the IC-705 before the first connection.",
   "Four groups of settings are required on the IC-705. Network control must be enabled under the remote settings, and a user "
   "identifier and password must be defined. The MOD input settings must select WLAN, since otherwise the audio sent from the "
   "application is ignored. The CI-V address should remain at its default of A4, and CI-V Transceive allows changes at the "
@@ -336,7 +339,7 @@ GROUPS = [
 ]
 cs = slides[10]
 prepare_content(cs, "Protocol", "CI-V Command Groups",
-                "The commands are grouped by their first byte; ochre marks those used by WaveDeck.")
+                "The commands are grouped by their first byte, and those used by WaveDeck are marked in ochre.")
 cols, rows = 4, 4
 x0, y0, gw, gh, gap = 0.61, 1.36, 8.78, 3.6, 0.1
 cw, ch = (gw - (cols - 1) * gap) / cols, (gh - (rows - 1) * gap) / rows
@@ -377,7 +380,7 @@ from pptx.chart.data import CategoryChartData
 from pptx.enum.chart import XL_CHART_TYPE, XL_LABEL_POSITION
 sw = slides[13]
 prepare_content(sw, "Software", "Implementation in Swift",
-                "The application is written entirely in Swift and SwiftUI, with no third-party packages.")
+                "The application is written entirely in Swift and SwiftUI, and no third-party packages are used.")
 stats = [("4,700", "lines of Swift code"), ("46", "source files in four layers"), ("32", "unit tests, run without a radio")]
 for i, (num, label) in enumerate(stats):
     y = 1.42 + i * 0.86
@@ -477,7 +480,7 @@ def link_lead(slide, before, url_text, after=""):
 # ---- Repository organisation (slide 20)
 rp = slides[19]
 prepare_content(rp, "Installation", "Repository Organisation", "")
-link_lead(rp, "The repository ", "github.com/phwl/wavedeck", " holds the application in app and the documentation in doc.")
+link_lead(rp, "The application and the documentation are held in app and doc at ", "github.com/phwl/wavedeck", ".")
 groups = [
     ("Source code", [("app/WaveDeck/App", "entry point"), ("app/WaveDeck/Transport", "RS-BA1 protocol over UDP"),
                      ("app/WaveDeck/CIV", "CI-V codec"), ("app/WaveDeck/Radio", "radio control and state"),
@@ -516,12 +519,12 @@ set_notes(rp, "The source is published at github.com/phwl/wavedeck. The applicat
     "under the MIT License, the same licence as kappanhang, and its text is held in the file LICENSE.")
 
 # Install slide: make the address a live link
-link_lead(slides[20], "The source is available from ", "github.com/phwl/wavedeck", " and builds with Xcode or Swift Playgrounds.")
+link_lead(slides[20], "The source is published at ", "github.com/phwl/wavedeck", " and is built with Xcode or Swift Playgrounds.")
 
 # ---- Development with Claude (slide 24)
 dv = slides[23]
 prepare_content(dv, "Development", "Development with Claude",
-                "Claude wrote the code and the documentation at the author's direction.")
+                "The code and the documentation were written by Claude at the author's direction.")
 cols = [
     ("The author", [
         "Set the requirements and made the design decisions",
@@ -573,7 +576,7 @@ set_notes(dv, "The application, its tests, the README, the manual, the figures a
 # ---- Development time (slide 25)
 dt = slides[24]
 prepare_content(dt, "Development", "Development Time",
-                "The work, from first request to this presentation, took place on 13 December 2026.")
+                "The work was carried out on 13 December 2026, from the first request to this presentation.")
 stats = [("1 day", "from first request to working transmit"), ("≈11½ h", "elapsed, 09:55 to 21:25 AEDT"),
          ("13", "logs, screenshots and files supplied")]
 for i, (num, label) in enumerate(stats):
@@ -624,7 +627,7 @@ set_notes(dt, "The whole of the work took place on a single day, 13 December 202
 # ---- Supported radios (built on the second extra slide, then moved to follow the main window)
 sr = slides[26]
 prepare_content(sr, "Introduction", "Supported Radios",
-                "Only the IC-705 is supported now, but Icom radios with a built-in network server share the protocol.")
+                "Only the IC-705 is supported at present, although the protocol is shared by other Icom network radios.")
 
 
 def chip(slide, x, y, w, h, text, fill, color, size=12, bold=True, name=None):
@@ -646,7 +649,7 @@ card(sr, 0.61, 1.38, 2.7, 2.45, "Supported card")
 lines_box(sr, 0.73, 1.46, 2.46, 0.6, [("Supported and tested", 11, True, RGBColor(0, 0, 0), None),
                                       ("Built-in Wi-Fi", 9.5, False, GREY_TXT, None)], "Supported heading")
 chip(sr, 0.96, 2.08, 2.0, 0.75, "IC-705", OCHRE, WHITE, size=20, name="IC-705 chip")
-lines_box(sr, 0.73, 3.0, 2.46, 0.7, [("Station or access point mode, no other equipment needed", 9.5, False, GREY_TXT, None)],
+lines_box(sr, 0.73, 3.0, 2.46, 0.7, [("Tested on iPad and Mac, in station and access point modes", 9.5, False, GREY_TXT, None)],
           "Supported note")
 card(sr, 3.5, 1.38, 5.89, 2.45, "Expected card")
 lines_box(sr, 3.62, 1.46, 5.6, 0.6, [("Same protocol, expected to work with a radio profile", 11, True, RGBColor(0, 0, 0), None),
@@ -666,7 +669,8 @@ nw, ng = 1.68, 0.095
 for i, t in enumerate(needs):
     c = chip(sr, 0.61 + i * (nw + ng), 4.25, nw, 0.52, t, RGBColor(0xFF, 0xFF, 0xFF), DARK, size=9, bold=False, name=f"Need {i + 1}")
     c.line.color.rgb = OCHRE; c.line.width = Pt(1)
-set_notes(sr, "At present WaveDeck supports only the IC-705, which is the radio on which it has been developed and tested. "
+set_notes(sr, "At present WaveDeck supports only the IC-705, which is the radio on which it has been developed and tested, both on "
+    "an iPad and on a Mac running macOS, with the radio both joined to an existing network and acting as an access point. "
     "The network protocol is not specific to that radio, however. It is the protocol of Icom's RS-BA1 server, and the same "
     "server is built into a number of other Icom transceivers. The IC-705 is the only one with a wireless interface of its "
     "own. The others, namely the IC-7610, the IC-9700, the IC-7760, the IC-7850 and IC-7851, the IC-905, and the IC-7800 and "
@@ -685,7 +689,7 @@ set_notes(sr, "At present WaveDeck supports only the IC-705, which is the radio 
 
 # ---- Related work (built on the extra slide at the end, then moved to follow the protocol stack)
 rw = slides[25]
-prepare_content(rw, "Protocol", "Related Work", "Two open-source clients document the protocol, and each serves a different purpose.")
+prepare_content(rw, "Protocol", "Related Work", "The protocol has been documented by two open-source clients, written for different purposes.")
 cols = [
     ("wfview", "C++ and Qt.  Windows, macOS, Linux", [
         ("Role", "Full control, spectrum and waterfall for the network-capable Icom radios"),

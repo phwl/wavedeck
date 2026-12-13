@@ -63,6 +63,14 @@ The full user and technical manual, with figures, protocol descriptions and refe
   transmitting. Safeguards: transmit stops after 3 minutes, when the app stops being
   the active app, when the connection drops, and before any disconnect; PTT off is
   sent twice in case one is lost. Check that your licence allows remote operation.
+- **Transmit audio quality:** the bar next to MIC shows the level being sent (green normal,
+  yellow loud, red = the limiter is working, so turn MIC down). Audio is sent at a steady
+  20 ms per packet from an 80 ms reserve, and peaks are limited smoothly at about -3 dBFS
+  rather than clipped. When you release PTT the radio stays keyed
+  for another 150 ms so the end of your last word is sent; safety stops release at once. On the radio set **SET > Connectors > MOD Input > WLAN MOD Level**
+  so that ALC only just moves on voice peaks, and use a headset or a microphone close to
+  your mouth rather than the built-in one. Check yourself with the radio's monitor into a
+  dummy load, or on another receiver.
 - **Reconnect:** if the connection drops after it has worked, the app reconnects by
   itself (after 2, 4, 8, 16 then every 30 s). On iPad it releases the radio when sent
   to the background and reconnects on return.
@@ -318,7 +326,9 @@ radio, so faults were diagnosed from the console logs and screenshots the author
 
 ## Supported radios
 
-Only the **IC-705** is supported and tested at the moment. Any Icom radio with the built-in
+Only the **IC-705** is supported at the moment. It has been tested on the **iPad** (iPadOS)
+and on the **Mac** (macOS), with the radio both on an existing Wi-Fi network (Station) and as
+an Access Point. Any Icom radio with the built-in
 RS-BA1 network server speaks the same protocol and should work once a radio profile
 (`Radio/RigProfile.swift`: CI-V address, bands, scope width, command differences) is added:
 
