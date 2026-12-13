@@ -5,9 +5,16 @@
 
 import SwiftUI
 
+/// The connection bar's text fields. ContentView watches which one is being edited so its
+/// keyboard shortcuts (e.g. "." for reference level) never take keys away from a field.
+enum ConnectionField: Hashable {
+    case host, username, password
+}
+
 struct ConnectionBar: View {
     @ObservedObject var store: RadioStore
     @ObservedObject var keyMap: KeyMap
+    var focusedField: FocusState<ConnectionField?>.Binding
     @State private var showKeyMap = false
 
     @AppStorage("radioHost") private var host = ""
@@ -21,11 +28,14 @@ struct ConnectionBar: View {
         HStack(spacing: 12) {
             TextField("Radio IP address", text: $host)
                 .plainTextEntry(numeric: true)
+                .focused(focusedField, equals: .host)
                 .frame(maxWidth: 180)
             TextField("Network user ID", text: $username)
                 .plainTextEntry()
+                .focused(focusedField, equals: .username)
                 .frame(maxWidth: 160)
             SecureField("Password", text: $password)
+                .focused(focusedField, equals: .password)
                 .frame(maxWidth: 160)
                 .onSubmit(connectIfIdle)            // Return connects
             VStack(alignment: .leading, spacing: 2) {

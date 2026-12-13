@@ -26,6 +26,9 @@ The full user and technical manual, including the protocol descriptions and refe
   | L / H | selected digit up / down | K / J | digit selector left / right |
   | ↑ / ↓ | next band up / down | ← / → | narrower / wider span |
   | M / ⇧M | next / previous mode | F | next filter |
+  | R / ⇧R | RIT on / off, clear | [ / ] | RIT offset down / up (10 Hz) |
+  | B / N | noise blanker / noise reduction | G / D | AGC speed / DATA mode |
+  | U | duplex SIMP / DUP− / DUP+ (FM, DV) | | |
   | ⇧↑ / ⇧↓ | volume up / down | . / , | reference level up / down |
   | C | centre / fixed scope | S | mute / unmute |
   | Space | push to talk (hold) | ⌘K | connect / disconnect |
@@ -37,6 +40,15 @@ The full user and technical manual, including the protocol descriptions and refe
 - **Receiver:** the S-meter updates four times a second (green to S9, red above). The
   AF, RF and SQL sliders set audio gain, RF gain and squelch; FIL1–FIL3 choose the
   filter for the current mode. Turning the knobs on the radio updates the sliders.
+  **P.AMP** cycles OFF / P.AMP1 / P.AMP2, **ATT** switches the 20 dB attenuator, **AGC**
+  cycles FAST / MID / SLOW, and **NB** / **NR** switch the noise blanker and noise
+  reduction; lit buttons are on.
+- **RIT and DATA:** beside the frequency, **RIT** switches receive offset tuning, with
+  − / + (10 Hz, hold to repeat) and **CLR**; the offset is shown in kHz as on the radio.
+  **DATA** (next to the mode) selects USB-D, LSB-D etc. for FT8 and other digital modes.
+- **Repeaters (FM and DV):** a button beside DATA shows the duplex, offset and tone
+  (e.g. `DUP− 0.600  T 91.5`). Click it to choose SIMP / DUP− / DUP+, the offset
+  (0.1 to 7.6 MHz presets), TONE or TSQL, and the CTCSS tone (the IC-705's 48 tones).
 - **Scope controls:** centre / fixed / scroll modes, span (±2.5 kHz to ±500 kHz, centre
   modes), reference level (±20 dB) and sweep speed are set on the radio. Floor, contrast
   and colours change only the app's waterfall and are remembered.
@@ -170,6 +182,10 @@ tuning step in `RigProfile.defaultTuningStep`.
 
 **Packet logging:** set `logPackets = true` in `IcomNetworkLink.Settings` to print every
 packet (except keepalives and audio) to the console when diagnosing a connection.
+
+**Transmit logging:** set `logTransmitDetails` in `RadioController` (PTT replies and the
+Po / SWR / ALC meters) and `logTransmitAudio` in `IcomNetworkLink` (microphone rate and
+level once a second) to `true` to print transmit diagnostics. Both are off by default.
 
 **Change network details:** `IcomNetworkLink.Settings` (ports, client name, audio
 options); timing at the top of `IcomUDPStream`; polling and reply timeout in `RigProfile`.

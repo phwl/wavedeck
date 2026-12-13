@@ -55,6 +55,54 @@ enum Meter: Hashable, Sendable, CaseIterable {
     }
 }
 
+/// Receiver functions that are read and set with one data byte.
+enum RadioFunction: Hashable, Sendable, CaseIterable {
+    case preamp, attenuator, agc, noiseBlanker, noiseReduction, rit, repeaterTone, toneSquelch
+
+    var code: [UInt8] {
+        switch self {
+        case .preamp: return CIVCode.preamp
+        case .attenuator: return CIVCode.attenuator
+        case .agc: return CIVCode.agc
+        case .noiseBlanker: return CIVCode.noiseBlanker
+        case .noiseReduction: return CIVCode.noiseReduction
+        case .rit: return CIVCode.ritOn
+        case .repeaterTone: return CIVCode.repeaterTone
+        case .toneSquelch: return CIVCode.toneSquelch
+        }
+    }
+}
+
+/// Repeater shift (CI-V 0F). The same command also reports split on/off.
+enum Duplex: UInt8, Hashable, Sendable, CaseIterable {
+    case splitOff = 0x00, splitOn = 0x01, simplex = 0x10, minus = 0x11, plus = 0x12
+
+    /// The three choices offered for repeater work.
+    static let choices: [Duplex] = [.simplex, .minus, .plus]
+
+    var name: String {
+        switch self {
+        case .simplex, .splitOff: return "SIMP"
+        case .minus: return "DUP−"
+        case .plus: return "DUP+"
+        case .splitOn: return "SPLIT"
+        }
+    }
+}
+
+/// AGC time constant (CI-V 16 12).
+enum AGCSpeed: UInt8, Hashable, Sendable, CaseIterable {
+    case fast = 1, mid = 2, slow = 3
+
+    var name: String {
+        switch self {
+        case .fast: return "FAST"
+        case .mid: return "MID"
+        case .slow: return "SLOW"
+        }
+    }
+}
+
 /// Where the radio takes its transmit audio from (SET > Connectors > MOD Input).
 /// Audio sent over Wi-Fi is only used when this is WLAN.
 enum ModSource: UInt8, Hashable, Sendable, CaseIterable {

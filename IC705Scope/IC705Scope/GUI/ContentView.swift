@@ -15,11 +15,12 @@ struct ContentView: View {
     @StateObject private var keyMap = KeyMap()
     @AppStorage("tuningStep") private var stepHz = RigProfile.ic705.defaultTuningStep   // chosen in TuningPanel
     @FocusState private var keyboardFocus: Bool
+    @FocusState private var editingField: ConnectionField?      // a text field being typed in
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         VStack(spacing: 0) {
-            ConnectionBar(store: store, keyMap: keyMap)
+            ConnectionBar(store: store, keyMap: keyMap, focusedField: $editingField)
             Divider()
             TuningPanel(store: store)
             BandBar(store: store)
@@ -63,6 +64,8 @@ struct ContentView: View {
     // MARK: Keyboard
 
     private func handle(_ press: KeyPress) -> KeyPress.Result {
+        // Typing in the address, user ID or password field: every key belongs to the field.
+        guard editingField == nil else { return .ignored }
         guard let command = keyMap.command(for: press) else { return .ignored }
         let phase = press.phase
         // Act a moment later, not inside SwiftUI's key handling, so state changes are never
@@ -93,6 +96,18 @@ struct ContentView: View {
         case .modeNext: store.stepMode(1)
         case .modePrevious: store.stepMode(-1)
         case .filterNext: store.stepFilter()
+        case .preampNext: store.cyclePreamp()
+        case .attenuatorToggle: store.toggleFunction(.attenuator)
+        case .agcNext: store.cycleAGC()
+        case .nbToggle: store.toggleFunction(.noiseBlanker)
+        case .nrToggle: store.toggleFunction(.noiseReduction)
+        case .ritToggle: store.toggleFunction(.rit)
+        case .ritUp: store.adjustRIT(steps: 1)
+        case .ritDown: store.adjustRIT(steps: -1)
+        case .ritClear: store.clearRIT()
+        case .dataToggle: store.setDataMode(!(store.rig.dataMode ?? false))
+        case .duplexNext: store.cycleDuplex()
+        case .toneToggle: store.toggleFunction(.repeaterTone)
         case .spanWider: store.stepScopeSpan(1)
         case .spanNarrower: store.stepScopeSpan(-1)
         case .refUp: store.adjustScopeRef(by: store.profile.scopeRefStep)

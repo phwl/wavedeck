@@ -38,6 +38,33 @@ enum CIVCodec {
             return CIVCode.transmit
         case .setTransmit(let on):
             return CIVCode.transmit + [on ? 0x01 : 0x00]
+        case .readFunction(let function):
+            return function.code
+        case .setFunction(let function, let value):
+            return function.code + [value]
+        case .readRITOffset:
+            return CIVCode.ritOffset
+        case .setRITOffset(let hz):
+            let size = min(abs(hz), 9999)
+            return CIVCode.ritOffset + [BCD.intToByte(size % 100), BCD.intToByte(size / 100), hz < 0 ? 0x01 : 0x00]
+        case .readDataMode:
+            return CIVCode.dataMode
+        case .setDataMode(let on, let filter):
+            return CIVCode.dataMode + (on ? [0x01, UInt8(clamping: max(1, min(filter, 3)))] : [0x00, 0x00])
+        case .readDuplex:
+            return CIVCode.duplex
+        case .setDuplex(let duplex):
+            return CIVCode.duplex + [duplex.rawValue]
+        case .readDuplexOffset:
+            return CIVCode.readDuplexOffset
+        case .setDuplexOffset(let hz):
+            // The frequency's 5 BCD bytes without the 1/10 Hz byte and the top byte.
+            return CIVCode.setDuplexOffset + Array(BCD.frequencyBytes(max(0, hz))[1...3])
+        case .readToneFrequency:
+            return CIVCode.toneFrequency
+        case .setToneFrequency(let tenths):
+            let t = max(0, min(tenths, 9999))
+            return CIVCode.toneFrequency + [0x00, BCD.intToByte(t / 100), BCD.intToByte(t % 100)]
         case .readModInput(let dataMode):
             return dataMode ? CIVCode.dataModInput : CIVCode.dataOffModInput
         case .setModInput(let dataMode, let source):
@@ -95,6 +122,38 @@ enum CIVCodec {
         if frame.matches(CIVCode.transmit) {
             let d = frame.data(after: CIVCode.transmit)
             if let on = d.first { return .transmitting(on != 0) }
+        }
+        // RIT offset before RIT on/off and DATA mode before MOD input: longer, more specific codes first.
+        if frame.matches(CIVCode.ritOffset) {
+            let d = frame.data(after: CIVCode.ritOffset)
+            if d.count >= 3 {
+                let size = BCD.byteToInt(d[1]) * 100 + BCD.byteToInt(d[0])
+                return .ritOffset(hz: d[2] == 0x01 ? -size : size)
+            }
+        }
+        if frame.matches(CIVCode.dataMode) {
+            let d = frame.data(after: CIVCode.dataMode)
+            if let on = d.first {
+                return .dataMode(on: on != 0, filter: d.count > 1 ? BCD.byteToInt(d[1]) : 0)
+            }
+        }
+        if frame.matches(CIVCode.toneFrequency) {
+            let d = frame.data(after: CIVCode.toneFrequency)
+            if d.count >= 3 { return .toneFrequency(tenths: BCD.byteToInt(d[1]) * 100 + BCD.byteToInt(d[2])) }
+        }
+        if frame.matches(CIVCode.readDuplexOffset) || frame.matches(CIVCode.setDuplexOffset) {
+            let d = Array(frame.body.dropFirst())
+            if d.count >= 3 { return .duplexOffset(hz: BCD.frequency([0x00] + d.prefix(3) + [0x00])) }
+        }
+        if frame.matches(CIVCode.duplex) {
+            if let b = frame.data(after: CIVCode.duplex).first, let duplex = Duplex(rawValue: b) {
+                return .duplex(duplex)
+            }
+        }
+        for function in RadioFunction.allCases where frame.matches(function.code) {
+            if let value = frame.data(after: function.code).first {
+                return .function(function, value: value)
+            }
         }
         for (code, dataMode) in [(CIVCode.dataOffModInput, false), (CIVCode.dataModInput, true)]
             where frame.matches(code) {

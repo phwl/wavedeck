@@ -34,6 +34,14 @@ struct RigState: Equatable, Sendable {
     var levels: [Level: Int] = [:]      // AF gain, RF gain, squelch, RF power: 0...255
     var sMeter: SMeter?
     var scope = ScopeSettings()
+    /// Preamp, attenuator, AGC, NB, NR and RIT on/off, as the radio reports them (raw byte).
+    var functions: [RadioFunction: UInt8] = [:]
+    var ritOffsetHz: Int?
+    var dataMode: Bool?                 // DATA on (USB-D, LSB-D, ...)
+    /// Repeater settings (FM / DV): shift, offset and CTCSS tone ×10. TONE / TSQL are in functions.
+    var duplex: Duplex?
+    var duplexOffsetHz: Int?
+    var toneTenths: Int?
     var transmitting = false
     /// Where the radio takes transmit audio from in voice and data modes (nil until read).
     /// Audio from this app is only transmitted when the source is WLAN.
@@ -42,6 +50,14 @@ struct RigState: Equatable, Sendable {
     var transmitMeters = TransmitMeters()
     /// Why transmit last stopped on its own (time limit, lost connection, …), if it did.
     var transmitStopReason: String?
+
+    /// True if a two-state function (NB, NR, RIT, attenuator) is on.
+    func isOn(_ function: RadioFunction) -> Bool { (functions[function] ?? 0) != 0 }
+
+    /// Modes in which the repeater controls apply.
+    var usesRepeater: Bool { mode == .fm || mode == .dv }
+
+    var agc: AGCSpeed? { functions[.agc].flatMap { AGCSpeed(rawValue: $0) } }
 
     var isConnected: Bool {
         if case .connected = connection { return true }

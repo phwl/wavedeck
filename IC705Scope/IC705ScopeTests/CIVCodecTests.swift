@@ -28,6 +28,66 @@ final class CIVCodecTests: XCTestCase {
 
     // MARK: Encoding
 
+    func testReceiverFunctionsEncode() {
+        XCTAssertEqual(CIVCodec.body(for: .setFunction(.attenuator, value: 0x20)), [0x11, 0x20])
+        XCTAssertEqual(CIVCodec.body(for: .setFunction(.preamp, value: 2)), [0x16, 0x02, 0x02])
+        XCTAssertEqual(CIVCodec.body(for: .readFunction(.agc)), [0x16, 0x12])
+        XCTAssertEqual(CIVCodec.body(for: .setFunction(.noiseReduction, value: 1)), [0x16, 0x40, 0x01])
+        XCTAssertEqual(CIVCodec.body(for: .setFunction(.rit, value: 1)), [0x21, 0x01, 0x01])
+        XCTAssertEqual(CIVCodec.body(for: .setRITOffset(hz: 120)), [0x21, 0x00, 0x20, 0x01, 0x00])
+        XCTAssertEqual(CIVCodec.body(for: .setRITOffset(hz: -1234)), [0x21, 0x00, 0x34, 0x12, 0x01])
+        XCTAssertEqual(CIVCodec.body(for: .setDataMode(on: true, filter: 2)), [0x1A, 0x06, 0x01, 0x02])
+        XCTAssertEqual(CIVCodec.body(for: .setDataMode(on: false, filter: 2)), [0x1A, 0x06, 0x00, 0x00])
+    }
+
+    func testRepeaterEncodeAndDecode() {
+        XCTAssertEqual(CIVCodec.body(for: .setDuplex(.minus)), [0x0F, 0x11])
+        XCTAssertEqual(CIVCodec.body(for: .setDuplexOffset(hz: 600_000)), [0x0D, 0x00, 0x60, 0x00])
+        XCTAssertEqual(CIVCodec.body(for: .setDuplexOffset(hz: 7_600_000)), [0x0D, 0x00, 0x60, 0x07])
+        XCTAssertEqual(CIVCodec.body(for: .setToneFrequency(tenths: 885)), [0x1B, 0x00, 0x00, 0x08, 0x85])
+        XCTAssertEqual(CIVCodec.body(for: .setFunction(.repeaterTone, value: 1)), [0x16, 0x42, 0x01])
+
+        guard case .duplex(let duplex) = CIVCodec.decode(frame([0xFE, 0xFE, 0xE0, 0xA4, 0x0F, 0x12, 0xFD])) else {
+            return XCTFail("expected duplex")
+        }
+        XCTAssertEqual(duplex, .plus)
+        guard case .duplexOffset(let hz) =
+                CIVCodec.decode(frame([0xFE, 0xFE, 0xE0, 0xA4, 0x0C, 0x00, 0x00, 0x05, 0xFD])) else {
+            return XCTFail("expected an offset")
+        }
+        XCTAssertEqual(hz, 5_000_000)
+        guard case .toneFrequency(let tenths) =
+                CIVCodec.decode(frame([0xFE, 0xFE, 0xE0, 0xA4, 0x1B, 0x00, 0x00, 0x12, 0x73, 0xFD])) else {
+            return XCTFail("expected a tone")
+        }
+        XCTAssertEqual(tenths, 1273)
+    }
+
+    func testReceiverFunctionsDecode() {
+        guard case .ritOffset(let hz) =
+                CIVCodec.decode(frame([0xFE, 0xFE, 0xE0, 0xA4, 0x21, 0x00, 0x50, 0x02, 0x01, 0xFD])) else {
+            return XCTFail("expected a RIT offset")
+        }
+        XCTAssertEqual(hz, -250)
+        guard case .function(let function, let value) =
+                CIVCodec.decode(frame([0xFE, 0xFE, 0xE0, 0xA4, 0x16, 0x12, 0x03, 0xFD])) else {
+            return XCTFail("expected AGC")
+        }
+        XCTAssertEqual(function, .agc)
+        XCTAssertEqual(value, 3)
+        guard case .function(.attenuator, let att) =
+                CIVCodec.decode(frame([0xFE, 0xFE, 0xE0, 0xA4, 0x11, 0x20, 0xFD])) else {
+            return XCTFail("expected the attenuator")
+        }
+        XCTAssertEqual(att, 0x20)
+        guard case .dataMode(let on, let filter) =
+                CIVCodec.decode(frame([0xFE, 0xFE, 0xE0, 0xA4, 0x1A, 0x06, 0x01, 0x01, 0xFD])) else {
+            return XCTFail("expected DATA mode")
+        }
+        XCTAssertTrue(on)
+        XCTAssertEqual(filter, 1)
+    }
+
     func testModInputEncodeAndDecode() {
         XCTAssertEqual(CIVCodec.encode(.setModInput(dataMode: false, .wlan), to: 0xA4, from: 0xE0),
                        [0xFE, 0xFE, 0xA4, 0xE0, 0x1A, 0x05, 0x01, 0x18, 0x03, 0xFD])

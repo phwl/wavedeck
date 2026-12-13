@@ -1,5 +1,5 @@
 // GUI LAYER
-// S-meter, AF gain, RF gain, squelch and filter selection.
+// S-meter, AF gain, RF gain, squelch, filter selection and P.AMP / ATT / AGC / NB / NR.
 
 import SwiftUI
 
@@ -13,12 +13,29 @@ struct ReceiverPanel: View {
                 meter
                 sliders
                 filterPicker
+                functions
                 Spacer(minLength: 0)
             }
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 18) {
                     meter
                     filterPicker
+                    functions
+                    Spacer(minLength: 0)
+                }
+                HStack(spacing: 18) {
+                    sliders
+                    Spacer(minLength: 0)
+                }
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 18) {
+                    meter
+                    filterPicker
+                    Spacer(minLength: 0)
+                }
+                HStack(spacing: 18) {
+                    functions
                     Spacer(minLength: 0)
                 }
                 HStack(spacing: 18) {
@@ -36,6 +53,10 @@ struct ReceiverPanel: View {
     private var meter: some View {
         SMeterView(meter: store.rig.sMeter, scale: store.profile.sMeterScale)
             .frame(width: 260)
+    }
+
+    private var functions: some View {
+        ReceiverFunctionsRow(store: store)
     }
 
     private var sliders: some View {

@@ -1,5 +1,5 @@
 // GUI LAYER
-// Frequency readout with Icom-style step selection, − / + buttons, and mode selection.
+// Frequency readout with Icom-style step selection, − / + buttons, RIT, DATA and mode selection.
 
 import SwiftUI
 
@@ -24,7 +24,18 @@ struct TuningPanel: View {
                 .foregroundStyle(.secondary)
                 .fixedSize()
 
-            Spacer()
+            // Full RIT control when there is room, otherwise just the button and offset.
+            ViewThatFits(in: .horizontal) {
+                RITControl(store: store)
+                RITControl(store: store, compact: true)
+            }
+
+            Spacer(minLength: 0)
+
+            if store.rig.usesRepeater {
+                RepeaterControl(store: store)
+            }
+            DataModeChip(store: store)
 
             // A row of mode buttons when there is room, otherwise a compact menu,
             // so the mode control never wraps onto a second line.

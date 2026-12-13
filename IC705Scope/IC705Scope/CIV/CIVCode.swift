@@ -34,6 +34,24 @@ enum CIVCode {
     // Transmit (data: 00 receive, 01 transmit)
     static let transmit: [UInt8] = [0x1C, 0x00]
 
+    // Receiver functions (one data byte each)
+    static let attenuator: [UInt8] = [0x11]                  // 00 off, 20 = 20 dB
+    static let preamp: [UInt8] = [0x16, 0x02]                // 00 off, 01 P.AMP1, 02 P.AMP2
+    static let agc: [UInt8] = [0x16, 0x12]                   // 01 fast, 02 mid, 03 slow
+    static let noiseBlanker: [UInt8] = [0x16, 0x22]          // 00 off, 01 on
+    static let noiseReduction: [UInt8] = [0x16, 0x40]        // 00 off, 01 on
+    static let ritOn: [UInt8] = [0x21, 0x01]                 // 00 off, 01 on
+    static let ritOffset: [UInt8] = [0x21, 0x00]             // 2 BCD bytes (LSB first) + sign
+    static let dataMode: [UInt8] = [0x1A, 0x06]              // data 00/01, filter 00...03
+
+    // Repeater (FM / DV)
+    static let duplex: [UInt8] = [0x0F]                      // 10 simplex, 11 DUP-, 12 DUP+ (00/01 split off/on)
+    static let readDuplexOffset: [UInt8] = [0x0C]            // 3 BCD bytes, 100 Hz ... 10 MHz digits
+    static let setDuplexOffset: [UInt8] = [0x0D]
+    static let repeaterTone: [UInt8] = [0x16, 0x42]          // TONE on/off (encode CTCSS)
+    static let toneSquelch: [UInt8] = [0x16, 0x43]           // TSQL on/off
+    static let toneFrequency: [UInt8] = [0x1B, 0x00]         // 00, tone ×10 as 2 BCD bytes (e.g. 08 85 = 88.5 Hz)
+
     // Where the radio takes transmit audio from (SET > Connectors > MOD Input), IC-705
     // menu numbers from the CI-V reference guide / wfview rigs/IC-705.rig.
     // data: 00 MIC, 01 USB, 02 MIC+USB, 03 WLAN

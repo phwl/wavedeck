@@ -67,6 +67,8 @@ final class IcomNetworkLink: RadioLink, @unchecked Sendable {
     private var txStatsSamples = 0
     private var txStatsPackets = 0
     private var txStatsResends = 0
+    /// Set to true to print transmit audio rate and level once a second (for debugging).
+    private static let logTransmitAudio = false
     private var txStatsSumSquares: Double = 0
     private var txStatsPeak: Float = 0
     private var lastCIVData = Date.distantPast
@@ -141,6 +143,7 @@ final class IcomNetworkLink: RadioLink, @unchecked Sendable {
                 self.audioSeq &+= 1
                 self.txStatsPackets += 1
             }
+            guard Self.logTransmitAudio else { return }
             self.txStatsSamples += audio.samples.count
             for s in audio.samples {
                 self.txStatsSumSquares += Double(s * s)

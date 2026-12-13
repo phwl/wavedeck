@@ -16,6 +16,22 @@ enum RadioCommand: Equatable, Sendable {
     case setLevel(Level, value: Int)         // 0...255
     case readMeter(Meter)
 
+    // Receiver functions: preamp, attenuator, AGC, NB, NR, RIT on/off (value as sent, e.g. 0x20 = 20 dB)
+    case readFunction(RadioFunction)
+    case setFunction(RadioFunction, value: UInt8)
+    case readRITOffset
+    case setRITOffset(hz: Int)               // -9999...+9999
+    case readDataMode
+    case setDataMode(on: Bool, filter: Int)  // DATA (USB-D etc.) with its filter 1...3
+
+    // Repeater (FM / DV)
+    case readDuplex
+    case setDuplex(Duplex)
+    case readDuplexOffset
+    case setDuplexOffset(hz: Int)            // 0 ... 99.9999 MHz in 100 Hz steps
+    case readToneFrequency
+    case setToneFrequency(tenths: Int)       // CTCSS tone ×10, e.g. 885 = 88.5 Hz
+
     // Transmit
     case readTransmit
     case setTransmit(Bool)
@@ -51,6 +67,12 @@ enum RadioCommand: Equatable, Sendable {
         case .readLevel(let level): return .data(code: level.code)
         case .readMeter(let meter): return .data(code: meter.code)
         case .readTransmit: return .data(code: CIVCode.transmit)
+        case .readFunction(let function): return .data(code: function.code)
+        case .readRITOffset: return .data(code: CIVCode.ritOffset)
+        case .readDataMode: return .data(code: CIVCode.dataMode)
+        case .readDuplex: return .data(code: CIVCode.duplex)
+        case .readDuplexOffset: return .data(code: CIVCode.readDuplexOffset)
+        case .readToneFrequency: return .data(code: CIVCode.toneFrequency)
         case .readModInput(let dataMode):
             return .data(code: dataMode ? CIVCode.dataModInput : CIVCode.dataOffModInput)
         case .readScopeMode: return .data(code: CIVCode.scopeMode)
@@ -58,6 +80,7 @@ enum RadioCommand: Equatable, Sendable {
         case .readScopeRef: return .data(code: CIVCode.scopeRef)
         case .readScopeSpeed: return .data(code: CIVCode.scopeSpeed)
         case .setFrequency, .setMode, .setLevel, .setTransmit, .setModInput,
+             .setFunction, .setRITOffset, .setDataMode, .setDuplex, .setDuplexOffset, .setToneFrequency,
              .scope, .scopeDataOutput, .setScopeMode, .setScopeSpan, .setScopeRef, .setScopeSpeed:
             return .acknowledgement
         case .raw:
@@ -80,6 +103,12 @@ enum RadioCommand: Equatable, Sendable {
             return true
         case (.setModInput(let a, _), .setModInput(let b, _)):
             return a == b
+        case (.setFunction(let a, _), .setFunction(let b, _)):
+            return a == b
+        case (.setRITOffset, .setRITOffset), (.setDataMode, .setDataMode),
+             (.setDuplex, .setDuplex), (.setDuplexOffset, .setDuplexOffset),
+             (.setToneFrequency, .setToneFrequency):
+            return true
         case (.setLevel(let a, _), .setLevel(let b, _)):
             return a == b                    // a newer AF gain replaces an older one, etc.
         default:

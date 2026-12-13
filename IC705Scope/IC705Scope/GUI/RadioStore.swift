@@ -211,6 +211,21 @@ final class RadioStore: ObservableObject {
     func setFilter(_ filter: Int) { send { $0.setFilter(filter) } }
     func stepFilter() { send { $0.stepFilter() } }
     func setLevel(_ level: Level, to value: Int) { send { $0.setLevel(level, to: value) } }
+    // Receiver functions
+    func toggleFunction(_ function: RadioFunction) { send { $0.toggleFunction(function) } }
+    func cyclePreamp() { send { $0.cyclePreamp() } }
+    func cycleAGC() { send { $0.cycleAGC() } }
+    func adjustRIT(steps: Int) { send { $0.adjustRIT(steps: steps) } }
+    func clearRIT() { send { $0.setRITOffset(0) } }
+    func setDataMode(_ on: Bool) { send { $0.setDataMode(on) } }
+
+    // Repeater
+    func setDuplex(_ duplex: Duplex) { send { $0.setDuplex(duplex) } }
+    func cycleDuplex() { send { $0.cycleDuplex() } }
+    func setDuplexOffset(_ hz: Int) { send { $0.setDuplexOffset(hz) } }
+    func setToneFrequency(tenths: Int) { send { $0.setToneFrequency(tenths: tenths) } }
+    func refreshRepeater() { send { $0.refreshRepeater() } }
+
     /// Sets the radio's MOD Input (voice and data) to WLAN so audio from this app is transmitted.
     func useWLANAudio() { send { $0.useWLANAudio() } }
 
@@ -292,7 +307,6 @@ final class RadioStore: ObservableObject {
         }
         if wasTransmitting && !state.transmitting {
             transmitRequested = false
-            print("[PTT] transmit ended: \(state.transmitStopReason ?? "released")")
             microphone.stop()                       // time limit, radio unkeyed, or lost link
             if let reason = state.transmitStopReason { transmitMessage = reason }
         }

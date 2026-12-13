@@ -34,6 +34,16 @@ struct RigProfile: Sendable {
     let meterInterval: Double         // seconds between meter reads
     let commandTimeout: Double        // seconds to wait for a reply before moving on
 
+    // Receiver functions
+    let preampLevels: [UInt8]         // values for CI-V 16 02 (0 = off)
+    let attenuatorValue: UInt8        // CI-V 11 value when the attenuator is on (BCD dB)
+    let ritStepHz: Int                // RIT − / + step
+    let ritLimitHz: Int               // RIT offset range ±
+
+    // Repeater
+    let duplexOffsets: [Int]          // Hz, offered in the offset menu
+    let ctcssTones: [Int]             // tone ×10, as the radio accepts them
+
     static let ic705 = RigProfile(
         modelName: "IC-705",
         defaultCIVAddress: 0xA4,
@@ -55,7 +65,17 @@ struct RigProfile: Sendable {
         maxTransmitSeconds: 180,
         pollInterval: 1.0,
         meterInterval: 0.25,
-        commandTimeout: 0.5)
+        commandTimeout: 0.5,
+        preampLevels: [0, 1, 2],
+        attenuatorValue: 0x20,
+        ritStepHz: 10,
+        ritLimitHz: 9_999,
+        duplexOffsets: [100_000, 500_000, 600_000, 1_000_000, 1_600_000, 5_000_000, 7_000_000, 7_600_000],
+        // The IC-705's 48 CTCSS tones (from wfview rigs/IC-705.rig).
+        ctcssTones: [670, 693, 719, 744, 770, 797, 825, 854, 885, 915, 948, 974, 1000, 1035, 1072,
+                     1109, 1148, 1188, 1230, 1273, 1318, 1365, 1413, 1462, 1514, 1567, 1598, 1622,
+                     1655, 1679, 1738, 1773, 1799, 1835, 1862, 1928, 1966, 1995, 2035, 2065, 2107,
+                     2181, 2257, 2291, 2336, 2418, 2503, 2541])
 
     /// The band that contains `hz`, if any.
     func band(containing hz: Int) -> Band? {

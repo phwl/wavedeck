@@ -87,9 +87,13 @@ The commands used by IC705Scope are listed in Table 1. The command codes are tak
 | 00 | none | Frequency change announced by the radio |
 | 01 | none | Mode change announced by the radio |
 | 03 | none | Read operating frequency |
+| 0C | none | Read repeater offset (three BCD bytes) |
+| 0D | none | Set repeater offset (three BCD bytes) |
+| 0F | none | Duplex (10 simplex, 11 DUP minus, 12 DUP plus) |
 | 04 | none | Read operating mode and filter |
 | 05 | none | Set operating frequency (5 BCD bytes) |
 | 06 | none | Set operating mode and filter |
+| 11 | none | Attenuator (00 off, 20 for 20 dB) |
 | 14 | 01 | AF gain (0 to 255) |
 | 14 | 02 | RF gain (0 to 255) |
 | 14 | 03 | Squelch level (0 to 255) |
@@ -98,9 +102,19 @@ The commands used by IC705Scope are listed in Table 1. The command codes are tak
 | 15 | 11 | Output power meter |
 | 15 | 12 | SWR meter |
 | 15 | 13 | ALC meter |
+| 16 | 02 | Preamplifier (00 off, 01 P.AMP1, 02 P.AMP2) |
+| 16 | 12 | AGC time constant (01 fast, 02 mid, 03 slow) |
+| 16 | 22 | Noise blanker (00 off, 01 on) |
+| 16 | 40 | Noise reduction (00 off, 01 on) |
+| 16 | 42 | Repeater tone (00 off, 01 on) |
+| 16 | 43 | Tone squelch (00 off, 01 on) |
+| 1B | 00 | CTCSS tone frequency (tenths of a hertz in BCD) |
+| 1A | 06 | DATA mode with filter (00 off, 01 on) |
 | 1A | 05 01 18 | Transmit audio source in voice modes (DATA OFF MOD) |
 | 1A | 05 01 19 | Transmit audio source in data modes (DATA MOD) |
 | 1C | 00 | Transmit state (00 receive, 01 transmit) |
+| 21 | 00 | RIT offset (two BCD bytes and a sign byte) |
+| 21 | 01 | RIT on or off |
 | 27 | 00 | Scope waveform data |
 | 27 | 10 | Scope on or off |
 | 27 | 11 | Scope data output over CI-V on or off |
@@ -272,6 +286,12 @@ A row of buttons gives access to the amateur bands covered by the IC-705. When a
 
 The S-meter is updated four times a second. The bar is drawn green up to S9 and red above, and the reading is given in S-units or in decibels above S9 as described in Section 2.3. The AF, RF and SQL sliders set the audio gain, the RF gain and the squelch level of the radio, and the filter selector chooses among the three filters FIL1, FIL2 and FIL3 for the current mode. Changes made with the knobs of the radio are reflected in the sliders at the next poll.
 
+A row of small buttons beside the filter selector gives access to the remaining receiver functions, and each button is lit while its function is active. The P.AMP button steps through the settings OFF, P.AMP1 and P.AMP2, and a setting that the radio refuses on the current band is withdrawn at the next poll. The ATT button switches the 20 dB attenuator. The AGC button steps through the fast, mid and slow time constants, and its label shows the initial letter of the current setting. The NB and NR buttons switch the noise blanker and the noise reduction. These functions are read every two seconds, so changes made at the front panel of the radio are reflected within a few seconds.
+
+Receive incremental tuning is controlled from the row that holds the frequency display. The RIT button switches the offset into use, the minus and plus buttons change it in steps of 10 Hz, and the CLR button returns it to zero. The offset is shown in kilohertz with three decimal places, in the manner of the display of the radio, and is limited to 9.999 kHz either side of the operating frequency. Beside the mode selector, the DATA button selects the data variant of the current mode, such as USB-D, in which the transmit audio is taken from the source named by DATA MOD. That variant is required by most digital mode software.
+
+Repeater operation is supported in the FM and DV modes, in which a further button appears beside the DATA button. Its label summarises the duplex setting, the offset in megahertz and, where a tone is in use, the CTCSS frequency, in the form DUP minus 0.600 T 91.5. Pressing the button opens a small panel in which simplex, DUP minus or DUP plus is chosen, the offset is selected from presets between 0.1 MHz and 7.6 MHz, and the tone is enabled either for transmission alone (TONE) or for transmission and squelch together (TSQL). The tone frequency is chosen from the 48 CTCSS tones accepted by the IC-705. With DUP minus selected the transmit frequency lies below the receive frequency by the amount of the offset, and with DUP plus it lies above the receive frequency by the same amount. The settings are read again whenever the panel is opened, on entry to FM or DV, and every three seconds while either mode remains in use. The CI-V commands concerned are listed in Table 1, and the offset and tone codes follow wfview [3].
+
 ### 7.5 Scope and waterfall
 
 The scope controls are divided into two groups. The first group is applied to the radio and comprises the scope mode, the span, the reference level and the sweep speed. Four modes are provided. In centre mode the display is centred on the operating frequency and moves with it. In fixed mode the edges of the display remain fixed while the operating frequency moves across it. The two scroll modes are variants of these in which the display is scrolled as the edges are reached. The span can be set only in the centre modes.
@@ -313,6 +333,15 @@ Every command of the interface can be assigned to a key, with or without modifie
 | M | Next mode |
 | Shift M | Previous mode |
 | F | Next filter |
+| R | RIT on or off |
+| Shift R | RIT offset cleared |
+| Right bracket | RIT offset up by 10 Hz |
+| Left bracket | RIT offset down by 10 Hz |
+| G | Next AGC time constant |
+| B | Noise blanker on or off |
+| N | Noise reduction on or off |
+| D | DATA mode on or off |
+| U | Next duplex setting (simplex, DUP minus, DUP plus) |
 | Full stop | Reference level up |
 | Comma | Reference level down |
 | C | Centre or fixed scope mode |
@@ -323,7 +352,7 @@ Every command of the interface can be assigned to a key, with or without modifie
 | Space | Push to talk, held |
 | Command K | Connect or disconnect |
 
-The commands for tuning, reference level and volume are repeated while the key is held. The assignments are saved together with a list of the commands that existed at the time of saving. Commands added in later versions of the application therefore receive their default keys automatically, unless those keys have already been assigned elsewhere.
+The commands for tuning, RIT offset, reference level and volume are repeated while the key is held. The preamplifier, attenuator and repeater tone commands carry no default keys but can be assigned in the same way as any other command. The assignments are saved together with a list of the commands that existed at the time of saving. Commands added in later versions of the application therefore receive their default keys automatically, unless those keys have already been assigned elsewhere.
 
 ---
 

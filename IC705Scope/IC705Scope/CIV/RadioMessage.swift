@@ -10,6 +10,12 @@ enum RadioMessage: Sendable {
     case level(Level, value: Int)                 // 0...255
     case meter(Meter, raw: Int)                   // 0...255 (S-meter: 0 = S0, 120 = S9 on the IC-705)
     case transmitting(Bool)
+    case function(RadioFunction, value: UInt8)
+    case ritOffset(hz: Int)
+    case dataMode(on: Bool, filter: Int)
+    case duplex(Duplex)
+    case duplexOffset(hz: Int)
+    case toneFrequency(tenths: Int)
     case modInput(dataMode: Bool, ModSource)
     case scopeMode(ScopeMode)
     case scopeSpan(halfSpanHz: Int)

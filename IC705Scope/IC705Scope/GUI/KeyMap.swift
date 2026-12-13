@@ -11,6 +11,10 @@ enum KeyCommand: String, CaseIterable, Identifiable, Codable {
     // Tuning
     case stepCoarser, stepFiner, tuneUp, tuneDown, bandUp, bandDown
     case modeNext, modePrevious, filterNext
+    // Receiver
+    case preampNext, attenuatorToggle, agcNext, nbToggle, nrToggle
+    case ritToggle, ritUp, ritDown, ritClear, dataToggle
+    case duplexNext, toneToggle
     // Scope
     case spanWider, spanNarrower, refUp, refDown, scopeModeToggle, pauseToggle
     // Audio
@@ -33,6 +37,18 @@ enum KeyCommand: String, CaseIterable, Identifiable, Codable {
         case .modeNext: return "Next mode"
         case .modePrevious: return "Previous mode"
         case .filterNext: return "Next filter"
+        case .preampNext: return "Preamp (OFF / P.AMP1 / P.AMP2)"
+        case .attenuatorToggle: return "Attenuator on / off"
+        case .agcNext: return "AGC speed (FAST / MID / SLOW)"
+        case .nbToggle: return "Noise blanker on / off"
+        case .nrToggle: return "Noise reduction on / off"
+        case .ritToggle: return "RIT on / off"
+        case .ritUp: return "RIT offset up"
+        case .ritDown: return "RIT offset down"
+        case .ritClear: return "RIT offset clear"
+        case .dataToggle: return "DATA mode on / off"
+        case .duplexNext: return "Duplex (SIMP / DUP− / DUP+)"
+        case .toneToggle: return "Repeater tone on / off"
         case .spanWider: return "Wider span"
         case .spanNarrower: return "Narrower span"
         case .refUp: return "Reference level up"
@@ -51,6 +67,9 @@ enum KeyCommand: String, CaseIterable, Identifiable, Codable {
         switch self {
         case .stepCoarser, .stepFiner, .tuneUp, .tuneDown, .bandUp, .bandDown,
              .modeNext, .modePrevious, .filterNext: return "Tuning"
+        case .preampNext, .attenuatorToggle, .agcNext, .nbToggle, .nrToggle,
+             .ritToggle, .ritUp, .ritDown, .ritClear, .dataToggle,
+             .duplexNext, .toneToggle: return "Receiver"
         case .spanWider, .spanNarrower, .refUp, .refDown, .scopeModeToggle, .pauseToggle: return "Scope"
         case .muteToggle, .volumeUp, .volumeDown: return "Audio"
         case .ptt: return "Transmit"
@@ -61,7 +80,7 @@ enum KeyCommand: String, CaseIterable, Identifiable, Codable {
     /// Whether holding the key repeats the command.
     var repeats: Bool {
         switch self {
-        case .tuneUp, .tuneDown, .refUp, .refDown, .volumeUp, .volumeDown: return true
+        case .tuneUp, .tuneDown, .refUp, .refDown, .volumeUp, .volumeDown, .ritUp, .ritDown: return true
         default: return false
         }
     }
@@ -78,6 +97,16 @@ enum KeyCommand: String, CaseIterable, Identifiable, Codable {
         case .modeNext: return KeyBinding("m")
         case .modePrevious: return KeyBinding("m", .shift)
         case .filterNext: return KeyBinding("f")
+        case .agcNext: return KeyBinding("g")
+        case .nbToggle: return KeyBinding("b")
+        case .nrToggle: return KeyBinding("n")
+        case .ritToggle: return KeyBinding("r")
+        case .ritUp: return KeyBinding("]")
+        case .ritDown: return KeyBinding("[")
+        case .ritClear: return KeyBinding("r", .shift)
+        case .dataToggle: return KeyBinding("d")
+        case .preampNext, .attenuatorToggle, .toneToggle: return nil   // assign in the keyboard sheet
+        case .duplexNext: return KeyBinding("u")
         case .spanWider: return KeyBinding(.rightArrow)
         case .spanNarrower: return KeyBinding(.leftArrow)
         case .refUp: return KeyBinding(".")
@@ -92,7 +121,7 @@ enum KeyCommand: String, CaseIterable, Identifiable, Codable {
         }
     }
 
-    static let groups = ["Tuning", "Scope", "Audio", "Transmit", "Connection"]
+    static let groups = ["Tuning", "Receiver", "Scope", "Audio", "Transmit", "Connection"]
 }
 
 /// One key plus modifiers, stored as text so it can be saved.
