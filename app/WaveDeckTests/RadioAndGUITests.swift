@@ -3,7 +3,7 @@
 
 import SwiftUI
 import XCTest
-@testable import IC705Scope
+@testable import WaveDeck
 
 final class RadioAndGUITests: XCTestCase {
 

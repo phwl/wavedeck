@@ -1,8 +1,8 @@
-// Builds the IC705Scope overview deck and a figures-only deck (one figure per slide,
+// Builds the WaveDeck overview deck and a figures-only deck (one figure per slide,
 // rendered to PNG for doc/MANUAL.md). Both use the same figure code and theme.
 //
 //   npm install pptxgenjs
-//   node build.js ../../IC705Scope-overview.pptx ../figures.pptx
+//   node build.js ../../WaveDeck-overview.pptx ../figures.pptx
 //
 // To refresh the PNGs: export figures.pptx to PDF (PowerPoint or LibreOffice), then
 // one PNG per page, cropped, into doc/figures/figNN-name.png.
@@ -15,7 +15,7 @@ catch { console.warn("Theme helper not found: theme colours left at PowerPoint d
 const { FIGURES, makeCtx } = require("./figures.js");
 
 const THEME = {
-  name: "IC705Scope",
+  name: "WaveDeck",
   headFontFace: "Cambria",
   bodyFontFace: "Calibri",
   colors: {
@@ -31,8 +31,8 @@ async function buildDeck(out) {
   const pres = new pptxgen();
   pres.layout = "LAYOUT_16x9";
   pres.theme = { headFontFace: THEME.headFontFace, bodyFontFace: THEME.bodyFontFace };
-  pres.title = "IC705Scope";
-  pres.author = "IC705Scope";
+  pres.title = "WaveDeck";
+  pres.author = "WaveDeck";
   const C = pres.SchemeColor;
 
   pres.defineSlideMaster({
@@ -79,7 +79,7 @@ async function buildDeck(out) {
 
   pres.addSection({ title: "Introduction" });
   let s = pres.addSlide({ masterName: "Title", sectionTitle: "Introduction" });
-  s.addText("IC705Scope", { placeholder: "title" });
+  s.addText("WaveDeck", { placeholder: "title" });
   s.addText("Wi-Fi control and waterfall for the Icom IC-705\non iPad and Mac", { placeholder: "body" });
   addFigureSlide("Introduction", "One app, three UDP streams", "Control, CI-V and audio share the radio's Wi-Fi link", "fig01-overview");
 
@@ -98,7 +98,7 @@ async function buildDeck(out) {
   addFigureSlide("Software", "Transmit safeguards", "Off by default; many ways back to receive", "fig11-transmit");
 
   addSection("Installation", "From GitHub to the air");
-  addFigureSlide("Installation", "Install from GitHub", "github.com/phwl/icomapp", "fig12-install");
+  addFigureSlide("Installation", "Install from GitHub", "github.com/phwl/wavedeck", "fig12-install");
   addFigureSlide("Installation", "Radio settings", "Once, on the IC-705", "fig13-radio");
 
   await pres.writeFile({ fileName: out });

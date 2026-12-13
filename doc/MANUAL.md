@@ -1,22 +1,26 @@
-# IC705Scope
+# WaveDeck
 
 ## A Wi-Fi Control and Spectrum Display Application for the Icom IC-705
 
 ### User and Technical Manual
 
+Philip VK2APL, [vk2apl.philip@gmail.com](mailto:vk2apl.philip@gmail.com)
+
 ---
 
 ## Abstract
 
-IC705Scope is an application for the Apple iPad and the Apple Mac that controls an Icom IC-705 transceiver over a wireless local area network. A band scope and waterfall are displayed, and the operating frequency, mode, filter, receiver levels, scope settings and transmitter can all be adjusted from the application. Received audio is reproduced on the host device, and microphone audio can be transmitted under a push-to-talk regime with several safeguards. In this manual the theory on which the application rests is set out, the two protocols through which the radio is reached are described, and the structure of the software and the procedures for installation and operation are explained. Particular attention is given to the network protocol, which is undocumented by the manufacturer and has been reconstructed from open-source implementations.
+WaveDeck is an application for the Apple iPad and the Apple Mac that controls an Icom IC-705 transceiver over a wireless local area network. A band scope and waterfall are displayed, and the operating frequency, mode, filter, receiver levels, scope settings and transmitter can all be adjusted from the application. Received audio is reproduced on the host device, and microphone audio can be transmitted under a push-to-talk regime with several safeguards. In this manual the theory on which the application rests is set out, the two protocols through which the radio is reached are described, and the structure of the software and the procedures for installation and operation are explained. Particular attention is given to the network protocol, which is undocumented by the manufacturer and has been reconstructed from open-source implementations.
 
 ---
 
 ## 1. Introduction
 
-The IC-705 is a portable all-mode transceiver covering the HF, 50 MHz, 144 MHz and 430 MHz amateur bands. Remote operation is supported by the radio through a wireless network interface, and a proprietary Icom client known as RS-BA1 is offered for that purpose on the Windows platform. No equivalent client is offered by the manufacturer for iPadOS or macOS. IC705Scope was written to fill that gap, initially as a waterfall display and subsequently as a two-way control surface.
+The IC-705 is a portable all-mode transceiver covering the HF, 50 MHz, 144 MHz and 430 MHz amateur bands. Remote operation is supported by the radio through a wireless network interface, and a proprietary Icom client known as RS-BA1 is offered for that purpose on the Windows platform. No equivalent client is offered by the manufacturer for iPadOS or macOS. WaveDeck was written to fill that gap, initially as a waterfall display and subsequently as a two-way control surface.
 
-Two protocols are involved. The radio is commanded by means of the Icom Communications Interface V, abbreviated CI-V, which is documented by Icom in a reference guide for the IC-705 [1]. Over the network, however, CI-V messages are carried inside a further protocol of UDP packets which handles authentication, session management, loss recovery and audio. That protocol is not published. Its structure is known from the wfview project [3] and from the kappanhang client [4], and the implementation in IC705Scope follows wfview closely. The relation between the application, the wireless link and the radio is illustrated in Figure 1.
+Two protocols are involved. The radio is commanded by means of the Icom Communications Interface V, abbreviated CI-V, which is documented by Icom in a reference guide for the IC-705 [1]. Over the network, however, CI-V messages are carried inside a further protocol of UDP packets which handles authentication, session management, loss recovery and audio. That protocol is not published. Its structure is known from the wfview project [3] and from the kappanhang client [4], and the implementation in WaveDeck follows wfview closely. The relation between the application, the wireless link and the radio is illustrated in Figure 1.
+
+At present only the IC-705 is supported. The same network protocol is, however, served by every Icom transceiver in which the RS-BA1 server is built, and such radios are expected to work once a profile describing each of them has been added, as discussed in Section 10. The IC-705 alone has a built-in wireless interface. The server is also found in the IC-7610, the IC-9700, the IC-7850 and the IC-7851, and in the IC-7800 and the IC-7700 from firmware versions 3.00 and 2.00 respectively [12]. It is offered too by the IC-7760 [13] and, with suitable firmware, by the IC-905 [14]. Those radios are joined to a network by Ethernet, and they can therefore be reached over Wi-Fi through any access point on the same network.
 
 ![Figure 1](figures/fig01-overview.png)
 
@@ -24,7 +28,7 @@ Two protocols are involved. The radio is commanded by means of the Icom Communic
 
 The manual is organised as follows. Background theory concerning the radio, the spectrum display, signal strength measurement and packet audio is presented in Section 2. The CI-V protocol is described in Section 3 and the network protocol in Section 4. The architecture of the software is set out in Section 5. Installation is covered in Section 6 and operation in Section 7. Testing, troubleshooting and known limitations are discussed in Sections 8 to 10, and the development of the software is described in Section 11.
 
-The figures of this manual are also provided as editable PowerPoint drawings in doc/figures/figures.pptx, and a short presentation built from the same drawings is provided as doc/IC705Scope-overview.pptx. The script that draws them is kept in doc/figures/source.
+The figures of this manual are also provided as editable PowerPoint drawings in doc/figures/figures.pptx, and a short presentation built from the same drawings is provided as doc/WaveDeck-overview.pptx. The script that draws them is kept in doc/figures/source.
 
 ---
 
@@ -34,7 +38,7 @@ The figures of this manual are also provided as editable PowerPoint drawings in 
 
 The receiver of the IC-705 is a software defined design. Below 25 MHz the radio frequency signal is converted directly to digital form by the analogue to digital converter, an arrangement described by Icom as RF direct sampling [2]. Above that frequency a down-conversion stage precedes the converter. Because the received spectrum exists inside the radio as a stream of digital samples, a real-time spectrum and waterfall can be computed within the radio itself, and the results are made available to external software through CI-V.
 
-The radio is addressed on CI-V by a single byte. The default address of the IC-705 is A4 in hexadecimal, and a controlling computer conventionally uses E0 [1]. Both values are adopted by IC705Scope.
+The radio is addressed on CI-V by a single byte. The default address of the IC-705 is A4 in hexadecimal, and a controlling computer conventionally uses E0 [1]. Both values are adopted by WaveDeck.
 
 ### 2.2 Spectrum and waterfall displays
 
@@ -42,23 +46,23 @@ A spectrum display presents the power of a signal as a function of frequency. In
 
 Power is displayed on a logarithmic scale because signals of interest commonly differ by many orders of magnitude. A difference of 10 dB corresponds to a power ratio of ten, and a difference of 20 dB to a ratio of one hundred. The reference level of a spectrum display fixes the power that is drawn at the top of the vertical axis. Raising the reference level brings strong signals back within the display, whereas lowering it reveals detail close to the noise floor.
 
-In the IC-705 the transform, the windowing and the logarithmic scaling are all performed inside the radio. Each completed sweep is reduced to 475 points, and each point is reported as an amplitude between 0 and 160 [3]. These values are therefore already logarithmic and already scaled, and no further transform is performed by IC705Scope.
+In the IC-705 the transform, the windowing and the logarithmic scaling are all performed inside the radio. Each completed sweep is reduced to 475 points, and each point is reported as an amplitude between 0 and 160 [3]. These values are therefore already logarithmic and already scaled, and no further transform is performed by WaveDeck.
 
 A waterfall is a time and frequency representation built from successive sweeps. Each new sweep is drawn as one row of coloured pixels, the colour of each pixel encoding the amplitude at that frequency, and earlier rows are moved downward. A continuous carrier thus appears as a vertical line, a keyed Morse signal as a dotted line, and a single sideband voice signal as an irregular band whose width matches the occupied bandwidth. Intermittent signals that would be missed on an instantaneous spectrum are retained on a waterfall for as long as their rows remain on screen.
 
-The mapping from amplitude to colour largely determines how useful a waterfall is. In IC705Scope the mapping is governed by two parameters. The floor is a fraction of full scale below which every amplitude is drawn black, so that the noise floor can be suppressed. The range is the fraction of full scale over which the colour table is spread, and a smaller range therefore produces greater contrast. If an amplitude is denoted by *a*, the maximum amplitude by *A*, the floor by *f*, the range by *r* and the number of colours in the table by *N*, the colour index is computed as (*a* minus *fA*) multiplied by (*N* minus 1) and divided by *rA*, and the result is limited to the interval from 0 to *N* minus 1. Four colour tables are provided, namely Classic, Heat, Ocean and Grey.
+The mapping from amplitude to colour largely determines how useful a waterfall is. In WaveDeck the mapping is governed by two parameters. The floor is a fraction of full scale below which every amplitude is drawn black, so that the noise floor can be suppressed. The range is the fraction of full scale over which the colour table is spread, and a smaller range therefore produces greater contrast. If an amplitude is denoted by *a*, the maximum amplitude by *A*, the floor by *f*, the range by *r* and the number of colours in the table by *N*, the colour index is computed as (*a* minus *fA*) multiplied by (*N* minus 1) and divided by *rA*, and the result is limited to the interval from 0 to *N* minus 1. Four colour tables are provided, namely Classic, Heat, Ocean and Grey.
 
 ### 2.3 Signal strength and the S-meter
 
 Received signal strength is conventionally reported in S-units. The calibration in common use is that of IARU Region 1 Technical Recommendation R.1, agreed in 1981 [6]. Under that recommendation S9 on the HF bands corresponds to a receiver input of minus 73 dBm, which is 50 microvolts across 50 ohms, and each S-unit corresponds to 6 dB. Signals stronger than S9 are reported as decibels above S9, so that minus 63 dBm is reported as S9 plus 10 dB. On the VHF and UHF bands S9 is defined as minus 93 dBm [6][7].
 
-The IC-705 reports its meter reading over CI-V as a number between 0 and 255 rather than in decibels. The relation between that number and S-units is not linear and is not stated in the reference guide. In IC705Scope the reading is converted by piecewise linear interpolation between calibration points taken from wfview [3]. A raw value of 0 is treated as S0, 120 as S9 and 241 as S9 plus 60 dB, with intermediate points at S1, S3, S5 and S7. The resulting labels should be regarded as indicative, since the accuracy of any S-meter is limited by the calibration of the receiver concerned.
+The IC-705 reports its meter reading over CI-V as a number between 0 and 255 rather than in decibels. The relation between that number and S-units is not linear and is not stated in the reference guide. In WaveDeck the reading is converted by piecewise linear interpolation between calibration points taken from wfview [3]. A raw value of 0 is treated as S0, 120 as S9 and 241 as S9 plus 60 dB, with intermediate points at S1, S3, S5 and S7. The resulting labels should be regarded as indicative, since the accuracy of any S-meter is limited by the calibration of the receiver concerned.
 
 ### 2.4 Packet audio and jitter
 
 Audio is carried from the radio as a sequence of UDP datagrams. UDP provides neither delivery guarantees nor ordering [8], and on a wireless network the interval between successive packets varies considerably even when none is lost. That variation is known as jitter. If each packet were played the moment it arrived, gaps would be heard whenever a packet was delayed.
 
-The usual remedy is a jitter buffer, in which a short reserve of audio is accumulated before playback begins and is drawn down while late packets are awaited. The concept is described in connection with the Real-time Transport Protocol, where interarrival jitter is defined and its estimation is specified [9]. A longer buffer tolerates more jitter but adds latency. In IC705Scope playback is started once 0.15 s of audio has been accumulated. If more than 0.5 s is queued, as can occur after a network stall, newly arriving audio is discarded until the backlog has been reduced, so that the reproduced audio remains close to real time.
+The usual remedy is a jitter buffer, in which a short reserve of audio is accumulated before playback begins and is drawn down while late packets are awaited. The concept is described in connection with the Real-time Transport Protocol, where interarrival jitter is defined and its estimation is specified [9]. A longer buffer tolerates more jitter but adds latency. In WaveDeck playback is started once 0.15 s of audio has been accumulated. If more than 0.5 s is queued, as can occur after a network stall, newly arriving audio is discarded until the backlog has been reduced, so that the reproduced audio remains close to real time.
 
 Received audio is requested from the radio as signed 16-bit linear PCM at a sampling rate of 8 kHz in a single channel. By the Nyquist criterion that rate represents audio up to 4 kHz, which is adequate for single sideband speech and for Morse. The data rate of 128 kbit/s is modest enough to be sustained over a weak wireless link. The sampling rate can be raised to 16 kHz in the source code if higher fidelity is wanted.
 
@@ -88,9 +92,9 @@ Levels such as AF gain, RF gain, squelch and RF power occupy the range 0 to 255 
 
 ### 3.3 Commands used by the application
 
-The commands used by IC705Scope are listed in Table 1. The command codes are taken from the CI-V reference guide [1] and were cross-checked against wfview [3].
+The commands used by WaveDeck are listed in Table 1. The command codes are taken from the CI-V reference guide [1] and were cross-checked against wfview [3].
 
-*Table 1. CI-V commands used by IC705Scope.*
+*Table 1. CI-V commands used by WaveDeck.*
 
 | Command | Subcommand | Purpose |
 |---|---|---|
@@ -153,7 +157,7 @@ The scope span is set in centre mode as a half-span in hertz, encoded as one byt
 
 The commands used by the application form only part of the command set of the IC-705, which is summarised in Table 2. The groups are distinguished by the first byte of the command, and within most groups a second byte selects a particular item. Together the CI-V reference guide [1] and the IC-705 definition file of wfview [3] describe about 140 commands. The simplest read or set a single value, such as the frequency through 03 and 05. The larger groups behave as tables, so that 14 holds nineteen continuously variable levels, 15 holds ten meters, 16 holds nineteen switched functions, and 27 holds sixteen scope settings together with the waveform data. The group 1A is the most varied. It gives access to memory contents, band stacking registers and filter widths, and its subcommand 05 reaches almost every item of the set mode menu by number, which is the means by which the MOD input is set to WLAN. Commands 00 and 01 are sent by the radio without a request whenever the frequency or mode changes, and FB and FA confirm or refuse a setting. Commands for D-STAR and GPS data are not included in the table.
 
-*Table 2. Groups of CI-V commands of the IC-705, with those used by IC705Scope marked.*
+*Table 2. Groups of CI-V commands of the IC-705, with those used by WaveDeck marked.*
 
 | Command bytes | Group | Contents | Used |
 |---|---|---|---|
@@ -178,9 +182,9 @@ The commands used by the application form only part of the command set of the IC
 
 ### 4.1 Overview and provenance
 
-When the IC-705 is controlled over a network, CI-V frames are not sent as bare datagrams. They are carried inside a session protocol developed by Icom for its RS-BA1 remote control software. No specification of that protocol has been published by Icom. Its structure has been determined by independent developers, and two open-source implementations are of particular relevance. The wfview project, written in C++, implements the protocol for a range of Icom transceivers [3]. The kappanhang client, written in Go, implements it for the IC-705 and opens a virtual serial port and audio channels on Linux [4]. The packet layouts, field offsets and connection sequence used in IC705Scope were checked against wfview version 2.22, principally the files include/packettypes.h, src/radio/icomudpbase.cpp, src/radio/icomudphandler.cpp, src/radio/icomudpcivdata.cpp and src/radio/icomudpaudio.cpp [3].
+When the IC-705 is controlled over a network, CI-V frames are not sent as bare datagrams. They are carried inside a session protocol developed by Icom for its RS-BA1 remote control software. No specification of that protocol has been published by Icom. Its structure has been determined by independent developers, and two open-source implementations are of particular relevance. The wfview project, written in C++, implements the protocol for a range of Icom transceivers [3]. The kappanhang client, written in Go, implements it for the IC-705 and opens a virtual serial port and audio channels on Linux [4]. The packet layouts, field offsets and connection sequence used in WaveDeck were checked against wfview version 2.22, principally the files include/packettypes.h, src/radio/icomudpbase.cpp, src/radio/icomudphandler.cpp, src/radio/icomudpcivdata.cpp and src/radio/icomudpaudio.cpp [3].
 
-The purpose of kappanhang differs from that of IC705Scope. No display is provided by it, and it acts instead as a bridge between the radio and other software. A virtual sound card is created through PulseAudio, a built-in rigctld server allows the radio to be controlled by Hamlib clients such as WSJT-X, and the CI-V stream is offered both as a virtual serial port and on TCP port 4531 [4]. Besides the IC-705, the IC-9700, the IC-7610 and the IC-785x are reported as compatible, as is the RS-BA1 server software run on a computer [4]. IC705Scope, by contrast, is a self-contained application in which the spectrum display, the controls and the audio are combined, and no further software is required on the iPad or the Mac.
+The purpose of kappanhang differs from that of WaveDeck. No display is provided by it, and it acts instead as a bridge between the radio and other software. A virtual sound card is created through PulseAudio, a built-in rigctld server allows the radio to be controlled by Hamlib clients such as WSJT-X, and the CI-V stream is offered both as a virtual serial port and on TCP port 4531 [4]. Besides the IC-705, the IC-9700, the IC-7610 and the IC-785x are reported as compatible, as is the RS-BA1 server software run on a computer [4]. WaveDeck, by contrast, is a self-contained application in which the spectrum display, the controls and the audio are combined, and no further software is required on the iPad or the Mac.
 
 The description given here is therefore a description of observed behaviour. It is believed to be accurate for the firmware tested, but it carries no authority from the manufacturer and may change with future firmware.
 
@@ -210,7 +214,7 @@ The packet types are 00 for data and idle packets, 01 for retransmission request
 
 *Figure 5. The common header and the packet types.*
 
-Each stream is identified by a 32-bit number chosen by its originator. In IC705Scope the identifier is formed, as in wfview, from the local port number and the low bytes of the local IP address. The identifier of the radio is learned from its first reply and is placed in the receiving identifier field of every subsequent packet.
+Each stream is identified by a 32-bit number chosen by its originator. In WaveDeck the identifier is formed, as in wfview, from the local port number and the low bytes of the local IP address. The identifier of the radio is learned from its first reply and is placed in the receiving identifier field of every subsequent packet.
 
 ### 4.3 Establishment of a stream
 
@@ -224,9 +228,9 @@ Sequence numbers begin at 1 and increase by one for each tracked packet. Gaps in
 
 The radio applies the same mechanism to packets sent by the client. The most recent 500 tracked packets are therefore retained by the client so that any of them can be sent again on request. Both mechanisms are illustrated in Figure 6.
 
-Somewhat different timing is used by kappanhang. Pings are sent by it every 3 s, a session is abandoned when no reply to a ping has been received within 3 s, received audio is held in a buffer of 100 ms, and an audio stream that has been silent for 5 s is treated as failed [4]. The radio itself is reported by the same source to send pings every 100 ms. The values used by IC705Scope follow wfview [3], and both sets of values are evidently accepted by the radio.
+Somewhat different timing is used by kappanhang. Pings are sent by it every 3 s, a session is abandoned when no reply to a ping has been received within 3 s, received audio is held in a buffer of 100 ms, and an audio stream that has been silent for 5 s is treated as failed [4]. The radio itself is reported by the same source to send pings every 100 ms. The values used by WaveDeck follow wfview [3], and both sets of values are evidently accepted by the radio.
 
-A distinction is drawn in kappanhang between retransmission requests and lost packets, and that distinction is useful when the quality of a link is judged [4]. Retransmission requests show that packets were delayed or dropped by the wireless link but were then recovered, so that no effect is heard. Lost packets are those for which every request failed, and they are heard as gaps in the audio or seen as missing replies to CI-V commands. A steady count of retransmission requests is therefore no cause for concern, provided that losses remain at zero. The number of retransmissions requested by the radio is counted by each stream of IC705Scope for that purpose.
+A distinction is drawn in kappanhang between retransmission requests and lost packets, and that distinction is useful when the quality of a link is judged [4]. Retransmission requests show that packets were delayed or dropped by the wireless link but were then recovered, so that no effect is heard. Lost packets are those for which every request failed, and they are heard as gaps in the audio or seen as missing replies to CI-V commands. A steady count of retransmission requests is therefore no cause for concern, provided that losses remain at zero. The number of retransmissions requested by the radio is counted by each stream of WaveDeck for that purpose.
 
 ![Figure 6](figures/fig05-keepalive.png)
 
@@ -236,7 +240,7 @@ A distinction is drawn in kappanhang between retransmission requests and lost pa
 
 Once the control stream has been established, a login packet of 128 bytes is sent. After the common header it carries an inner header holding the payload length in big-endian form, a request and reply flag, a request type, an inner sequence number, a random 16-bit request identifier and a token field. The user name and password follow at offsets 40 and 50 in hexadecimal, each sixteen bytes long, and a client name, which is displayed on the radio, follows at offset 60. The inner sequence number is started at 30 in hexadecimal, as in wfview [3].
 
-The user name and password are not sent in clear. Each character is replaced through a fixed substitution table of ninety-five entries, the index into the table being the character code plus its position in the string, less thirty-two, and wrapped where it would exceed the printable range. The table used by IC705Scope is taken from kappanhang under the MIT License [4], where the algorithm is credited to W6EL, and the same table appears in wfview [3]. The string "abc", for example, is sent as the bytes 38 2E 40. It should be understood that this transformation is an obfuscation and not encryption. The table is public, the transformation is reversible, and anyone able to capture packets on the wireless network could recover the credentials. The radio should therefore be operated only on a network that is trusted, and a password not used for any other purpose should be chosen.
+The user name and password are not sent in clear. Each character is replaced through a fixed substitution table of ninety-five entries, the index into the table being the character code plus its position in the string, less thirty-two, and wrapped where it would exceed the printable range. The table used by WaveDeck is taken from kappanhang under the MIT License [4], where the algorithm is credited to W6EL, and the same table appears in wfview [3]. The string "abc", for example, is sent as the bytes 38 2E 40. It should be understood that this transformation is an obfuscation and not encryption. The table is public, the transformation is reversible, and anyone able to capture packets on the wireless network could recover the credentials. The radio should therefore be operated only on a network that is trusted, and a password not used for any other purpose should be chosen.
 
 The radio answers with a login reply of 96 bytes. The request identifier in the reply must match that of the login, and replies to earlier attempts are ignored. An error field holding FEFFFFFF in hexadecimal indicates that the credentials were refused. Otherwise a 32-bit token issued by the radio is found in the reply and is used in all later control packets.
 
@@ -250,7 +254,7 @@ The radio then sends a capabilities packet. It consists of a header of 66 bytes 
 
 Connection information packets of 144 bytes are exchanged next. The radio uses them to report whether it is already in use by another client. When the radio is reported to be free, or after 2 s if no report arrives, the client sends a connection information packet of its own as a stream request. That packet carries the encoded user name, flags enabling receive and transmit audio, the codec and sampling rate for each direction, the local ports on which the client will listen for CI-V and audio, and a transmit buffer length in milliseconds. The local ports are chosen at random for each session, from 50100 to 54999 for CI-V and from 55000 to 59999 for audio, so that stale packets addressed to a previous session are not mistaken for current traffic.
 
-The radio replies with a status packet of 80 bytes, in which the CI-V port and audio port of the radio are given in big-endian form at offsets 42 and 46 in hexadecimal. The client then establishes the CI-V and audio streams to those ports by the procedure of Section 4.3. The complete exchange is summarised in Figure 7. The numbers attached to the packets in that figure are of two kinds. The values 03, 04 and 06 on the handshake packets are packet types, since those packets consist of the header alone and are distinguished only by their type. The values written with the prefix 0x are lengths in bytes, so that 0x80 denotes the login packet of 128 bytes and 0x60 its reply of 96 bytes. All of the longer control packets carry the type 00 for data, and both wfview and IC705Scope therefore recognise them by their length. The final exchange carries no number because it stands for the whole handshake repeated on the CI-V and audio ports. Pings, idle packets and retransmission requests are omitted from the figure for clarity.
+The radio replies with a status packet of 80 bytes, in which the CI-V port and audio port of the radio are given in big-endian form at offsets 42 and 46 in hexadecimal. The client then establishes the CI-V and audio streams to those ports by the procedure of Section 4.3. The complete exchange is summarised in Figure 7. The numbers attached to the packets in that figure are of two kinds. The values 03, 04 and 06 on the handshake packets are packet types, since those packets consist of the header alone and are distinguished only by their type. The values written with the prefix 0x are lengths in bytes, so that 0x80 denotes the login packet of 128 bytes and 0x60 its reply of 96 bytes. All of the longer control packets carry the type 00 for data, and both wfview and WaveDeck therefore recognise them by their length. The final exchange carries no number because it stands for the whole handshake repeated on the CI-V and audio ports. Pings, idle packets and retransmission requests are omitted from the figure for clarity.
 
 ![Figure 7](figures/fig03-sequence.png)
 
@@ -264,7 +268,7 @@ It was found during development that the radio ends the session after a few seco
 
 ### 4.8 The audio stream
 
-Audio packets consist of a header of twenty-four bytes followed by samples. An identifier is held at offset 10, a big-endian sequence number at offset 12 and a big-endian length at offset 16 [3]. The identifier takes the value 0080, except that 9781 is used when the length of the audio data is A0 in hexadecimal, as in wfview. The codec values recognised are 01 for mu-law, 02 for unsigned 8-bit PCM and 04 for signed 16-bit little-endian PCM [3]. IC705Scope requests codec 04 in both directions. Transmitted audio is divided into blocks of 320 bytes, each of which holds 20 ms of audio at 8 kHz.
+Audio packets consist of a header of twenty-four bytes followed by samples. An identifier is held at offset 10, a big-endian sequence number at offset 12 and a big-endian length at offset 16 [3]. The identifier takes the value 0080, except that 9781 is used when the length of the audio data is A0 in hexadecimal, as in wfview. The codec values recognised are 01 for mu-law, 02 for unsigned 8-bit PCM and 04 for signed 16-bit little-endian PCM [3]. WaveDeck requests codec 04 in both directions. Transmitted audio is divided into blocks of 320 bytes, each of which holds 20 ms of audio at 8 kHz.
 
 ---
 
@@ -274,7 +278,7 @@ Audio packets consist of a header of twenty-four bytes followed by samples. An i
 
 The software is divided into four layers, each of which depends only on the layer immediately below it. The arrangement is summarised in Table 4.
 
-*Table 4. Layers of IC705Scope, from the screen downward.*
+*Table 4. Layers of WaveDeck, from the screen downward.*
 
 | Layer | Folder | Responsibility | Interface offered upward |
 |---|---|---|---|
@@ -289,7 +293,7 @@ The transport layer conveys CI-V bytes and audio samples between the radio and t
 
 *Figure 8. The four layers of the software and the interfaces between them.*
 
-The layers share a single build target, so that the source can be placed unchanged into a Swift Playgrounds project. Their boundaries are therefore enforced by a script, scripts/check-layers.sh, which reports any file that refers to any layer other than the one directly beneath it. The one deliberate exception is the file GUI/RadioStore.swift, in which the network link is created and handed to the radio controller. A link of another kind, such as Bluetooth or USB, could be substituted at that point without changes elsewhere, and a different Icom radio could be supported by the addition of a new radio profile.
+The layers share a single build target, so that the source can be placed unchanged into a Swift Playgrounds project. Their boundaries are therefore enforced by a script, app/scripts/check-layers.sh, which reports any file that refers to any layer other than the one directly beneath it. The one deliberate exception is the file GUI/RadioStore.swift, in which the network link is created and handed to the radio controller. A link of another kind, such as Bluetooth or USB, could be substituted at that point without changes elsewhere, and a different Icom radio could be supported by the addition of a new radio profile.
 
 ### 5.2 Concurrency
 
@@ -319,25 +323,28 @@ The application is written entirely in Swift, with the interface in SwiftUI, and
 
 ### 6.1 Obtaining the source from GitHub
 
-The source of IC705Scope is distributed through the GitHub repository [github.com/phwl/icomapp](https://github.com/phwl/icomapp), on the branch named main, and the project is held in a folder named IC705Scope at the top level of that repository. A copy can be obtained without any Git tools. The repository page is opened in a web browser, the Code button is pressed and Download ZIP is chosen, after which the downloaded archive is expanded by opening it in the Finder. A clone may be made instead with Git, or with the command Clone Git Repository in the Source Control menu of Xcode, into which the address of the repository is pasted. A clone has the advantage that later revisions can be fetched with a single pull. In either case the project file is found at IC705Scope/IC705Scope.xcodeproj within the copy, and the build proceeds as described in Section 6.3. The whole procedure is summarised in Figure 10. The contents of the repository are listed in Table 5. The Swift source is divided into one folder for each layer described in Section 5, so that the code of each layer can be found and changed in one place.
+The source of WaveDeck is distributed through the GitHub repository [github.com/phwl/wavedeck](https://github.com/phwl/wavedeck), on the branch named main. The application is held in the folder named app, and the documentation in the folder named doc, both at the top level of that repository. A copy can be obtained without any Git tools. The repository page is opened in a web browser, the Code button is pressed and Download ZIP is chosen, after which the downloaded archive is expanded by opening it in the Finder. A clone may be made instead with Git, or with the command Clone Git Repository in the Source Control menu of Xcode, into which the address of the repository is pasted. A clone has the advantage that later revisions can be fetched with a single pull. In either case the project file is found at app/WaveDeck.xcodeproj within the copy, and the build proceeds as described in Section 6.3. The whole procedure is summarised in Figure 10. The contents of the repository are listed in Table 5. The Swift source is divided into one folder for each layer described in Section 5, so that the code of each layer can be found and changed in one place.
 
-*Table 5. Contents of the repository, within the folder IC705Scope.*
+WaveDeck is distributed under the MIT License, the same licence as kappanhang [4]. The software may therefore be used, copied, modified and redistributed freely, provided that the copyright notice and the licence text are retained, and it is supplied without warranty of any kind. The licence text is held in the file LICENSE at the top level of the repository, and the licence of the material taken from kappanhang is held in the folder LICENSES.
+
+*Table 5. Contents of the repository, with paths given from its top level.*
 
 | Path | Contents |
 |---|---|
-| IC705Scope/App | Entry point of the application |
-| IC705Scope/Transport | RS-BA1 network protocol over UDP |
-| IC705Scope/CIV | CI-V codec |
-| IC705Scope/Radio | Radio control and the model of the state of the radio |
-| IC705Scope/GUI | SwiftUI views, audio playback and capture, keyboard map |
-| IC705Scope.xcodeproj | Xcode project with a single multiplatform target |
-| Info.plist | Texts of the permission requests |
-| IC705ScopeTests | Unit tests, 32 in all |
+| app/WaveDeck/App | Entry point of the application |
+| app/WaveDeck/Transport | RS-BA1 network protocol over UDP |
+| app/WaveDeck/CIV | CI-V codec |
+| app/WaveDeck/Radio | Radio control and the model of the state of the radio |
+| app/WaveDeck/GUI | SwiftUI views, audio playback and capture, keyboard map |
+| app/WaveDeck.xcodeproj | Xcode project with a single multiplatform target |
+| app/Info.plist | Texts of the permission requests |
+| app/WaveDeckTests | Unit tests, 32 in all |
 | README.md | Overview, quick start and acknowledgements |
 | doc/MANUAL.md | This manual |
-| doc/IC705Scope-overview.pptx | Overview presentation |
+| doc/WaveDeck-overview.pptx | Overview presentation |
 | doc/figures | Figures as images and as editable drawings, with the scripts that draw them |
-| scripts | Checks of layer boundaries and bracket balance |
+| app/scripts | Checks of layer boundaries and bracket balance |
+| LICENSE | Licence of WaveDeck, the MIT License |
 | LICENSES | Licence texts of third-party material |
 
 ![Figure 10](figures/fig12-install.png)
@@ -348,7 +355,7 @@ The source of IC705Scope is distributed through the GitHub repository [github.co
 
 The wireless interface of the IC-705 is configured from the menu MENU, SET, WLAN Set. The radio may either be joined to an existing wireless network or be operated as an access point to which the iPad or Mac is joined directly. Under WLAN Set, Remote Settings, the Network Control function must be enabled and a Network User1 ID and password must be set [4]. The ports should be left at their defaults of 50001, 50002 and 50003. The CI-V address, found under SET, Connectors, CI-V, should be left at its default of A4. The Internet Access Line, also found under Remote Settings, should be left at its default of FTTH [4]. Under SET, Connectors, MOD Input, the settings DATA OFF MOD and DATA MOD select the source of transmit audio in voice and data modes respectively. Each may be set to MIC, USB, MIC and USB together, or WLAN [1], and audio sent from the application is used only when the relevant setting is WLAN [3][4]. These settings are read by the application after connection, and a warning is displayed in the transmit panel when either differs from WLAN. A button beside the warning sets both to WLAN through CI-V. The IP address of the radio should be noted.
 
-Only one network client can be served by the radio at a time. Any other client, such as wfview, RS-BA1 or a similar application, must therefore be closed before IC705Scope is connected.
+Only one network client can be served by the radio at a time. Any other client, such as wfview, RS-BA1 or a similar application, must therefore be closed before WaveDeck is connected.
 
 When the radio is operated as an access point, its address is fixed at 192.168.59.1 and cannot be changed [11]. The iPad or Mac must then hold an address in the range 192.168.59.2 to 192.168.59.254 with the subnet mask 255.255.255.0. If the device is found to hold a self-assigned address beginning 169.254, an address in that range is entered manually in the Wi-Fi settings of the device, with 192.168.59.1 given as the router. The connection type and the Network Control setting take effect only after the radio has been restarted. The settings required on the radio are summarised in Figure 11.
 
@@ -358,11 +365,11 @@ When the radio is operated as an access point, its address is fixed at 192.168.5
 
 ### 6.3 Building with Xcode
 
-The project file IC705Scope.xcodeproj is opened in Xcode 16 or later. A development team is selected under Signing and Capabilities for the IC705Scope target, and the bundle identifier is changed if Xcode requests it. A free Apple account is sufficient for installation on devices owned by the developer. The application can be run on an iPad with iPadOS 17 or later, in the iPad simulator, or natively on a Mac with macOS 14 or later. The macOS build runs in the application sandbox, with outgoing and incoming network connections and audio input enabled through build settings.
+The project file app/WaveDeck.xcodeproj is opened in Xcode 16 or later. A development team is selected under Signing and Capabilities for the WaveDeck target, and the bundle identifier is changed if Xcode requests it. A free Apple account is sufficient for installation on devices owned by the developer. The application can be run on an iPad with iPadOS 17 or later, in the iPad simulator, or natively on a Mac with macOS 14 or later. The macOS build runs in the application sandbox, with outgoing and incoming network connections and audio input enabled through build settings.
 
 ### 6.4 Building with Swift Playgrounds
 
-The source is also suitable for Swift Playgrounds on the iPad or the Mac. A new App project is created, the template files ContentView.swift and MyApp.swift are deleted, and every Swift file from the folders App, Transport, CIV, Radio and GUI is added. The capabilities Local Network and Microphone are added under App Settings, together with Network Connections when the playground is run on a Mac. The Info.plist file, the Xcode project, the tests and the scripts are needed only for Xcode and are ignored by Swift Playgrounds.
+The source is also suitable for Swift Playgrounds on the iPad or the Mac. A new App project is created, the template files ContentView.swift and MyApp.swift are deleted, and every Swift file from the folders App, Transport, CIV, Radio and GUI within app/WaveDeck is added. The capabilities Local Network and Microphone are added under App Settings, together with Network Connections when the playground is run on a Mac. The Info.plist file, the Xcode project, the tests and the scripts are needed only for Xcode and are ignored by Swift Playgrounds.
 
 ### 6.5 Permissions
 
@@ -496,9 +503,9 @@ The commands for tuning, RIT offset, reference level and volume are repeated whi
 
 ## 8. Testing and verification
 
-A unit test target, IC705ScopeTests, is included and is run in Xcode with the Test command of the Product menu. No radio is needed. The tests examine the CI-V codec, including the encoding of frequencies, levels and scope settings and the decoding of replies. They examine the packet builders and parsers of the transport layer, using packets captured from a real IC-705 where possible, and they examine the encoding of passwords against known values. Further tests cover the snapping of frequencies to the tuning step, the conversion of meter readings, the choice of axis labels and the handling of key assignments.
+A unit test target, WaveDeckTests, is included and is run in Xcode with the Test command of the Product menu. No radio is needed. The tests examine the CI-V codec, including the encoding of frequencies, levels and scope settings and the decoding of replies. They examine the packet builders and parsers of the transport layer, using packets captured from a real IC-705 where possible, and they examine the encoding of passwords against known values. Further tests cover the snapping of frequencies to the tuning step, the conversion of meter readings, the choice of axis labels and the handling of key assignments.
 
-Two scripts allow the source to be checked without Xcode. The script scripts/check-brackets.py reports unbalanced brackets in any Swift file, and the script scripts/check-layers.sh reports any violation of the layer boundaries described in Section 5.1.
+Two scripts allow the source to be checked without Xcode. The script app/scripts/check-brackets.py reports unbalanced brackets in any Swift file, and the script app/scripts/check-layers.sh reports any violation of the layer boundaries described in Section 5.1.
 
 For diagnosis of connection problems, every packet other than keepalives and audio can be written to the console by setting the property logPackets of IcomNetworkLink.Settings to true. CI-V frames that are not recognised by the codec are passed to the handler onOtherFrame of the radio controller, where they can be printed for study.
 
@@ -522,7 +529,22 @@ If the application stops responding, it can be paused from the debug bar in Xcod
 
 The network protocol has been reconstructed from open-source implementations rather than from a specification, and it may be altered by future firmware from Icom. The S-meter calibration is approximate, as discussed in Section 2.3. Audio is limited by default to a bandwidth of 4 kHz. The interface has been designed for the screen of an iPad or a Mac, and the iPhone is not supported. Control of the second VFO, split operation and the memory channels of the radio has not yet been implemented and is planned for a later version. The obfuscation of credentials described in Section 4.5 offers no protection against an observer on the same wireless network, and that weakness is inherent in the protocol rather than in the application. The NMEA data stream of the internal GPS receiver is not carried by the network protocol and is therefore unavailable to the application [4].
 
-Interfaces for other software, of the kind provided by kappanhang, could usefully be added in the Mac version. A rigctld server would allow logging and digital-mode programs such as WSJT-X to share control of the radio through Hamlib, and the received audio could be offered to such programs as an audio device. Support for the IC-9700 and the IC-7610, which use the same network protocol, would require chiefly a new radio profile and the corresponding CI-V address.
+Interfaces for other software, of the kind provided by kappanhang, could usefully be added in the Mac version. A rigctld server would allow logging and digital-mode programs such as WSJT-X to share control of the radio through Hamlib, and the received audio could be offered to such programs as an audio device. Support for the other radios listed in Section 1 is the most substantial extension in prospect. The network layer described in Section 4 is common to every Icom radio in which the RS-BA1 server is built, and it would be expected to serve those radios without change [3][4]. The CI-V layer is a different matter, and the differences that would have to be accommodated are summarised in Table 8. They would be gathered into one profile for each radio, held in the type RigProfile, and the profile would be chosen when the session is established, from the name and CI-V address that the radio reports in its capabilities packet.
+
+*Table 8. Differences to be accommodated for each further radio.*
+
+| Item | Difference from the IC-705 |
+|---|---|
+| CI-V address | A different default for each model, for example 98 for the IC-7610 and A2 for the IC-9700 in hexadecimal [3]. The address is also reported in the capabilities packet and could be read from there. |
+| Menu commands | The commands of group 1A 05 address numbered menu items, and the numbering differs between models. The command used by the IC-705 to select WLAN audio would alter an unrelated setting on another radio, so such commands must be confined to the profile for which they were written. |
+| Scope data | The number of points in each sweep differs, the IC-7610 and IC-7851 dividing each sweep into several parts. Radios with two receivers report the main and sub scopes separately, and the span presets and amplitude range differ. |
+| Frequency field | Frequencies of 10 GHz and above on the IC-905 require a field of six bytes rather than five. |
+| Bands, modes and levels | The bands, the modes, the steps of attenuator and preamplifier, the filters, the range of output power and the calibration of the meter all differ. |
+| Dual receivers | The IC-7610, IC-7851 and IC-9700 have main and sub receivers. The commands used at present act on the selected receiver, and full support would require the variants of the commands that carry a receiver selector. |
+| Server on a computer | A computer running the RS-BA1 server may report several radios in one capabilities packet, whereas a single radio is assumed at present. |
+| Older models | The IC-7800 and IC-7700 may not provide scope data over CI-V, in which case control and audio alone would be offered. |
+
+Each profile would be written from the CI-V reference guide of the radio concerned, with the rig files of wfview used only as a cross-check, since those files are distributed under the GNU General Public License. Each profile would finally have to be tested by an owner of the radio, with console logs supplied in the way that the support for the IC-705 was developed. The IC-7610 and the IC-9700 would be the natural first candidates, being common and well documented.
 
 ---
 
@@ -531,6 +553,8 @@ Interfaces for other software, of the kind provided by kappanhang, could usefull
 The application, its unit tests, the README, this manual, its figures and the accompanying presentation were written by Claude, the AI model developed by Anthropic, working as Claude Opus 5.5 at the direction of the author. The author set the requirements and chose among the options that were proposed. The author also built every version in Xcode, tested it on an IC-705, and returned the console logs, stack traces and screenshots from which faults were diagnosed. The wfview source and the presentation template were likewise supplied by the author. Claude had no Swift compiler and no access to the radio, so its own checks were confined to Python models of the arithmetic, the scripts described in Section 8, and comparison with the open-source implementations [3][4]. Every build and every test on the air was therefore carried out by the author.
 
 The work took place on a single day, 13 December 2026, from the first request at about 9.55 am to the completion of the documentation at about 9.25 pm, Sydney time. The first source files were written at about midday. The login and connection faults were removed during the afternoon, and transmission was working by about 7.35 pm, after an investigation that showed the fault to lie partly in a setting of the radio. The receiver functions, duplex operation, access point mode and the documentation followed in the evening. The elapsed time of about eleven and a half hours includes the building and testing carried out by the author and the intervals between requests, and so it overstates the time spent writing the code.
+
+Questions, corrections and reports of faults may be sent to Philip VK2APL at vk2apl.philip@gmail.com.
 
 ## References
 
@@ -555,3 +579,9 @@ The work took place on a single day, 13 December 2026, from the first request at
 [10] Apple Inc., *TN3179, Understanding local network privacy*, Technical Note. Available at developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy.
 
 [11] Icom America Inc., *Connecting the IC-705 to the RS-BA1 Software Using WiFi*, Knowledge Base article. Icom America, 2021. Available from icomamericasupport.zendesk.com.
+
+[12] Icom Inc., *RS-BA1 Version 2 Preparations*, IP remote control software. Osaka, Japan, Icom Inc., 2023.
+
+[13] Icom Inc., *IC-7760 HF/50 MHz Transceiver*, product brochure. Osaka, Japan, Icom Inc., 2024.
+
+[14] Icom Inc., *IC-905 Basic Manual*, VHF/UHF/SHF all mode transceiver. Osaka, Japan, Icom Inc., 2023.

@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct IC705ScopeApp: App {
+struct WaveDeckApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView()

@@ -6,7 +6,7 @@ import Foundation
 import Security
 
 enum PasswordStore {
-    private static let service = "IC705Scope.radio-login"
+    private static let service = "WaveDeck.radio-login"
 
     private static func query(host: String, username: String) -> [String: Any] {
         [kSecClass as String: kSecClassGenericPassword,

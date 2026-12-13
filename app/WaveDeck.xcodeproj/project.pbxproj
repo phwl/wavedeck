@@ -12,25 +12,25 @@
 			containerPortal = A70500000000000000000009 /* Project object */;
 			proxyType = 1;
 			remoteGlobalIDString = A70500000000000000000006;
-			remoteInfo = IC705Scope;
+			remoteInfo = WaveDeck;
 		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
-		A70500000000000000000002 /* IC705Scope.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = IC705Scope.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A70500000000000000000002 /* WaveDeck.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = WaveDeck.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A70500000000000000000010 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
-		A70500000000000000000021 /* IC705ScopeTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = IC705ScopeTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A70500000000000000000021 /* WaveDeckTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = WaveDeckTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		A70500000000000000000003 /* IC705Scope */ = {
+		A70500000000000000000003 /* WaveDeck */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			path = IC705Scope;
+			path = WaveDeck;
 			sourceTree = "<group>";
 		};
-		A70500000000000000000022 /* IC705ScopeTests */ = {
+		A70500000000000000000022 /* WaveDeckTests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			path = IC705ScopeTests;
+			path = WaveDeckTests;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -57,8 +57,8 @@
 			isa = PBXGroup;
 			children = (
 				A70500000000000000000010 /* Info.plist */,
-				A70500000000000000000003 /* IC705Scope */,
-				A70500000000000000000022 /* IC705ScopeTests */,
+				A70500000000000000000003 /* WaveDeck */,
+				A70500000000000000000022 /* WaveDeckTests */,
 				A70500000000000000000005 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -66,8 +66,8 @@
 		A70500000000000000000005 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				A70500000000000000000002 /* IC705Scope.app */,
-				A70500000000000000000021 /* IC705ScopeTests.xctest */,
+				A70500000000000000000002 /* WaveDeck.app */,
+				A70500000000000000000021 /* WaveDeckTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -75,9 +75,9 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		A70500000000000000000006 /* IC705Scope */ = {
+		A70500000000000000000006 /* WaveDeck */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = A7050000000000000000000B /* Build configuration list for PBXNativeTarget "IC705Scope" */;
+			buildConfigurationList = A7050000000000000000000B /* Build configuration list for PBXNativeTarget "WaveDeck" */;
 			buildPhases = (
 				A70500000000000000000007 /* Sources */,
 				A70500000000000000000004 /* Frameworks */,
@@ -88,18 +88,18 @@
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
-				A70500000000000000000003 /* IC705Scope */,
+				A70500000000000000000003 /* WaveDeck */,
 			);
-			name = IC705Scope;
+			name = WaveDeck;
 			packageProductDependencies = (
 			);
-			productName = IC705Scope;
-			productReference = A70500000000000000000002 /* IC705Scope.app */;
+			productName = WaveDeck;
+			productReference = A70500000000000000000002 /* WaveDeck.app */;
 			productType = "com.apple.product-type.application";
 		};
-		A70500000000000000000020 /* IC705ScopeTests */ = {
+		A70500000000000000000020 /* WaveDeckTests */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = A70500000000000000000028 /* Build configuration list for PBXNativeTarget "IC705ScopeTests" */;
+			buildConfigurationList = A70500000000000000000028 /* Build configuration list for PBXNativeTarget "WaveDeckTests" */;
 			buildPhases = (
 				A70500000000000000000023 /* Sources */,
 				A70500000000000000000024 /* Frameworks */,
@@ -111,13 +111,13 @@
 				A70500000000000000000027 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
-				A70500000000000000000022 /* IC705ScopeTests */,
+				A70500000000000000000022 /* WaveDeckTests */,
 			);
-			name = IC705ScopeTests;
+			name = WaveDeckTests;
 			packageProductDependencies = (
 			);
-			productName = IC705ScopeTests;
-			productReference = A70500000000000000000021 /* IC705ScopeTests.xctest */;
+			productName = WaveDeckTests;
+			productReference = A70500000000000000000021 /* WaveDeckTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
 /* End PBXNativeTarget section */
@@ -139,7 +139,7 @@
 					};
 				};
 			};
-			buildConfigurationList = A7050000000000000000000A /* Build configuration list for PBXProject "IC705Scope" */;
+			buildConfigurationList = A7050000000000000000000A /* Build configuration list for PBXProject "WaveDeck" */;
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
@@ -153,8 +153,8 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				A70500000000000000000006 /* IC705Scope */,
-				A70500000000000000000020 /* IC705ScopeTests */,
+				A70500000000000000000006 /* WaveDeck */,
+				A70500000000000000000020 /* WaveDeckTests */,
 			);
 		};
 /* End PBXProject section */
@@ -196,7 +196,7 @@
 /* Begin PBXTargetDependency section */
 		A70500000000000000000027 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = A70500000000000000000006 /* IC705Scope */;
+			target = A70500000000000000000006 /* WaveDeck */;
 			targetProxy = A70500000000000000000026 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
@@ -261,7 +261,7 @@
 				ENABLE_RESOURCE_ACCESS_AUDIO_INPUT = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "IC-705 Scope";
+				INFOPLIST_KEY_CFBundleDisplayName = WaveDeck;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
@@ -275,7 +275,7 @@
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				MARKETING_VERSION = 0.1;
-				PRODUCT_BUNDLE_IDENTIFIER = org.example.IC705Scope;
+				PRODUCT_BUNDLE_IDENTIFIER = org.example.WaveDeck;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = auto;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
@@ -300,7 +300,7 @@
 				ENABLE_RESOURCE_ACCESS_AUDIO_INPUT = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "IC-705 Scope";
+				INFOPLIST_KEY_CFBundleDisplayName = WaveDeck;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
@@ -314,7 +314,7 @@
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				MARKETING_VERSION = 0.1;
-				PRODUCT_BUNDLE_IDENTIFIER = org.example.IC705Scope;
+				PRODUCT_BUNDLE_IDENTIFIER = org.example.WaveDeck;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = auto;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
@@ -336,7 +336,7 @@
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				MARKETING_VERSION = 0.1;
-				PRODUCT_BUNDLE_IDENTIFIER = org.example.IC705ScopeTests;
+				PRODUCT_BUNDLE_IDENTIFIER = org.example.WaveDeckTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = auto;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
@@ -344,7 +344,7 @@
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 2;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/IC705Scope.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/IC705Scope";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/WaveDeck.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/WaveDeck";
 			};
 			name = Debug;
 		};
@@ -358,7 +358,7 @@
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				MARKETING_VERSION = 0.1;
-				PRODUCT_BUNDLE_IDENTIFIER = org.example.IC705ScopeTests;
+				PRODUCT_BUNDLE_IDENTIFIER = org.example.WaveDeckTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = auto;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
@@ -366,14 +366,14 @@
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 2;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/IC705Scope.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/IC705Scope";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/WaveDeck.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/WaveDeck";
 			};
 			name = Release;
 		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		A7050000000000000000000A /* Build configuration list for PBXProject "IC705Scope" */ = {
+		A7050000000000000000000A /* Build configuration list for PBXProject "WaveDeck" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				A7050000000000000000000C /* Debug */,
@@ -382,7 +382,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		A7050000000000000000000B /* Build configuration list for PBXNativeTarget "IC705Scope" */ = {
+		A7050000000000000000000B /* Build configuration list for PBXNativeTarget "WaveDeck" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				A7050000000000000000000E /* Debug */,
@@ -391,7 +391,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		A70500000000000000000028 /* Build configuration list for PBXNativeTarget "IC705ScopeTests" */ = {
+		A70500000000000000000028 /* Build configuration list for PBXNativeTarget "WaveDeckTests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				A70500000000000000000029 /* Debug */,

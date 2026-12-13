@@ -2,7 +2,7 @@
 // and parsers. Some packets are taken from real IC-705 console logs.
 
 import XCTest
-@testable import IC705Scope
+@testable import WaveDeck
 
 final class TransportTests: XCTestCase {
 

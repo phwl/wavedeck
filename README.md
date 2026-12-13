@@ -1,13 +1,15 @@
-# IC-705 Scope (iPad)
+# WaveDeck
 
-A SwiftUI app (iPad and Mac) that connects to an Icom IC-705 over Wi-Fi: band scope
+Wi-Fi control and waterfall display for the Icom IC-705, on the iPad and the Mac.
+
+WaveDeck is a SwiftUI app (iPad and Mac) that connects to an Icom IC-705 over Wi-Fi: band scope
 and waterfall, Icom-style tuning, bands, modes, filters, receiver levels, S-meter,
 receive audio, transmit (push to talk with microphone audio), and a keyboard map you
 can customise.
 
-![IC705Scope main window](doc/figures/fig14-interface.png)
+![WaveDeck main window](doc/figures/fig14-interface.png)
 
-The full user and technical manual, with figures, protocol descriptions and references, is in `doc/MANUAL.md`. A short overview deck is in `doc/IC705Scope-overview.pptx`; the figures are editable PowerPoint drawings in `doc/figures/figures.pptx` (source script in `doc/figures/source`).
+The full user and technical manual, with figures, protocol descriptions and references, is in `doc/MANUAL.md`. A short overview deck is in `doc/WaveDeck-overview.pptx`; the figures are editable PowerPoint drawings in `doc/figures/figures.pptx` (source script in `doc/figures/source`).
 
 ## Using it
 
@@ -68,6 +70,21 @@ The full user and technical manual, with figures, protocol descriptions and refe
   slider for volume. It is 8 kHz 16-bit audio, which suits SSB/CW and weak Wi-Fi; set
   `rxSampleRate` in `IcomPacket.AudioOptions` to 16000 for better quality.
 
+## Repository layout
+
+```
+app/                 the application
+  WaveDeck.xcodeproj   Xcode project (one multiplatform target)
+  WaveDeck/            Swift source: App, Transport, CIV, Radio, GUI
+  WaveDeckTests/       unit tests
+  Info.plist           permission texts
+  scripts/             layer and bracket checks
+doc/                 manual, overview deck, figures and their source
+LICENSE              MIT License for WaveDeck
+LICENSES/            third-party licence texts
+README.md
+```
+
 ## Architecture
 
 Four layers. Each uses only the layer directly below it, through one small interface.
@@ -96,10 +113,10 @@ link would be another `RadioLink`; another Icom radio would be another `RigProfi
 Plain value types in `CIV/RadioTypes.swift` (`OperatingMode`, `ScopeMode`) are shared
 vocabulary and may be used by any layer above CIV.
 
-**Quick syntax check:** `python3 scripts/check-brackets.py` finds unbalanced brackets in
+**Quick syntax check:** `python3 app/scripts/check-brackets.py` finds unbalanced brackets in
 any Swift file without needing Xcode.
 
-**Check the boundaries:** `sh scripts/check-layers.sh` reports any file that reaches
+**Check the boundaries:** `sh app/scripts/check-layers.sh` reports any file that reaches
 past the layer below it. The layers share one build target (so the code still drops
 into Swift Playgrounds), so this script is what enforces the rules.
 
@@ -109,6 +126,8 @@ moves incoming data onto the main thread in arrival order. Callbacks that cross
 threads are `@Sendable`, so the code is valid under Swift 6 checking.
 
 ### Files
+
+Paths are relative to `app/WaveDeck`.
 
 **Transport/**
 | File | Contents |
@@ -168,7 +187,7 @@ threads are `@Sendable`, so the code is valid under Swift 6 checking.
 5. `Radio/RigState.swift`: `scope.refDB`.
 6. `Radio/RadioController.swift`: `setScopeRef(_:)`, and `handle(_:)` updates the state.
 7. `GUI/ScopeControlBar.swift`: the Ref stepper.
-8. `IC705ScopeTests/CIVCodecTests.swift`: a test for the bytes.
+8. `app/WaveDeckTests/CIVCodecTests.swift`: a test for the bytes.
 
 **Add a keyboard command:** a case in `KeyCommand` (`GUI/KeyMap.swift`) with a title,
 group and default key, then one line in `ContentView.perform(_:)`.
@@ -227,22 +246,22 @@ The radio's GPS data stream is not carried over the network.
 
 ### Get the code from GitHub
 
-The project lives in the `IC705Scope` folder of [github.com/phwl/icomapp](https://github.com/phwl/icomapp) (branch `main`).
+The project lives in the `app` folder of [github.com/phwl/wavedeck](https://github.com/phwl/wavedeck) (branch `main`).
 
 - **Download:** on the repository page click **Code ▸ Download ZIP**, then double-click the
   zip in Finder.
 - **Or clone** (lets you pull updates later):
   ```
-  git clone https://github.com/phwl/icomapp.git
+  git clone https://github.com/phwl/wavedeck.git
   ```
   or in Xcode use **Source Control ▸ Clone…** and paste the address.
 
-Then open `icomapp/IC705Scope/IC705Scope.xcodeproj` and continue below.
+Then open `wavedeck/app/WaveDeck.xcodeproj` and continue below.
 
 ### Xcode (Mac): iPad, iPad simulator or native Mac app
 
-1. Open `IC705Scope.xcodeproj` in Xcode 16 or later.
-2. Target **IC705Scope** > Signing & Capabilities: choose your team (a free Apple ID
+1. Open `app/WaveDeck.xcodeproj` in Xcode 16 or later.
+2. Target **WaveDeck** > Signing & Capabilities: choose your team (a free Apple ID
    is enough for your own devices; change the bundle ID if Xcode asks).
 3. Pick a run destination:
    - **your iPad** (iPadOS 17+, connected by cable or on the same network), or
@@ -255,10 +274,10 @@ The Mac build runs sandboxed with network access and microphone input enabled
 `ENABLE_RESOURCE_ACCESS_AUDIO_INPUT`). Microphone permission is asked the first time
 you press PTT.
 
-**Tests:** press ⌘U (Product > Test). The `IC705ScopeTests` target checks the codec,
+**Tests:** press ⌘U (Product > Test). The `WaveDeckTests` target checks the codec,
 packet layouts, password encoding, tuning, meters, axis ticks and key bindings, using
 real packets from the radio where possible. It needs no radio. If Xcode says the scheme
-has no tests, use Product > Scheme > Edit Scheme > Test and add `IC705ScopeTests`.
+has no tests, use Product > Scheme > Edit Scheme > Test and add `WaveDeckTests`.
 
 ### Swift Playgrounds (iPad or Mac), no Xcode needed
 
@@ -267,26 +286,51 @@ app playground unchanged.
 
 1. In Swift Playgrounds, create a new **App**.
 2. Delete the template's `ContentView.swift` and `MyApp.swift`.
-3. Add every `.swift` file from the `App`, `Transport`, `CIV`, `Radio` and `GUI` folders
+3. Add every `.swift` file from the `App`, `Transport`, `CIV`, `Radio` and `GUI` folders inside `app/WaveDeck`
    (you can recreate the folders in the sidebar to keep the layers apart).
 4. **App Settings > Capabilities > ＋**: add **Local Network** and **Microphone**. On a
    Mac also add **Network Connections (macOS)**, outgoing and incoming.
 5. Run, and allow local network access when asked.
 
-`Info.plist`, the `.xcodeproj`, `IC705ScopeTests` and `scripts` are only for Xcode;
+`Info.plist`, the `.xcodeproj`, `WaveDeckTests` and `scripts` are only for Xcode;
 Swift Playgrounds ignores them.
 
 ## How it was made
 
-IC705Scope, its tests, this README, the manual, the figures and the overview deck were
+WaveDeck, its tests, this README, the manual, the figures and the overview deck were
 written by **Claude Opus 5.5** (Anthropic) at the author's direction, in one day
 (13 December 2026, about 9.55 am to 9.25 pm Sydney time). The author set the requirements,
 built every version in Xcode and tested it on an IC-705; Claude had no Swift compiler or
 radio, so faults were diagnosed from the console logs and screenshots the author supplied.
 
+## Supported radios
+
+Only the **IC-705** is supported and tested at the moment. Any Icom radio with the built-in
+RS-BA1 network server speaks the same protocol and should work once a radio profile
+(`Radio/RigProfile.swift`: CI-V address, bands, scope width, command differences) is added:
+
+| Connection | Radios |
+|---|---|
+| Built-in Wi-Fi | IC-705 (supported) |
+| Ethernet LAN, reached over Wi-Fi through your router | IC-7610, IC-9700, IC-7760, IC-7850, IC-7851, IC-905 (recent firmware), IC-7800 (firmware 3.00+), IC-7700 (firmware 2.00+) |
+
+Each profile needs the radio's CI-V address, its own menu-command numbers (the `1A 05`
+commands differ by model, so the IC-705 ones must never be sent to another radio), its scope
+width and main/sub handling, and testing by an owner with console logs. Manual Section 10
+lists the differences. Reports from owners of these radios are welcome (see Contact below).
+
+## Licence
+
+WaveDeck is released under the **MIT License**, the same licence as kappanhang. See
+[`LICENSE`](LICENSE). Copyright (c) 2026 Philip VK2APL.
+
+## Contact
+
+Philip VK2APL, [vk2apl.philip@gmail.com](mailto:vk2apl.philip@gmail.com)
+
 ## Acknowledgements and licences
 
-IC705Scope is an independent implementation written in Swift. It contains no program code from
+WaveDeck is an independent implementation written in Swift. It contains no program code from
 wfview or kappanhang, but both projects made it possible:
 
 - **[wfview](https://gitlab.com/eliggett/wfview)** (GPLv3) was used as the reference for the

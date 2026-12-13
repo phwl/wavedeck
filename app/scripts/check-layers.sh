@@ -9,7 +9,7 @@
 #   - Plain value types from CIV/RadioTypes.swift (OperatingMode, ScopeMode)
 #     may be used by any layer above CIV.
 
-cd "$(dirname "$0")/../IC705Scope" || exit 1
+cd "$(dirname "$0")/../WaveDeck" || exit 1
 status=0
 
 check() {   # check <folder> <forbidden regex> <description> [file to skip]

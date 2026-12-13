@@ -31,7 +31,9 @@ def strip(src):
         out.append(c); i+=1
     return ''.join(out)
 bad=0
-for f in sorted(glob.glob('IC705Scope/**/*.swift', recursive=True) + glob.glob('IC705ScopeTests/**/*.swift', recursive=True)):
+import os
+os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+for f in sorted(glob.glob('WaveDeck/**/*.swift', recursive=True) + glob.glob('WaveDeckTests/**/*.swift', recursive=True)):
     s=strip(open(f).read())
     depth={'{':0,'(':0,'[':0}; pairs={'}':'{',')':'(',']':'['}
     topCloses=0; line=1; problem=None

@@ -1,4 +1,4 @@
-// Figures for the IC705Scope deck and manual, drawn with native PowerPoint shapes so
+// Figures for the WaveDeck deck and manual, drawn with native PowerPoint shapes so
 // they stay editable. Each figure is designed on a 9" x 4" canvas and drawn at
 // (ox, oy) with scale k.
 
@@ -68,7 +68,7 @@ function makeCtx(pres, slide, ox, oy, k, prefix, boost = 1.15) {
 // ---------------------------------------------------------------------------------------
 // 1. System overview
 function figOverview(c) {
-  c.box(0, 0.75, 2.2, 1.75, "iPad / Mac\n\nIC705Scope", { fill: C.navy, color: C.white, size: 15, bold: true });
+  c.box(0, 0.75, 2.2, 1.75, "iPad / Mac\n\nWaveDeck", { fill: C.navy, color: C.white, size: 15, bold: true });
   c.box(6.8, 0.75, 2.2, 1.75, "IC-705\n\nbuilt-in RS-BA1\nserver", { fill: C.navy, color: C.white, size: 15, bold: true });
   c.label(2.3, 0.1, 4.4, 0.35, "Three UDP streams over Wi-Fi", { size: 13, bold: true, color: C.navy });
   const streams = [
@@ -322,8 +322,8 @@ function figTransmit(c) {
 // 12. Install from GitHub
 function figInstall(c) {
   const steps = [
-    ["1  Source", "github.com/\nphwl/icomapp,\nZIP or git clone"],
-    ["2  Project", "IC705Scope.\nxcodeproj in\nXcode 16 or later"],
+    ["1  Source", "github.com/\nphwl/wavedeck,\nZIP or git clone"],
+    ["2  Project", "app/WaveDeck.\nxcodeproj in\nXcode 16 or later"],
     ["3  Signing", "development team\nchosen for signing\n(free Apple ID)"],
     ["4  Build", "iPadOS 17 or\nmacOS 14,\ntests with ⌘U"],
     ["5  Connection", "address, user ID\nand password,\nLocal Network on"],

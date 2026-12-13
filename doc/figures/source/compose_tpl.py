@@ -11,7 +11,7 @@ BASE, FIGS, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
 prs = Presentation(BASE)
 figs = Presentation(FIGS)
 OCHRE = RGBColor(0xE6, 0x46, 0x26)
-REPO_URL = "https://github.com/phwl/icomapp"
+REPO_URL = "https://github.com/phwl/wavedeck"
 P = "{http://schemas.openxmlformats.org/presentationml/2006/main}"
 A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
 
@@ -116,15 +116,22 @@ for sh in list(t.shapes):
     if sh.name == "TextBox 2":          # school names
         sh._element.getparent().remove(sh._element)
     elif sh.name == "TextBox 3":
-        set_text(sh, "IC705Scope: Wi-Fi Control and Waterfall Display for the Icom IC-705")
+        set_text(sh, "WaveDeck: Wi-Fi Control and Waterfall Display for the Icom IC-705")
     elif sh.name == "TextBox 4":
         set_text(sh, "December 2026")
     elif sh.name == "TextBox 6":
         tf = sh.text_frame
         tf.text = ""
-        r = tf.paragraphs[0].add_run(); r.text = "github.com/phwl/icomapp"
+        r = tf.paragraphs[0].add_run(); r.text = "github.com/phwl/wavedeck"
         r.font.size = Pt(12); r.font.name = "Arial"; r.font.color.rgb = OCHRE
         r.hyperlink.address = REPO_URL
+        p2 = tf.add_paragraph(); p2.space_before = Pt(10)
+        r = p2.add_run(); r.text = "Philip VK2APL"
+        r.font.size = Pt(12); r.font.name = "Arial"; r.font.bold = True; r.font.color.rgb = RGBColor(0x41, 0x41, 0x41)
+        p3 = tf.add_paragraph()
+        r = p3.add_run(); r.text = "vk2apl.philip@gmail.com"
+        r.font.size = Pt(12); r.font.name = "Arial"; r.font.color.rgb = OCHRE
+        r.hyperlink.address = "mailto:vk2apl.philip@gmail.com"
     elif sh.shape_type == 13:  # the template photograph
         x, y, w, h = sh.left, sh.top, sh.width, sh.height
         sh._element.getparent().remove(sh._element)
@@ -137,10 +144,11 @@ img_ratio = img.width / img.height
 keep_w = frame_ratio / img_ratio
 pic.crop_left = 0.0
 pic.crop_right = 1 - keep_w
-set_notes(t, "This presentation describes IC705Scope, an application for the iPad and the Mac that provides Wi-Fi control "
+set_notes(t, "This presentation describes WaveDeck, an application for the iPad and the Mac that provides Wi-Fi control "
              "and a waterfall display for the Icom IC-705. It covers the network protocol through which the radio is reached, "
              "the organisation of the software, and the installation of the application from GitHub. The picture shows "
-             "the main window of the application on the Mac.")
+             "the main window of the application on the Mac. Questions and reports of faults may be sent to Philip VK2APL "
+             "at vk2apl.philip@gmail.com.")
 
 # ---- Section breaks
 breaks = {1: ("Introduction", "This section introduces the application and its main window."),
@@ -160,7 +168,7 @@ for i, (name, note) in breaks.items():
 content = [
  (2, 0, "Introduction", "System Overview",
   "The application and the radio exchange three UDP streams over the radio's Wi-Fi interface.",
-  "IC705Scope controls an Icom IC-705 over its wireless network interface and displays the band scope as a spectrum and a "
+  "WaveDeck controls an Icom IC-705 over its wireless network interface and displays the band scope as a spectrum and a "
   "waterfall. The radio contains a server for Icom's RS-BA1 remote control protocol, and the application communicates with "
   "that server over three UDP streams. The control stream carries the login and the negotiation of the other streams, the "
   "CI-V stream carries commands, replies and scope data, and the audio stream carries received and transmitted audio. The "
@@ -181,7 +189,7 @@ content = [
   "The IC-705 is commanded through CI-V, a byte-oriented protocol that Icom documents for each radio. Over a network, CI-V "
   "frames are not sent as bare datagrams but are carried inside the session protocol of RS-BA1, which also provides "
   "authentication, sequence numbering, keepalive and audio. That session protocol has not been published by Icom, and its "
-  "structure is known from the open-source wfview and kappanhang projects. The implementation in IC705Scope follows wfview "
+  "structure is known from the open-source wfview and kappanhang projects. The implementation in WaveDeck follows wfview "
   "and is built on Apple's Network framework."),
  (6, 2, "Protocol", "Connection Sequence",
   "Each stream opens with a handshake, and the control stream then carries the login.",
@@ -193,7 +201,7 @@ content = [
   "in bytes. Thus 0x80 is the 128-byte login packet, 0x60 its 96-byte reply, 0x40 the 64-byte token packet, 0xA8 the "
   "168-byte capabilities packet for a single radio, 0x90 the 144-byte connection information packet and 0x50 the 80-byte "
   "status packet. All of these carry the same type, 00 for data, so the type cannot tell them apart, and both wfview and "
-  "IC705Scope recognise them by their length instead. The last line carries no number because it represents the whole "
+  "WaveDeck recognise them by their length instead. The last line carries no number because it represents the whole "
   "handshake repeated on the CI-V and audio ports rather than a single packet. The pings, idle packets and retransmission "
   "requests that run alongside throughout the session are omitted for clarity. In the login, the user identifier and "
   "password are sent in an obfuscated form, and the radio replies with a token that is renewed every minute. The status "
@@ -256,8 +264,8 @@ content = [
   "and when the radio refuses the command or reports that it has returned to receive. While the radio is transmitting, the "
   "window frame, the frequency digits and a TX badge are shown in red."),
  (20, 11, "Installation", "Installation from GitHub",
-  "The source is available from github.com/phwl/icomapp and builds with Xcode or Swift Playgrounds.",
-  "The source is published in the GitHub repository phwl/icomapp, where the project is held in the folder IC705Scope. It may "
+  "The source is available from github.com/phwl/wavedeck and builds with Xcode or Swift Playgrounds.",
+  "The source is published in the GitHub repository phwl/wavedeck, where the application is held in the folder app. It may "
   "be downloaded as a ZIP archive or cloned, and it is built with Xcode 16 or later once a development team has been chosen "
   "for signing. A free Apple account is sufficient. The application runs on iPadOS 17 and macOS 14 or later, and the unit "
   "tests run without a radio. The same Swift files can also be used in Swift Playgrounds. Since the radio serves only one "
@@ -328,7 +336,7 @@ GROUPS = [
 ]
 cs = slides[10]
 prepare_content(cs, "Protocol", "CI-V Command Groups",
-                "The commands are grouped by their first byte; ochre marks those used by IC705Scope.")
+                "The commands are grouped by their first byte; ochre marks those used by WaveDeck.")
 cols, rows = 4, 4
 x0, y0, gw, gh, gap = 0.61, 1.36, 8.78, 3.6, 0.1
 cw, ch = (gw - (cols - 1) * gap) / cols, (gh - (rows - 1) * gap) / rows
@@ -355,7 +363,7 @@ for i, (codes, name, desc, used) in enumerate(GROUPS):
 set_notes(cs, "CI-V commands are identified by their first byte, and many groups use a second byte to select an item "
     "within the group. The slide summarises the commands of the IC-705 as listed in Icom's CI-V reference guide and in the "
     "IC-705 definition file of wfview, which together describe about 140 commands. The groups in ochre are used by "
-    "IC705Scope, and those in grey are available but not yet used. The simplest commands read or set a single value, such "
+    "WaveDeck, and those in grey are available but not yet used. The simplest commands read or set a single value, such "
     "as the frequency through 03 and 05. The larger groups behave as tables: 14 holds nineteen continuously variable "
     "levels, 15 holds ten meters, 16 holds nineteen on and off functions, and 27 holds the sixteen scope settings together "
     "with the waveform data. The group 1A is the most varied, since it gives access to memory contents, band stacking "
@@ -413,7 +421,7 @@ for c in chips:
 textbox(sw, 3.6, 4.36, 5.79, 0.26,
         "One multiplatform target for iPadOS 17 and macOS 14, also usable in Swift Playgrounds",
         size=10, color=RGBColor(0x59, 0x59, 0x59), name="Platforms")
-set_notes(sw, "IC705Scope is written entirely in Swift, with the user interface in SwiftUI, and it depends on no "
+set_notes(sw, "WaveDeck is written entirely in Swift, with the user interface in SwiftUI, and it depends on no "
     "third-party packages. The network protocol is built on Apple's Network framework, audio on AVFoundation, and the "
     "password is held in the system keychain through the Security framework. The source amounts to about 6,000 lines in "
     "46 files, of which about 4,700 are code and the remainder comments and blank lines, and it defines some 110 types. "
@@ -469,18 +477,18 @@ def link_lead(slide, before, url_text, after=""):
 # ---- Repository organisation (slide 20)
 rp = slides[19]
 prepare_content(rp, "Installation", "Repository Organisation", "")
-link_lead(rp, "The repository ", "github.com/phwl/icomapp", " holds the project in a single folder, IC705Scope.")
+link_lead(rp, "The repository ", "github.com/phwl/wavedeck", " holds the application in app and the documentation in doc.")
 groups = [
-    ("Source code", [("IC705Scope/App", "entry point"), ("IC705Scope/Transport", "RS-BA1 protocol over UDP"),
-                     ("IC705Scope/CIV", "CI-V codec"), ("IC705Scope/Radio", "radio control and state"),
-                     ("IC705Scope/GUI", "SwiftUI views, audio, keys")]),
-    ("Project and tests", [("IC705Scope.xcodeproj", "Xcode project, one target"), ("Info.plist", "permission texts"),
-                           ("IC705ScopeTests", "32 unit tests")]),
+    ("Source code", [("app/WaveDeck/App", "entry point"), ("app/WaveDeck/Transport", "RS-BA1 protocol over UDP"),
+                     ("app/WaveDeck/CIV", "CI-V codec"), ("app/WaveDeck/Radio", "radio control and state"),
+                     ("app/WaveDeck/GUI", "SwiftUI views, audio, keys")]),
+    ("Project and tests", [("app/WaveDeck.xcodeproj", "Xcode project, one target"), ("app/Info.plist", "permission texts"),
+                           ("app/WaveDeckTests", "32 unit tests")]),
     ("Documentation", [("README.md", "overview and quick start"), ("doc/MANUAL.md", "user and technical manual"),
-                       ("doc/IC705Scope-overview.pptx", "this presentation"), ("doc/figures", "figures and their source")]),
-    ("Tools and licences", [("scripts/check-layers.sh", "layer boundary check"),
-                            ("scripts/check-brackets.py", "bracket balance check"),
-                            ("LICENSES", "third-party licence texts")]),
+                       ("doc/WaveDeck-overview.pptx", "this presentation"), ("doc/figures", "figures and their source")]),
+    ("Tools and licences", [("app/scripts/check-layers.sh", "layer check"),
+                            ("app/scripts/check-brackets.py", "bracket check"),
+                            ("LICENSE", "MIT License for WaveDeck"), ("LICENSES", "third-party licence texts")]),
 ]
 pos = [(0.61, 1.38, 4.3, 1.62), (5.09, 1.38, 4.3, 1.62), (0.61, 3.1, 4.3, 1.62), (5.09, 3.1, 4.3, 1.62)]
 for gi, ((title, items), (x, y, w, h)) in enumerate(zip(groups, pos), start=1):
@@ -497,17 +505,18 @@ for gi, ((title, items), (x, y, w, h)) in enumerate(zip(groups, pos), start=1):
         r1.font.size = Pt(9.5); r1.font.bold = True; r1.font.name = "Courier New"; r1.font.color.rgb = OCHRE
         r2 = para.add_run(); r2.text = "   " + desc
         r2.font.size = Pt(9.5); r2.font.name = "Arial"; r2.font.color.rgb = GREY_TXT
-set_notes(rp, "The source is published at github.com/phwl/icomapp, where everything is held in a single folder named "
-    "IC705Scope. The Swift source is divided into one folder per layer, matching the architecture described earlier, so "
+set_notes(rp, "The source is published at github.com/phwl/wavedeck. The application is held in the folder app and the "
+    "documentation in the folder doc, so that the two can be found and revised independently. The Swift source is divided into one folder per layer, matching the architecture described earlier, so "
     "that the transport, codec, radio-control and interface code can each be found and changed in one place. The Xcode "
     "project builds the application from these folders through a single multiplatform target, and the unit tests are held "
     "in a separate folder that only Xcode uses. The documentation comprises the README, the manual and this presentation, "
     "and the figures are kept both as images and as editable PowerPoint drawings, together with the scripts that generate "
     "them. Two small scripts check the layer boundaries and the balance of brackets without requiring Xcode, and the "
-    "licence text for the password table taken from kappanhang is kept in the LICENSES folder.")
+    "licence text for the password table taken from kappanhang is kept in the LICENSES folder. WaveDeck itself is released "
+    "under the MIT License, the same licence as kappanhang, and its text is held in the file LICENSE.")
 
 # Install slide: make the address a live link
-link_lead(slides[20], "The source is available from ", "github.com/phwl/icomapp", " and builds with Xcode or Swift Playgrounds.")
+link_lead(slides[20], "The source is available from ", "github.com/phwl/wavedeck", " and builds with Xcode or Swift Playgrounds.")
 
 # ---- Development with Claude (slide 24)
 dv = slides[23]
@@ -611,6 +620,69 @@ set_notes(dt, "The whole of the work took place on a single day, 13 December 202
     "the code itself.")
 
 
+
+# ---- Supported radios (built on the second extra slide, then moved to follow the main window)
+sr = slides[26]
+prepare_content(sr, "Introduction", "Supported Radios",
+                "Only the IC-705 is supported now, but Icom radios with a built-in network server share the protocol.")
+
+
+def chip(slide, x, y, w, h, text, fill, color, size=12, bold=True, name=None):
+    c = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(x), Inches(y), Inches(w), Inches(h))
+    if name: c.name = name
+    c.adjustments[0] = 0.12
+    c.fill.solid(); c.fill.fore_color.rgb = fill; c.line.fill.background()
+    tf = c.text_frame; tf.margin_left = tf.margin_right = Emu(36576); tf.vertical_anchor = MSO_ANCHOR.MIDDLE
+    for li, line in enumerate(text.split("\n")):
+        para = tf.paragraphs[0] if li == 0 else tf.add_paragraph()
+        para.alignment = PP_ALIGN.CENTER
+        r = para.add_run(); r.text = line
+        r.font.size = Pt(size); r.font.bold = bold; r.font.name = "Arial"; r.font.color.rgb = color
+    return c
+
+
+WHITE = RGBColor(0xFF, 0xFF, 0xFF); DARK = RGBColor(0x41, 0x41, 0x41)
+card(sr, 0.61, 1.38, 2.7, 2.45, "Supported card")
+lines_box(sr, 0.73, 1.46, 2.46, 0.6, [("Supported and tested", 11, True, RGBColor(0, 0, 0), None),
+                                      ("Built-in Wi-Fi", 9.5, False, GREY_TXT, None)], "Supported heading")
+chip(sr, 0.96, 2.08, 2.0, 0.75, "IC-705", OCHRE, WHITE, size=20, name="IC-705 chip")
+lines_box(sr, 0.73, 3.0, 2.46, 0.7, [("Station or access point mode, no other equipment needed", 9.5, False, GREY_TXT, None)],
+          "Supported note")
+card(sr, 3.5, 1.38, 5.89, 2.45, "Expected card")
+lines_box(sr, 3.62, 1.46, 5.6, 0.6, [("Same protocol, expected to work with a radio profile", 11, True, RGBColor(0, 0, 0), None),
+                                     ("Built-in RS-BA1 server on Ethernet, reached over Wi-Fi through the router", 9.5, False, GREY_TXT, None)],
+          "Expected heading")
+others = ["IC-7610", "IC-9700", "IC-7760", "IC-905 *", "IC-7850", "IC-7851", "IC-7800 *", "IC-7700 *"]
+cw2, ch2, g2 = 1.28, 0.55, 0.1
+for i, name in enumerate(others):
+    cx = 3.7 + (i % 4) * (cw2 + g2); cy = 2.05 + (i // 4) * (ch2 + 0.12)
+    chip(sr, cx, cy, cw2, ch2, name, DARK, WHITE, size=12, name=f"Radio chip {i + 1}")
+lines_box(sr, 3.62, 3.3, 5.6, 0.45, [("* with suitable firmware: IC-905 recent versions, IC-7800 3.00 or later, IC-7700 2.00 or later",
+                                      9, False, GREY_TXT, None)], "Firmware note")
+lines_box(sr, 0.61, 3.93, 8.78, 0.3, [("Needed for each further radio", 10.5, True, RGBColor(0, 0, 0), None)], "Needs heading")
+needs = ["CI-V address,\nor read at login", "Menu commands\n(1A 05) per model", "Scope width, parts,\nmain or sub", "Bands, modes,\nlevels, power",
+         "Testing by an owner,\nwith logs"]
+nw, ng = 1.68, 0.095
+for i, t in enumerate(needs):
+    c = chip(sr, 0.61 + i * (nw + ng), 4.25, nw, 0.52, t, RGBColor(0xFF, 0xFF, 0xFF), DARK, size=9, bold=False, name=f"Need {i + 1}")
+    c.line.color.rgb = OCHRE; c.line.width = Pt(1)
+set_notes(sr, "At present WaveDeck supports only the IC-705, which is the radio on which it has been developed and tested. "
+    "The network protocol is not specific to that radio, however. It is the protocol of Icom's RS-BA1 server, and the same "
+    "server is built into a number of other Icom transceivers. The IC-705 is the only one with a wireless interface of its "
+    "own. The others, namely the IC-7610, the IC-9700, the IC-7760, the IC-7850 and IC-7851, the IC-905, and the IC-7800 and "
+    "IC-7700 with later firmware, are joined to the network by Ethernet, and an iPad or Mac on the same network can reach "
+    "them over Wi-Fi through the router. These radios should work once a profile has been written for each, giving its CI-V "
+    "address, its bands and modes and the width of its scope data, together with any commands that differ from those of the "
+    "IC-705. The network layer needs no change, since it is common to all of these servers. The CI-V address differs from "
+    "model to model, although it is reported by the radio when the session is established and could be read from there. "
+    "The commands that address numbered menu items differ as well, so that the command used by the IC-705 to select WLAN "
+    "audio would alter an unrelated setting on another radio, and such commands must therefore be confined to the profile "
+    "of the radio for which they were written. The scope data differ in width, and the IC-7610 and IC-7851 divide each "
+    "sweep into several parts and report main and sub receivers separately. The bands, modes, attenuator and preamplifier "
+    "steps, power range and meter calibration differ too, and frequencies above 10 GHz on the IC-905 need a longer "
+    "frequency field. Each profile would finally need to be tested by an owner of the radio, with console logs, in the "
+    "way that the IC-705 support was developed. Reports from owners of these radios would be welcome.")
+
 # ---- Related work (built on the extra slide at the end, then moved to follow the protocol stack)
 rw = slides[25]
 prepare_content(rw, "Protocol", "Related Work", "Two open-source clients document the protocol, and each serves a different purpose.")
@@ -625,10 +697,10 @@ cols = [
         ("Radios", "IC-705, IC-9700, IC-7610, IC-785x"),
         ("Licence", "MIT"),
         ("Use here", "Password table (algorithm by W6EL), radio settings and Wi-Fi advice")]),
-    ("IC705Scope", "Swift and SwiftUI.  iPadOS, macOS", [
+    ("WaveDeck", "Swift and SwiftUI.  iPadOS, macOS", [
         ("Role", "Self-contained display and control on a tablet or a Mac, with no other software needed"),
-        ("Radios", "IC-705"),
-        ("Licence", "See the repository"),
+        ("Radios", "IC-705, with others to follow"),
+        ("Licence", "MIT, as for kappanhang"),
         ("Next", "A rigctld server and profiles for other radios")]),
 ]
 cw, gap, cy, ch = 2.8, 0.19, 1.38, 2.9
@@ -636,7 +708,7 @@ for ci, (name, sub, rows) in enumerate(cols):
     x = 0.61 + ci * (cw + gap)
     card(rw, x, cy, cw, ch, f"Client {ci + 1}")
     tb = lines_box(rw, x + 0.12, cy + 0.1, cw - 0.24, ch - 0.2,
-                   [(name, 13, True, OCHRE if name == "IC705Scope" else RGBColor(0, 0, 0), None),
+                   [(name, 13, True, OCHRE if name == "WaveDeck" else RGBColor(0, 0, 0), None),
                     (sub, 9.5, False, GREY_TXT, None)], f"Client {ci + 1} text")
     tf = tb.text_frame
     for label, text in rows:
@@ -649,12 +721,12 @@ for ci, (name, sub, rows) in enumerate(cols):
 set_notes(rw, "Since Icom has not published the network protocol, its structure is known only from independent "
     "implementations, of which two are relevant here. The wfview project, written in C++, provides full control and a "
     "spectrum display for the network-capable Icom radios, and it served as the reference against which the packet layouts "
-    "and the connection sequence of IC705Scope were checked. No code was taken from it. The kappanhang client, written in Go "
+    "and the connection sequence of WaveDeck were checked. No code was taken from it. The kappanhang client, written in Go "
     "for Linux, has no display of its own. It acts as a bridge, presenting the radio to other programs as a sound card, a "
     "Hamlib rigctld server and a serial port, so that software such as WSJT-X can use the radio over Wi-Fi. The table used "
     "to obfuscate the user identifier and password was taken from kappanhang under the MIT licence, and its authors credit "
     "the algorithm to W6EL. Its documentation also contributed the advice on radio settings and on the Wi-Fi link. "
-    "IC705Scope differs from both in being a self-contained application for a tablet. A rigctld server of the kind that "
+    "WaveDeck differs from both in being a self-contained application for a tablet. A rigctld server of the kind that "
     "kappanhang offers, and profiles for the other radios that share the protocol, are natural extensions.")
 
 # Shapes added with python-pptx carry a theme style that adds a shadow; the template uses none.
@@ -664,19 +736,25 @@ for sl in prs.slides:
         if style is not None:
             sp.remove(style)
 
-# Move the related-work slide to follow the protocol stack (slide 6 becomes 7), in the slide list and its section.
-lst = prs.slides._sldIdLst
-el = list(lst)[25]; lst.remove(el); lst.insert(6, el)
-sid = el.get("id")
 P14 = "{http://schemas.microsoft.com/office/powerpoint/2010/main}"
-for sec_ids in prs.part._element.iter(P14 + "sldIdLst"):
-    kids = list(sec_ids)
-    mine = [k for k in kids if k.get("id") == sid]
-    if mine:
-        prev = list(lst)[5].get("id")
-        sec_ids.remove(mine[0])
-        for i, k in enumerate(list(sec_ids)):
-            if k.get("id") == prev:
-                sec_ids.insert(i + 1, mine[0]); break
+
+
+def move_slide(src, dst):
+    """Move the slide at position src to position dst, in the slide list and in its section."""
+    lst = prs.slides._sldIdLst
+    el = list(lst)[src]; lst.remove(el); lst.insert(dst, el)
+    sid, prev = el.get("id"), list(lst)[dst - 1].get("id")
+    for sec_ids in prs.part._element.iter(P14 + "sldIdLst"):
+        mine = [k for k in sec_ids if k.get("id") == sid]
+        if mine:
+            sec_ids.remove(mine[0])
+            for i, k in enumerate(list(sec_ids)):
+                if k.get("id") == prev:
+                    sec_ids.insert(i + 1, mine[0]); break
+
+
+move_slide(25, 6)   # related work after the protocol stack
+move_slide(26, 4)   # supported radios after the main window
+
 prs.save(OUT)
 print("saved", OUT)

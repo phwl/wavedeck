@@ -3,8 +3,8 @@
 <plist version="1.0">
 <dict>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>IC-705 Scope sends your microphone to the radio while you transmit (push to talk).</string>
+	<string>WaveDeck sends your microphone to the radio while you transmit (push to talk).</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>IC-705 Scope connects to your Icom IC-705 over Wi-Fi to show its band scope.</string>
+	<string>WaveDeck connects to your Icom IC-705 over Wi-Fi to show its band scope.</string>
 </dict>
 </plist>
