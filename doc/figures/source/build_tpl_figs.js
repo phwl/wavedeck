@@ -1,6 +1,4 @@
-// One figure per slide, placed where it will sit on the template's content slides.
-// The same file (doc/figures/figures.pptx) is exported to PDF and cropped to give the PNGs in the manual.
-//   node build_tpl_figs.js figures.pptx
+// One template-styled figure per slide, placed where it will sit on the template's content slides.
 const pptxgen = require("pptxgenjs");
 const { FIGURES, makeCtx } = require("./figures_tpl.js");
 (async () => {

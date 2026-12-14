@@ -135,7 +135,7 @@ In the IC-705 the transform, the windowing and the logarithmic scaling are all p
 
 A waterfall is a time and frequency representation built from successive sweeps. Each new sweep is drawn as one row of coloured pixels, the colour of each pixel encoding the amplitude at that frequency, and earlier rows are moved downward. A continuous carrier thus appears as a vertical line, a keyed Morse signal as a dotted line, and a single sideband voice signal as an irregular band whose width matches the occupied bandwidth. Intermittent signals that would be missed on an instantaneous spectrum are retained on a waterfall for as long as their rows remain on screen.
 
-The mapping from amplitude to colour largely determines how useful a waterfall is. In WaveDeck the mapping is governed by two parameters. The floor is a fraction of full scale below which every amplitude is drawn black, so that the noise floor can be suppressed. The range is the fraction of full scale over which the colour table is spread, and a smaller range therefore produces greater contrast. If an amplitude is denoted by *a*, the maximum amplitude by *A*, the floor by *f*, the range by *r* and the number of colours in the table by *N*, the colour index is computed as (*a* minus *fA*) multiplied by (*N* minus 1) and divided by *rA*, and the result is limited to the interval from 0 to *N* minus 1. Four colour tables are provided, namely Classic, Heat, Ocean and Grey.
+The mapping from amplitude to colour largely determines how useful a waterfall is. In WaveDeck the mapping is governed by two parameters. The floor is a fraction of full scale below which every amplitude is drawn black, so that the noise floor can be suppressed. The same floor sets the lower edge of the spectrum, whose height then spans the amplitudes from the floor to full scale, so that weak signals near the noise are enlarged in both displays by a single control. The range is the fraction of full scale over which the colour table is spread, and a smaller range therefore produces greater contrast. If an amplitude is denoted by *a*, the maximum amplitude by *A*, the floor by *f*, the range by *r* and the number of colours in the table by *N*, the colour index is computed as (*a* minus *fA*) multiplied by (*N* minus 1) and divided by *rA*, and the result is limited to the interval from 0 to *N* minus 1. Four colour tables are provided, namely Classic, Heat, Ocean and Grey.
 
 ### 2.3 Signal strength and the S-meter
 
@@ -149,7 +149,7 @@ Audio is carried from the radio as a sequence of UDP datagrams. UDP provides nei
 
 The usual remedy is a jitter buffer, in which a short reserve of audio is accumulated before playback begins and is drawn down while late packets are awaited. The concept is described in connection with the Real-time Transport Protocol, where interarrival jitter is defined and its estimation is specified [9]. A longer buffer tolerates more jitter but adds latency. In WaveDeck playback is started once 0.15 s of audio has been accumulated. If more than 0.5 s is queued, as can occur after a network stall, newly arriving audio is discarded until the backlog has been reduced, so that the reproduced audio remains close to real time.
 
-Received audio is requested from the radio as signed 16-bit linear pulse code modulation (PCM) at a sampling rate of 8 kHz in a single channel. By the Nyquist criterion that rate represents audio up to 4 kHz, which is adequate for single sideband speech and for Morse. The data rate of 128 kbit/s is modest enough to be sustained over a weak wireless link. The sampling rate can be raised to 16 kHz in the source code if higher fidelity is wanted.
+Received audio is requested from the radio as signed 16-bit linear pulse code modulation (PCM) in a single channel, at a sampling rate of 16 kHz by default. By the Nyquist criterion that rate represents audio up to 8 kHz, which exceeds the audio bandwidth of the receiver, and the margin improves both the sound and the decoding of packets. The data rate is 256 kbit/s. A rate of 8 kHz may be chosen instead with the option High-quality audio in the connection panel. That rate represents audio up to 4 kHz, which is adequate for single sideband speech and for Morse, and its data rate of 128 kbit/s is more easily sustained over a weak wireless link. The choice takes effect at the next connection. Transmitted audio is always sent at 8 kHz, since the transmitter passes only frequencies below about 3 kHz and nothing would be gained at a higher rate.
 
 ---
 
@@ -333,7 +333,7 @@ A distinction is drawn in kappanhang between retransmission requests and lost pa
 
 ### 4.5 Authentication
 
-Once the control stream has been established, a login packet of 128 bytes is sent. After the common header it carries an inner header holding the payload length in big-endian form, a request and reply flag, a request type, an inner sequence number, a random 16-bit request identifier and a token field. The user name and password follow at offsets 40 and 50 in hexadecimal, each sixteen bytes long, and a client name, which is displayed on the radio, follows at offset 60. The inner sequence number is started at 30 in hexadecimal, as in wfview [3].
+Once the control stream has been established, a login packet of 128 bytes is sent. After the common header it carries an inner header holding the payload length in big-endian form, a request and reply flag, a request type, an inner sequence number, a random 16-bit request identifier and a token field. The user name and password follow at offsets 40 and 50 in hexadecimal, each sixteen bytes long, and a client name, which is displayed on the radio and is set to WaveDeck, follows at offset 60. The inner sequence number is started at 30 in hexadecimal, as in wfview [3].
 
 The user name and password are not sent in clear. Each character is replaced through a fixed substitution table of ninety-five entries, the index into the table being the character code plus its position in the string, less thirty-two, and wrapped where it would exceed the printable range. The table used by WaveDeck is taken from kappanhang under the MIT License [4], where the algorithm is credited to W6EL, and the same table appears in wfview [3]. The string "abc", for example, is sent as the bytes 38 2E 40. It should be understood that this transformation is an obfuscation and not encryption. The table is public, the transformation is reversible, and anyone able to capture packets on the wireless network could recover the credentials. The radio should therefore be operated only on a network that is trusted, and a password not used for any other purpose should be chosen.
 
@@ -415,15 +415,55 @@ Two rules govern the interaction between interface controls and the radio, and b
 
 ### 5.5 Implementation
 
-The application is written entirely in Swift, with the interface in SwiftUI, and it depends on no third-party packages. The network protocol is built on the Network framework of Apple, audio on AVFoundation, the keychain is reached through the Security framework, the map of APRS stations is drawn with MapKit, and the position for APRS beacons is taken from Core Location. The source comprises about 8,400 lines in 64 files, of which about 6,500 are code and the remainder comments and blank lines, and it defines some 155 types. The graphical layer is the largest at about 3,350 lines of code, followed by the transport layer at about 1,200, the radio control layer at about 800, the packet layer at about 600 and the codec layer at about 550. The graphical layer is the largest because it holds the views, the keyboard map and the handling of audio, whereas the codec layer consists only of pure functions that translate between commands and bytes. A single multiplatform target builds the application for iPadOS 17 and macOS 14 or later, and the same files can be compiled in Swift Playgrounds. Fifty-nine unit tests accompany the source, as described in Section 8.
+The application is written entirely in Swift, with the interface in SwiftUI, and it depends on no third-party packages. The network protocol is built on the Network framework of Apple, audio on AVFoundation, the keychain is reached through the Security framework, the map of APRS stations is drawn with MapKit, and the position for APRS beacons is taken from Core Location. The source comprises about 8,900 lines in 66 files, of which about 6,800 are code and the remainder comments and blank lines, and it defines some 155 types. The graphical layer is the largest at about 3,550 lines of code, followed by the transport layer at about 1,200, the radio control layer at about 800, the packet layer at about 660 and the codec layer at about 550. The graphical layer is the largest because it holds the views, the keyboard map and the handling of audio, whereas the codec layer consists only of pure functions that translate between commands and bytes. A single multiplatform target builds the application for iPadOS 17 and macOS 14 or later, and the same files can be compiled in Swift Playgrounds. Sixty-six unit tests accompany the source, as described in Section 8.
 
 ### 5.6 The software TNC
 
-A terminal node controller, or TNC, is the modem and framing device that connects a radio to packet software. In WaveDeck both halves are implemented in software, in the Packet layer. On reception the radio's received audio is passed through four stages. In the first, each tone is measured by correlating the audio with a quadrature oscillator at its frequency over a sliding window of one bit period, and the two amplitudes are each divided by their own slowly decaying peak, so that twist is removed before the tones are compared. In the second, the bit timing is recovered by a digital phase-locked loop, in which the instants of sampling are moved a little towards the middle of each bit whenever a change of tone is observed. In the third, the bits are decoded from NRZI, flags are detected, stuffed zeros are removed and the frame check sequence is verified. In the fourth, the addresses, control byte and information field are separated, and the information field is interpreted as an APRS report where possible.
+A terminal node controller, or TNC, is the modem and framing device that connects a radio to packet software. In WaveDeck both halves are implemented in software, in the Packet layer, which uses no other layer of the application. The receiving half is described first, together with the recordings with which it was developed and the comparison by which it was evaluated. The transmitting half and the rules of access to the channel are described after it.
 
-The receiver operates at any audio rate from 8 kHz upward. A modulator of the same design is included, so that test signals can be generated, and the chain has been exercised with such signals to which noise and twist were added. At 8 kHz every frame was decoded at a signal-to-noise ratio of 10 dB measured across the whole audio band, and about half at 6 dB, while at 16 kHz every frame was decoded at 6 dB. Differences of up to one per cent in the bit rate of the transmitting station were tolerated. The receiver follows the published specifications [15], [16], and no code was taken from other packet software.
+#### 5.6.1 Reception
+
+The receiver is illustrated in Figure 10. Audio is delivered by the radio at 16 kHz by default, or at 8 kHz when the option High-quality audio is cleared, as described in Section 2.4. Every stage is defined in seconds and hertz rather than in samples, so that the same receiver serves either rate and any higher one. The audio is divided between two paths. On the first it is used as received. On the second it is passed through a band-pass filter with a finite impulse response, which passes 900 to 2500 Hz and is shaped by a Hamming window 8 ms long. The filter removes the noise below 1 kHz that an FM receiver produces when the squelch is open or the signal is weak. The unfiltered path is retained because the filter also alters the tones slightly, and some packets are decoded on one path only.
+
+![Figure 10](figures/fig15-decoder.png)
+
+*Figure 10. The receiver of the software TNC, with two paths of nine slicers each.*
+
+On each path the two tones of the Bell 202 modem, at 1200 and 2200 Hz, are measured by correlating the audio with a quadrature oscillator at each frequency over a sliding window of 1.125 ms. The window is a little longer than one bit, which lasts 0.83 ms. Over 1 ms the two tones differ by exactly one cycle and are therefore separated cleanly, and the additional length averages out noise. Each amplitude is then divided by its own peak, which follows a rise quickly and decays with a time constant of 0.5 s. A difference in level between the tones, known as twist, is thereby largely removed. Twist arises because high audio frequencies are emphasised before modulation and attenuated again after demodulation, by amounts that differ from one station to another. It is increased further when the received signal is restricted by a narrow intermediate-frequency filter, which attenuates the 2200 Hz tone more than the 1200 Hz tone.
+
+The two normalised amplitudes are compared in nine slicers on each path. In each slicer the 2200 Hz amplitude is multiplied by a fixed gain, between −3 dB and +9 dB in steps of 1.5 dB, before it is subtracted from the 1200 Hz amplitude, and the sign of the difference indicates the tone being received. When the noise is strong the peaks are set largely by noise, so that some twist remains after normalisation, and that remainder is then usually matched by one of the gains. This is the method of multiple slicers described by Langner for Dire Wolf [19]. Since the tones are measured once on each path, the eighteen slicers add little to the work of the receiver.
+
+Each slicer has its own bit clock, a digital phase-locked loop in which the instant of sampling is moved 30 per cent of the way towards the middle of the bit whenever a change of tone is observed. The sampled tones are decoded from NRZI, in which a change of tone represents 0 and its absence represents 1. Flags are then detected, stuffed zeros are removed and the frame check sequence is verified, each slicer having a frame decoder of its own. A frame completed by more than one slicer within 2 s is reported once. The addresses, control byte and information field are separated, and the information field is interpreted as an APRS report where possible. Whether a packet is being heard, which governs access to the channel as described in Section 5.6.5, is judged from the slicers at 0 dB alone, so that the additional slicers do not cause the channel to be judged busy more often.
+
+A modulator of the same design is included, so that test signals can be generated, and the chain has been exercised with such signals to which noise and twist were added. At 8 kHz every frame was decoded at a signal-to-noise ratio of 10 dB measured across the whole audio band, and about half at 6 dB, while at 16 kHz every frame was decoded at 6 dB. Differences of up to one per cent in the bit rate of the transmitting station were tolerated. The receiver follows the published specifications [15], [16], and no code was taken from other packet software.
+
+#### 5.6.2 Development with recorded packets
+
+The receiver was refined with packets recorded through WaveDeck from the IC-705 on 145.175 MHz, the APRS frequency in Australia. A change was retained only if more of the recorded packets were decoded with it and no false frame was produced from the noise in the recordings. With a correlation window of one bit, which is only seven samples at 8 kHz, the low-frequency noise of the receiver entered the measurement of the 1200 Hz tone, and a strong packet from VK2RAG-1 could not be decoded. It is decoded with the window of 1.125 ms. Two weaker packets from VK2RHR-1, a more distant digipeater, were decoded only after the band-pass path had been added. A telemetry frame from the same station, received with the squelch open and with its 2200 Hz tone 5 dB below its 1200 Hz tone, was decoded by neither path until the slicers had been added. It is decoded by the slicers between +1.5 dB and +4.5 dB. These recordings are kept among the unit tests, together with versions converted to 16 kHz, so that any later change that loses one of them is detected.
+
+#### 5.6.3 Comparison with Dire Wolf
+
+The receiver was compared with Dire Wolf, the software TNC by Langner [20], which is commonly taken as the reference for the decoding of packets with a sound card. Its program atest, which decodes recorded audio, was built from the current source and applied to the six full recordings with the default demodulator for 1200 baud, which itself uses multiple slicers. It was run both without and with the repair of single-bit errors, in which a frame that fails its check is tried again with each bit inverted in turn. The results for WaveDeck were obtained with a model of the receiver written in Python that follows the Swift code step by step. They are listed in Table 5.
+
+*Table 5. Packets decoded from six recordings made with the IC-705.*
+
+| Recording | Station | Packets | Dire Wolf | Dire Wolf with repair of one bit | WaveDeck |
+|---|---|---|---|---|---|
+| 17:01 | None, noise only | 0 | 0 | 0 | 0 |
+| 17:15 | VK2RAG-1 | 1 | 1 | 1 | 1 |
+| 17:37 | VK2RHR-1, weak | 2 | 2 | 2 | 2 |
+| 17:47 | VK2RHR-1, tones unequal | 1 | 0 | 1 | 1 |
+| 19:52 | VK2UNI-1, faded | 1 | 0 | 0 | 0 |
+| 19:58 | VK2UNI-1, faded | 1 | 0 | 0 | 0 |
+| Total | | 6 | 3 | 4 | 4 |
+
+The same four packets were decoded by WaveDeck and by Dire Wolf with repair. The telemetry frame was recovered by Dire Wolf only through the repair of a bit, which is not performed in WaveDeck, whereas in WaveDeck it is recovered by the slicers alone. The two packets from VK2UNI-1 were decoded by neither, even when Dire Wolf was permitted to alter up to four bits and when each of its other demodulators was tried. In both, a preamble of about 0.8 s was received cleanly, but as the data began the tones fell and the noise rose by several decibels. On FM such a change marks a weakening of the received signal itself, and the frames therefore held far more errors than any repair could correct. Six recordings are too few for the two decoders to be ranked, and a longer recording is needed for that purpose. Dire Wolf is distributed under the GNU General Public License. It was only run for comparison, and none of its code is used in WaveDeck.
+
+#### 5.6.4 Transmission
 
 The transmitting half reverses the chain. A frame is given its frame check sequence, stuffed with zeros, preceded by a run of flags and followed by three more, coded by NRZI and converted into tones of continuous phase. The opening flags, whose duration is set by the transmit (TX) delay of 300 ms by default, give the radio time to key up and give other receivers time to open their squelch and lock to the bit timing. The audio is handed to the transport layer as a single clip, which is paced out at 20 ms per packet like speech but is never shortened, whereas old live audio may be discarded to keep the delay short. The transmitter is keyed before the clip is sent and released once the clip has been played, allowing for the reserve of the pacer and the transmit buffer of the radio, and every safeguard of Section 7.7 remains in force throughout.
+
+#### 5.6.5 Access to the channel
 
 Access to the channel follows the p-persistent carrier sense multiple access (CSMA) rule of packet radio. A frame is held while a packet is being heard, and when the channel is clear it is sent with a probability of 0.63 in each slot of 100 ms, so that stations waiting for the same packet to end do not all transmit at once. Whether a packet is being heard is judged by the receiver from the flags it detects. Three flags within 120 bits mark the start of a packet, and the channel is then regarded as busy until that frame ends or is aborted. In simulation the channel was found busy throughout every packet, from shortly after its opening flags, and never in silence, while noise from an open squelch was taken for a packet in about five per cent of intervals of 20 ms, which delays a transmission by no more than a slot. A frame that cannot be sent within 15 s is abandoned.
 
@@ -431,11 +471,11 @@ Access to the channel follows the p-persistent carrier sense multiple access (CS
 
 ### 6.1 Obtaining the source from GitHub
 
-The source of WaveDeck is distributed through the GitHub repository [github.com/phwl/wavedeck](https://github.com/phwl/wavedeck), on the branch named main. The application is held in the folder named app, and the documentation in the folder named doc, both at the top level of that repository. A copy can be obtained without any Git tools. The repository page is opened in a web browser, the Code button is pressed and Download ZIP is chosen, after which the downloaded archive is expanded by opening it in the Finder. A clone may be made instead with Git, or with the command Clone Git Repository in the Source Control menu of Xcode, into which the address of the repository is pasted. A clone has the advantage that later revisions can be fetched with a single pull. In either case the project file is found at app/WaveDeck.xcodeproj within the copy, and the build proceeds as described in Section 6.3. The whole procedure is summarised in Figure 10. The contents of the repository are listed in Table 5. The Swift source is divided into one folder for each layer described in Section 5, so that the code of each layer can be found and changed in one place.
+The source of WaveDeck is distributed through the GitHub repository [github.com/phwl/wavedeck](https://github.com/phwl/wavedeck), on the branch named main. The application is held in the folder named app, and the documentation in the folder named doc, both at the top level of that repository. A copy can be obtained without any Git tools. The repository page is opened in a web browser, the Code button is pressed and Download ZIP is chosen, after which the downloaded archive is expanded by opening it in the Finder. A clone may be made instead with Git, or with the command Clone Git Repository in the Source Control menu of Xcode, into which the address of the repository is pasted. A clone has the advantage that later revisions can be fetched with a single pull. In either case the project file is found at app/WaveDeck.xcodeproj within the copy, and the build proceeds as described in Section 6.3. The whole procedure is summarised in Figure 11. The contents of the repository are listed in Table 6. The Swift source is divided into one folder for each layer described in Section 5, so that the code of each layer can be found and changed in one place.
 
 WaveDeck is distributed under the MIT License, the same licence as kappanhang [4]. The software may therefore be used, copied, modified and redistributed freely, provided that the copyright notice and the licence text are retained, and it is supplied without warranty of any kind. The licence text is held in the file LICENSE at the top level of the repository, and the licence of the material taken from kappanhang is held in the folder LICENSES.
 
-*Table 5. Contents of the repository, with paths given from its top level.*
+*Table 6. Contents of the repository, with paths given from its top level.*
 
 | Path | Contents |
 |---|---|
@@ -447,7 +487,7 @@ WaveDeck is distributed under the MIT License, the same licence as kappanhang [4
 | app/WaveDeck/Packet | Software TNC and APRS encoding and decoding |
 | app/WaveDeck.xcodeproj | Xcode project with a single multiplatform target |
 | app/Info.plist | Texts of the permission requests |
-| app/WaveDeckTests | Unit tests, 59 in all |
+| app/WaveDeckTests | Unit tests, 66 in all, with four recorded packets |
 | README.md | Overview, quick start and acknowledgements |
 | doc/MANUAL.md | This manual |
 | doc/WaveDeck-overview.pptx | Overview presentation |
@@ -456,9 +496,9 @@ WaveDeck is distributed under the MIT License, the same licence as kappanhang [4
 | LICENSE | Licence of WaveDeck, the MIT License |
 | LICENSES | Licence texts of third-party material |
 
-![Figure 10](figures/fig12-install.png)
+![Figure 11](figures/fig12-install.png)
 
-*Figure 10. Installation from the GitHub repository, with the Swift Playgrounds alternative.*
+*Figure 11. Installation from the GitHub repository, with the Swift Playgrounds alternative.*
 
 ### 6.2 Preparation of the radio
 
@@ -466,11 +506,11 @@ The wireless interface of the IC-705 is configured from the menu MENU, SET, WLAN
 
 Only one network client can be served by the radio at a time. Any other client, such as wfview, RS-BA1 or a similar application, must therefore be closed before WaveDeck is connected.
 
-When the radio is operated as an access point, its address is fixed at 192.168.59.1 and cannot be changed [11]. The iPad or Mac must then hold an address in the range 192.168.59.2 to 192.168.59.254 with the subnet mask 255.255.255.0. If the device is found to hold a self-assigned address beginning 169.254, an address in that range is entered manually in the Wi-Fi settings of the device, with 192.168.59.1 given as the router. The connection type and the Network Control setting take effect only after the radio has been restarted. The settings required on the radio are summarised in Figure 11.
+When the radio is operated as an access point, its address is fixed at 192.168.59.1 and cannot be changed [11]. The iPad or Mac must then hold an address in the range 192.168.59.2 to 192.168.59.254 with the subnet mask 255.255.255.0. If the device is found to hold a self-assigned address beginning 169.254, an address in that range is entered manually in the Wi-Fi settings of the device, with 192.168.59.1 given as the router. The connection type and the Network Control setting take effect only after the radio has been restarted. The settings required on the radio are summarised in Figure 12.
 
-![Figure 11](figures/fig13-radio.png)
+![Figure 12](figures/fig13-radio.png)
 
-*Figure 11. Settings required on the IC-705 before the first connection.*
+*Figure 12. Settings required on the IC-705 before the first connection.*
 
 ### 6.3 Building with Xcode
 
@@ -494,24 +534,24 @@ Access to devices on the local network is subject to the local network privacy s
 
 ## 7. Operation
 
-The main window of the application is shown in Figure 12 as it appears on the Mac during reception of a two-metre repeater. The radio settings occupy the upper part of the window, and the spectrum and waterfall occupy the lower part. The numbered regions are listed in Table 6, together with the subsection in which each is described.
+The main window of the application is shown in Figure 13 as it appears on the Mac during reception on the APRS frequency of 145.175 MHz. The radio settings occupy the upper part of the window, and the spectrum and waterfall occupy the lower part. The numbered regions are listed in Table 7, together with the subsection in which each is described.
 
-![Figure 12](figures/fig14-interface.png)
+![Figure 13](figures/fig14-interface.png)
 
-*Figure 12. The main window during reception of a repeater output near 146.875 MHz, with its regions numbered as in Table 6.*
+*Figure 13. The main window during reception on 145.175 MHz, with bursts of APRS packets visible in the waterfall and the regions numbered as in Table 7.*
 
-*Table 6. Regions of the main window.*
+*Table 7. Regions of the main window.*
 
 | Number | Region | Section |
 |---|---|---|
-| 1 | Connection bar with the connection button, labelled Connected or Disconnected, whose arrow opens the address, user identifier and password | 7.1 |
+| 1 | Connection bar with the connection button, labelled Connected or Disconnected, whose arrow opens the connection details, followed by the buttons for the keyboard map and the Packet window | 7.1, 7.8 and 7.9 |
 | 2 | Frequency display, with the marker that shows the tuning step | 7.2 |
 | 3 | RIT offset and its controls | 7.4 |
-| 4 | Repeater shift and the DATA switch | 7.4 |
-| 5 | Mode selector | 7.2 |
+| 4 | Repeater shift, shown as SIMP for simplex, and the DATA switch | 7.4 |
+| 5 | Mode buttons | 7.2 |
 | 6 | Band buttons and volume | 7.3 and 7.6 |
-| 7 | S-meter and filter selector | 7.4 |
-| 8 | Receiver functions P.AMP, ATT, AGC, NB and NR | 7.4 |
+| 7 | S-meter | 7.4 |
+| 8 | Filter selector and the receiver functions P.AMP, ATT, AGC, NB and NR | 7.4 |
 | 9 | AF, RF and SQL levels | 7.4 |
 | 10 | Transmit controls and meters | 7.7 |
 | 11 | Scope mode, span, reference level and sweep speed | 7.5 |
@@ -520,9 +560,9 @@ The main window of the application is shown in Figure 12 as it appears on the Ma
 
 ### 7.1 Connection
 
-A connection is made with the connection button at the left of the connection bar. The label of the button shows the state of the link, which is Disconnected, Connecting, Connected or Reconnecting, and the button is shown in red until the radio is connected and in green once it is. A connection is opened by pressing the button while it reads Disconnected and is closed, or a pending reconnection cancelled, by pressing it again. The IP address of the radio, the network user ID and the password are entered in a panel that is opened with the arrow beside the button, and that panel opens by itself when the application is first launched or when the button is pressed before the details are complete. The panel holds its own Connect or Disconnect button. Return in the password field makes the connection and closes the panel. The progress of the login and of stream negotiation is reported in the status text at the right of the bar and in the panel. When the option Remember password is selected, the password is stored in the system keychain against the address and user ID of the radio. When Connect automatically at launch is also selected, a connection is attempted with the stored details each time the application is launched. The password itself is never written to the diagnostic log, although its length is recorded so that stray characters can be detected.
+A connection is made with the connection button at the left of the connection bar. The label of the button shows the state of the link, which is Disconnected, Connecting, Connected or Reconnecting, and the button is shown in red until the radio is connected and in green once it is. A connection is opened by pressing the button while it reads Disconnected and is closed, or a pending reconnection cancelled, by pressing it again. The IP address of the radio, the network user ID and the password are entered in a panel that is opened with the arrow beside the button, and that panel opens by itself when the application is first launched or when the button is pressed before the details are complete. The panel holds its own Connect or Disconnect button. Return in the password field makes the connection and closes the panel. The progress of the login and of stream negotiation is reported in the status text at the right of the bar and in the panel. When the option Remember password is selected, the password is stored in the system keychain against the address and user ID of the radio. When Connect automatically at launch is also selected, a connection is attempted with the stored details each time the application is launched. The option High-quality audio selects a sampling rate of 16 kHz for received audio, or 8 kHz when it is cleared, as described in Section 2.4. The password itself is never written to the diagnostic log, although its length is recorded so that stray characters can be detected.
 
-If a connection that has previously succeeded is lost, it is re-established automatically after delays of 2, 4, 8 and 16 s, and every 30 s thereafter. Automatic reconnection is not attempted after a refused login, so that the radio is not repeatedly presented with incorrect credentials. On the iPad the connection is released when the application is moved to the background, and it is restored when the application returns to the foreground.
+If a connection that has previously succeeded is lost, it is re-established automatically after delays of 2, 4, 8 and 16 s, and every 30 s thereafter. A first connection that fails, whether made at launch or with the button, is likewise attempted again up to four times, since the radio may still be holding an earlier session. Automatic reconnection is not attempted after a refused login, or when the user ID or password cannot be used, so that the radio is not repeatedly presented with incorrect credentials. On the iPad the connection is released when the application is moved to the background, and it is restored when the application returns to the foreground. On the Mac the connection is released when the application quits, and the application quits when its main window is closed, the Packet window being closed with it. Without that release the radio holds the previous session for a time and turns away new logins, which had made several attempts necessary after the application was restarted.
 
 ### 7.2 Tuning
 
@@ -536,7 +576,7 @@ A row of buttons gives access to the amateur bands covered by the IC-705. When a
 
 ### 7.4 Receiver controls
 
-The S-meter is updated four times a second. The bar is drawn green up to S9 and red above, and the reading is given in S-units or in decibels above S9 as described in Section 2.3. The AF, RF and SQL sliders set the audio gain, the RF gain and the squelch level of the radio, and the filter selector chooses among the three filters FIL1, FIL2 and FIL3 for the current mode. Changes made with the knobs of the radio are reflected in the sliders at the next poll.
+The S-meter is updated four times a second. The bar is drawn green up to S9 and red above, and the reading is given in S-units or in decibels above S9 as described in Section 2.3. The AF, RF and SQL sliders set the audio gain, the RF gain and the squelch level of the radio, and the filter selector chooses among the three filters FIL1, FIL2 and FIL3 for the current mode. Each filter is drawn as the outline of its passband, scaled by its width relative to the widest filter of the mode, so that FIL1 appears widest and FIL3 narrowest, and its name and width are shown when the pointer rests on it. The widths are taken from the manual of the radio [2]. In FM they are 15, 10 and 7 kHz, and selecting FIL2 or FIL3 also narrows the deviation of the transmitter. The widths of the SSB, CW, RTTY and AM filters are the defaults of the radio, which can be altered on the radio itself. Changes made with the knobs of the radio are reflected in the sliders at the next poll.
 
 A row of small buttons beside the filter selector gives access to the remaining receiver functions, and each button is lit while its function is active. The P.AMP button steps through the settings OFF, P.AMP1 and P.AMP2, and a setting that the radio refuses on the current band is withdrawn at the next poll. The ATT button switches the 20 dB attenuator. The AGC button steps through the fast, mid and slow time constants, and its label shows the initial letter of the current setting. The NB and NR buttons switch the noise blanker and the noise reduction. These functions are read every two seconds, so changes made at the front panel of the radio are reflected within a few seconds.
 
@@ -548,17 +588,17 @@ Repeater operation is supported in the FM and DV modes, in which a further butto
 
 The scope controls are divided into two groups. The first group is applied to the radio and comprises the scope mode, the span, the reference level and the sweep speed. Four modes are provided. In centre mode the display is centred on the operating frequency and moves with it. In fixed mode the edges of the display remain fixed while the operating frequency moves across it. The two scroll modes are variants of these in which the display is scrolled as the edges are reached. The span can be set only in the centre modes.
 
-The second group affects only the display in the application and comprises the floor, the contrast and the colour table described in Section 2.2. These settings are preserved between launches. A frequency axis is drawn beneath the waterfall, with labels placed at round frequencies in steps of 1, 2 or 5 times a power of ten so that the labels are spaced at least 80 points apart. Faint grid lines are drawn at the same frequencies across the spectrum.
+The second group affects only the display in the application and comprises the floor, the contrast and the colour table described in Section 2.2. These settings are preserved between launches. The spectrum is 110 points high. Its vertical axis follows the logarithmic values of the radio, from the floor at the bottom to full scale at the top, and its grid lines are not labelled in decibels, since the number of decibels represented by one step of amplitude is not published by Icom. A frequency axis is drawn beneath the waterfall, with labels placed at round frequencies in steps of 1, 2 or 5 times a power of ten so that the labels are spaced at least 80 points apart. Faint grid lines are drawn at the same frequencies across the spectrum.
 
 The display can be frozen with the Pause button, or with the P key, so that a signal can be examined at leisure. While the display is paused, new sweeps from the radio are discarded and a badge marked PAUSED is shown. The radio, the audio, the meters, the frequency display and tuning by tapping the waterfall continue to work normally. When the display is resumed, the waterfall is continued from the frozen image, and sweeps received during the pause are not shown.
 
 ### 7.6 Audio
 
-Received audio is reproduced automatically once a connection has been made. A speaker button mutes the audio and a slider sets the volume. On the iPad an audio session is configured for simultaneous playback and recording so that transmission can begin without interruption of the received audio. Both audio paths are illustrated in Figure 13.
+Received audio is reproduced automatically once a connection has been made. A speaker button mutes the audio and a slider sets the volume. On the iPad an audio session is configured for simultaneous playback and recording so that transmission can begin without interruption of the received audio. Both audio paths are illustrated in Figure 14.
 
-![Figure 13](figures/fig10-audio.png)
+![Figure 14](figures/fig10-audio.png)
 
-*Figure 13. Paths of received and transmitted audio.*
+*Figure 14. Paths of received and transmitted audio.*
 
 ### 7.7 Transmission
 
@@ -572,59 +612,59 @@ The microphone gain set by the MIC slider is applied before a limiter, and a cha
 
 The quality of the transmitted audio also depends on settings of the radio. Audio received over the network is scaled by the WLAN MOD Level, found under SET, Connectors, MOD Input, and it is then processed by the speech compressor if COMP is enabled [2]. The MIC slider and the WLAN MOD Level should be adjusted together so that the ALC meter of the radio moves only slightly on voice peaks, since a transmitter driven well into ALC produces distorted and wide signals. A microphone or headset close to the mouth gives much better results than the built-in microphone of an iPad or Mac, which is distant from the speaker and receives the reverberation of the room. The result is best checked by transmitting into a dummy load while listening with the monitor function of the radio, or by recording the transmitted signal on a separate receiver.
 
-Several safeguards are applied, because a remote transmitter that remains keyed through a software or network fault could cause interference and could damage equipment. The transmitter is released automatically after 180 s. It is released whenever the application ceases to be the active application, since the release of a key cannot be detected reliably once focus has been lost. It is released when the connection fails and before any deliberate disconnection. The command that releases the transmitter is sent twice, so that the loss of a single packet does not leave the transmitter keyed. It remains the responsibility of the operator to confirm that remote operation is permitted under the terms of the relevant licence, and initial testing into a dummy load at low power is recommended. The transmit states and the conditions that end transmission are illustrated in Figure 14.
+Several safeguards are applied, because a remote transmitter that remains keyed through a software or network fault could cause interference and could damage equipment. The transmitter is released automatically after 180 s. It is released whenever the application ceases to be the active application, since the release of a key cannot be detected reliably once focus has been lost. It is released when the connection fails and before any deliberate disconnection. The command that releases the transmitter is sent twice, so that the loss of a single packet does not leave the transmitter keyed. It remains the responsibility of the operator to confirm that remote operation is permitted under the terms of the relevant licence, and initial testing into a dummy load at low power is recommended. The transmit states and the conditions that end transmission are illustrated in Figure 15.
 
-![Figure 14](figures/fig11-transmit.png)
+![Figure 15](figures/fig11-transmit.png)
 
-*Figure 14. Transmit states and the conditions under which the transmitter is released.*
+*Figure 15. Transmit states and the conditions under which the transmitter is released.*
 
 ### 7.8 The keyboard map
 
-Every command of the interface can be assigned to a key, with or without modifier keys. The assignments are edited in a sheet opened from the keyboard button in the connection bar. A command is selected and the new key is then pressed. A key assigned to one command is removed from any other command to which it was previously assigned, and the default assignments can be restored at any time. Keys are not intercepted while a text field is being edited. The default assignments follow the conventions of the vi editor and are given in Table 7.
+Every command of the interface can be assigned to a key, with or without modifier keys. The assignments are edited in a sheet opened from the keyboard button in the connection bar. A command is selected and the new key is then pressed. A key assigned to one command is removed from any other command to which it was previously assigned, and the default assignments can be restored at any time. Keys are not intercepted while a text field is being edited. Letters are case-sensitive and are shown as they are typed, so that m and M are different keys, the capital being typed with the Shift key. The default assignments follow the conventions of the vi editor and are given in Table 8.
 
-*Table 7. Default keyboard assignments.*
+*Table 8. Default keyboard assignments.*
 
 | Key | Command |
 |---|---|
-| L | Selected digit up |
-| H | Selected digit down |
-| K | Digit selector left, giving a coarser step |
-| J | Digit selector right, giving a finer step |
+| l | Selected digit up |
+| h | Selected digit down |
+| k | Digit selector left, giving a coarser step |
+| j | Digit selector right, giving a finer step |
 | Up arrow | Next band up |
 | Down arrow | Next band down |
 | Right arrow | Wider span |
 | Left arrow | Narrower span |
-| M | Next mode |
-| Shift M | Previous mode |
-| F | Next filter |
-| R | RIT on or off |
-| Shift R | RIT offset cleared |
+| m | Next mode |
+| M | Previous mode |
+| f | Next filter |
+| r | RIT on or off |
+| R | RIT offset cleared |
 | Right bracket | RIT offset up by 10 Hz |
 | Left bracket | RIT offset down by 10 Hz |
-| G | Next AGC time constant |
-| B | Noise blanker on or off |
-| N | Noise reduction on or off |
-| D | DATA mode on or off |
-| U | Next duplex setting (simplex, DUP minus, DUP plus) |
+| g | Next AGC time constant |
+| b | Noise blanker on or off |
+| n | Noise reduction on or off |
+| d | DATA mode on or off |
+| u | Next duplex setting (simplex, DUP minus, DUP plus) |
 | Full stop | Reference level up |
 | Comma | Reference level down |
-| C | Centre or fixed scope mode |
-| P | Pause or resume the scope display |
-| S | Mute or unmute audio |
+| c | Centre or fixed scope mode |
+| p | Pause or resume the scope display |
+| s | Mute or unmute audio |
 | Shift up arrow | Volume up |
 | Shift down arrow | Volume down |
 | Space | Push to talk, held |
-| Command K | Connect or disconnect |
+| Command k | Connect or disconnect |
 
 The commands for tuning, RIT offset, reference level and volume are repeated while the key is held. The preamplifier, attenuator and repeater tone commands carry no default keys but can be assigned in the same way as any other command. The assignments are saved together with a list of the commands that existed at the time of saving. Commands added in later versions of the application therefore receive their default keys automatically, unless those keys have already been assigned elsewhere.
 
 ### 7.9 Packet radio and APRS
 
-The Packet screen is opened with the button marked by radio waves in the connection bar. When Decode packet is switched on, the received audio is passed to the software TNC described in Section 5.6, and each frame heard is listed under Monitor in the customary form, with the source, destination and path followed by the information field. APRS reports are collected under Stations, where the latest position, the latest report and the number of packets are shown for each station, and the stations whose positions are known are marked on a map under Map. Objects and items are listed under their own names. Decoding continues while the screen is closed, and the setting is remembered between launches.
+The Packet screen is opened with the button marked by radio waves in the connection bar. On the Mac it is opened in a window of its own, which can be moved and resized independently of the main window so that the spectrum and waterfall remain visible. On the iPad it is opened as a panel at the right of the main window, and it is closed with Done or with the same button. When Decode packet is switched on, the received audio is passed to the software TNC described in Section 5.6, and each frame heard is listed under Monitor in the customary form, with the source, destination and path followed by the information field. APRS reports are collected under Stations, where the latest position, the latest report and the number of packets are shown for each station, and the stations whose positions are known are marked on a map under Map. Objects and items are listed under their own names. Decoding continues while the screen is closed, and the setting is remembered between launches.
 
 For APRS in Australia the radio is tuned to 145.175 MHz in FM. The squelch should be opened fully, since a squelch that opens only when a signal appears cuts off the start of each packet, and the flags at the start are needed by the receiver to lock to the bit timing.
 
-The received audio can be recorded with Record audio, so that signals can be collected for testing and for the improvement of the decoder. Each recording is written as a 16-bit mono Waveform Audio File Format (WAV) file at the audio rate of the radio, and its name records the date, time, frequency and mode, as in WaveDeck-20261214-091500-145.175MHz-FM.wav. A recording ends when it is stopped, when the connection is closed or after one hour, and at 8 kHz it occupies about 1 MB per minute. Recordings are listed under Recordings, where each can be decoded again, shared or deleted. On the iPad they are also visible in the Files application, in the folder Recordings under On My iPad and WaveDeck.
+The received audio can be recorded with Record audio, so that signals can be collected for testing and for the improvement of the decoder. Each recording is written as a 16-bit mono Waveform Audio File Format (WAV) file at the audio rate of the radio, and its name records the date, time, frequency and mode, as in WaveDeck-20261214-091500-145.175MHz-FM.wav. A recording ends when it is stopped, when the connection is closed or after one hour, and at 16 kHz it occupies about 2 MB per minute, or half as much at 8 kHz. Recordings are listed under Recordings, where each can be decoded again, shared or deleted. On the iPad they are also visible in the Files application, in the folder Recordings under On My iPad and WaveDeck. On the Mac a recording is shown in the Finder with the folder button beside it. The files are kept in the container of the application, in Library, Containers, the bundle identifier of the application, Data, Documents and Recordings within the home folder of the user, which can also be opened with Go to Folder in the Finder.
 
 Position reports are sent from the Beacon view. The call sign of the station is entered, with a secondary station identifier (SSID) if one is wanted, together with a symbol, a comment and a digipeater path, which is WIDE1-1,WIDE2-1 by default. The position is taken from the location services of the iPad or Mac, for which permission is requested when it is first needed, or a fixed position may be entered in decimal degrees, with south and west negative. Each report is sent as an uncompressed position without a timestamp, addressed to the destination APZWDK, the prefix APZ being reserved in APRS for experimental software. A beacon is sent once with Send beacon now, or repeatedly at an interval of between 30 s and one hour. Intervals shorter than 10 minutes are intended for testing, since on a shared APRS channel they take airtime from other stations, and a reminder to that effect is shown when one is chosen. Repeated beacons are switched off whenever the application is started. Packets are transmitted only while TX is switched on in the main window, the frequency and mode are not changed by the application, and a frame that has been sent is shown in the monitor with the mark sent. The deviation of the transmitted tones is governed by WLAN MOD Level on the radio and should be about 3 kHz.
 
@@ -634,7 +674,7 @@ APRS messages are exchanged in the Messages view, in which conversations are lis
 
 ## 8. Testing and verification
 
-The application has been tested with an IC-705 on an iPad running iPadOS and on a Mac running macOS, with the radio both joined to an existing wireless network and operated as an access point. Reception, the scope and waterfall, tuning, the receiver controls and transmission were exercised with the radio.
+The application has been tested with an IC-705 on an iPad running iPadOS and on a Mac running macOS, with the radio both joined to an existing wireless network and operated as an access point. Reception, the scope and waterfall, tuning, the receiver controls and transmission were exercised with the radio. A position beacon sent by WaveDeck on 14 December 2026 was received by the VK2AMW-3 digipeater, passed by an Internet gateway to the APRS Internet System and reported by aprs.fi, which confirms the transmitting half of the TNC on the air. The position in that beacon was entered by hand for the test and is not the location of the station.
 
 A unit test target, WaveDeckTests, is included and is run in Xcode with the Test command of the Product menu. No radio is needed. The tests examine the CI-V codec, including the encoding of frequencies, levels and scope settings and the decoding of replies. They examine the packet builders and parsers of the transport layer, using packets captured from a real IC-705 where possible, and they examine the encoding of passwords against known values. Further tests cover the snapping of frequencies to the tuning step, the stepping through lists of modes and settings, the conversion of meter readings, the choice of axis labels and the handling of key assignments. The pacing of transmit audio described in Section 7.7 is tested with a simulated clock, so that the reserve, the steady rate, the recovery from a delayed timer and the discarding of an old backlog are each checked without a radio, as is the conversion between samples and 16-bit PCM. The packet layer is tested with signals generated by its own modulator, to which twist and noise are added, and the frame check sequence, bit stuffing, AX.25 addresses and the decoding of each kind of APRS report are compared with values from the specifications [15], [16]. The reading and writing of WAV files are tested as well, as are the encoding of positions for transmission, the number of flags in the TX delay, the detection of a busy channel and the pacing of a clip without loss. The handling of messages is tested by simulating a conversation, in which acknowledgement, the suppression of repeats and the confirmation of delivery are checked.
 
@@ -666,9 +706,9 @@ If the application stops responding, it can be paused from the debug bar in Xcod
 
 The network protocol has been reconstructed from open-source implementations rather than from a specification, and it may be altered by future firmware from Icom. The S-meter calibration is approximate, as discussed in Section 2.3. Audio is limited by default to a bandwidth of 4 kHz. The interface has been designed for the screen of an iPad or a Mac, and the iPhone is not supported. Control of the second VFO, split operation and the memory channels of the radio has not yet been implemented and is planned for a later version. The obfuscation of credentials described in Section 4.5 offers no protection against an observer on the same wireless network, and that weakness is inherent in the protocol rather than in the application. The National Marine Electronics Association (NMEA) data stream of the internal GPS receiver is not carried by the network protocol and is therefore unavailable to the application [4].
 
-Interfaces for other software, of the kind provided by kappanhang, could usefully be added in the Mac version. A rigctld server would allow logging and digital-mode programs such as WSJT-X to share control of the radio through Hamlib, and the received audio could be offered to such programs as an audio device. Support for the other radios listed in Section 1 is the most substantial extension in prospect. The network layer described in Section 4 is common to every Icom radio in which the RS-BA1 server is built, and it would be expected to serve those radios without change [3][4]. The CI-V layer is a different matter, and the differences that would have to be accommodated are summarised in Table 8. They would be gathered into one profile for each radio, held in the type RigProfile, and the profile would be chosen when the session is established, from the name and CI-V address that the radio reports in its capabilities packet.
+Interfaces for other software, of the kind provided by kappanhang, could usefully be added in the Mac version. A rigctld server would allow logging and digital-mode programs such as WSJT-X to share control of the radio through Hamlib, and the received audio could be offered to such programs as an audio device. Support for the other radios listed in Section 1 is the most substantial extension in prospect. The network layer described in Section 4 is common to every Icom radio in which the RS-BA1 server is built, and it would be expected to serve those radios without change [3][4]. The CI-V layer is a different matter, and the differences that would have to be accommodated are summarised in Table 9. They would be gathered into one profile for each radio, held in the type RigProfile, and the profile would be chosen when the session is established, from the name and CI-V address that the radio reports in its capabilities packet.
 
-*Table 8. Differences to be accommodated for each further radio.*
+*Table 9. Differences to be accommodated for each further radio.*
 
 | Item | Difference from the IC-705 |
 |---|---|
@@ -732,6 +772,10 @@ Questions, corrections and reports of faults may be sent to Philip VK2APL at phi
 [17] Icom Inc., *IC-9700 CI-V Reference Guide*, VHF/UHF all mode transceiver. Osaka, Japan, Icom Inc. Available from the Icom support website.
 
 [18] Icom Inc., *IC-7610 CI-V Reference Guide*, HF/50 MHz transceiver. Osaka, Japan, Icom Inc. Available from the Icom support website.
+
+[19] J. Langner, WB2OSZ, *A Better APRS Packet Demodulator, Part 1, 1200 Baud*. Dire Wolf documentation, 2017. Available from the Dire Wolf repository on GitHub.
+
+[20] J. Langner, WB2OSZ, *Dire Wolf, a Software Terminal Node Controller*. Source repository github.com/wb2osz/direwolf, GNU General Public License, version 2.
 
 ---
 

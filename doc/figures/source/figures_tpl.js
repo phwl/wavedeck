@@ -93,7 +93,7 @@ function figStack(c) {
   c.box(left, 2.15, w, 0.55, "UDP, ports 50001, 50002, 50003", { fill: C.grey, color: C.white, size: 12, bold: true, round: false });
   c.box(left, 1.3, w, 0.8, "RS-BA1 protocol\n16-byte header, sequence numbers, pings, retransmission",
         { fill: C.teal, color: C.white, size: 12, round: false });
-  const top = [["Login and\nstream set-up", C.teal], ["CI-V frames\nFE FE … FD", C.amber], ["PCM audio\n8 kHz, 16-bit", C.purple]];
+  const top = [["Login and\nstream set-up", C.teal], ["CI-V frames\nFE FE … FD", C.amber], ["PCM audio\n16-bit", C.purple]];
   const tw = (w - 0.2) / 3;
   top.forEach(([t, col], i) => {
     c.box(left + i * (tw + 0.1), 0.2, tw, 1.0, t, { fill: col, color: C.white, size: 12, bold: true, round: false });
@@ -389,6 +389,32 @@ function figRadio(c) {
   c.label(0, 3.6, 9, 0.35, "Network settings take effect after a restart. Router settings, 20 MHz width and channel 1, 6 or 11.", { size: 11, color: C.grey });
 }
 
+// 14. APRS decoder: two paths, nine slicers each
+function figDecoder(c) {
+  const P = C.packet;
+  c.box(0, 1.45, 1.05, 1.1, "Radio audio\n16 kHz\n(or 8 kHz)", { fill: C.navy, color: C.white, size: 10.5, bold: true });
+  const paths = [[0.25, "Unfiltered", ""], [2.65, "Band-pass", "900 to 2500 Hz"]];
+  paths.forEach(([y, t, s]) => {
+    c.arrow(1.07, 2.0, 1.3, y + 0.55, { color: P });
+    c.box(1.32, y, 1.35, 1.1, s ? t + "\n" + s : t, { fill: C.mist, line: P, keepLine: true, size: 10.5 });
+    c.arrow(2.69, y + 0.55, 2.86, y + 0.55, { color: P });
+    c.box(2.88, y, 1.55, 1.1, "Tone correlators\n1200, 2200 Hz\n1.125 ms window\nnormalised", { fill: C.mist, line: P, keepLine: true, size: 9.5 });
+    c.arrow(4.45, y + 0.55, 4.62, y + 0.55, { color: P });
+    for (let k = 2; k >= 0; k--) {
+      const d = k * 0.07;
+      c.box(4.64 + d, y - d, 1.45, 1.1, k ? "" : "9 slicers\nspace gain\n−3 to +9 dB", { fill: k ? C.white : C.packet, line: P, keepLine: true, color: C.white, size: 10, bold: true });
+    }
+    c.arrow(6.11, y + 0.55, 6.28, y + 0.55, { color: P });
+    for (let k = 2; k >= 0; k--) {
+      const d = k * 0.07;
+      c.box(6.3 + d, y - d, 1.3, 1.1, k ? "" : "Bit clock (PLL)\nNRZI, HDLC\nFCS check", { fill: k ? C.white : C.mist, line: P, keepLine: true, size: 9.5 });
+    }
+    c.arrow(7.76, y + 0.55 - 0.07, 7.83, 2.0, { color: P });
+  });
+  c.box(7.85, 1.45, 1.15, 1.1, "Duplicates\nremoved\nAX.25 frame", { fill: C.amber, color: C.white, size: 10, bold: true });
+  c.label(2.9, 1.5, 4.85, 0.95, "Eighteen decoders share two tone measurements.\nThe 0 dB slicers also detect a busy channel.", { size: 9.5, color: C.navy });
+}
+
 const FIGURES = [
   { id: "fig01-overview", draw: figOverview },
   { id: "fig02-stack", draw: figStack },
@@ -403,6 +429,7 @@ const FIGURES = [
   { id: "fig11-transmit", draw: figTransmit },
   { id: "fig12-install", draw: figInstall },
   { id: "fig13-radio", draw: figRadio },
+  { id: "fig15-decoder", draw: figDecoder },
 ];
 
 module.exports = { FIGURES, makeCtx, C };

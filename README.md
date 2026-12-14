@@ -26,28 +26,30 @@ The full user and technical manual, with figures, protocol descriptions and refe
   The red line marks where the radio is tuned.
 - **Keyboard** (Mac, or iPad with a keyboard): every command has a key, and you can
   change them with the keyboard button in the connection bar (click a command's key,
-  then press the new one; modifiers allowed). Defaults are vi-style
+  then press the new one; modifiers allowed). Letters are case-sensitive, so `m` and `M`
+  (Shift-m) are different keys. Defaults are vi-style
   (if you changed keys before, press *Reset to defaults* to get these):
 
   | Key | Command | Key | Command |
   |---|---|---|---|
-  | L / H | selected digit up / down | K / J | digit selector left / right |
+  | l / h | selected digit up / down | k / j | digit selector left / right |
   | ↑ / ↓ | next band up / down | ← / → | narrower / wider span |
-  | M / ⇧M | next / previous mode | F | next filter |
-  | R / ⇧R | RIT on / off, clear | [ / ] | RIT offset down / up (10 Hz) |
-  | B / N | noise blanker / noise reduction | G / D | AGC speed / DATA mode |
-  | U | duplex SIMP / DUP− / DUP+ (FM, DV) | | |
+  | m / M | next / previous mode | f | next filter |
+  | r / R | RIT on / off, clear | [ / ] | RIT offset down / up (10 Hz) |
+  | b / n | noise blanker / noise reduction | g / d | AGC speed / DATA mode |
+  | u | duplex SIMP / DUP− / DUP+ (FM, DV) | | |
   | ⇧↑ / ⇧↓ | volume up / down | . / , | reference level up / down |
-  | C | centre / fixed scope | S | mute / unmute |
-  | Space | push to talk (hold) | ⌘K | connect / disconnect |
-  | P | pause / resume the scope display | | |
-- **Pause:** the Pause button (or P) freezes the spectrum and waterfall so you can study
+  | c | centre / fixed scope | s | mute / unmute |
+  | Space | push to talk (hold) | ⌘k | connect / disconnect |
+  | p | pause / resume the scope display | | |
+- **Pause:** the Pause button (or p) freezes the spectrum and waterfall so you can study
   them; the radio, audio, meters and tap-to-tune keep working. Press again to resume.
 - **Frequency axis:** labels at round frequencies across the scope (e.g. every 50 kHz on
   a 300 kHz span), with matching faint grid lines on the spectrum.
 - **Receiver:** the S-meter updates four times a second (green to S9, red above). The
   AF, RF and SQL sliders set audio gain, RF gain and squelch; FIL1–FIL3 choose the
-  filter for the current mode. Turning the knobs on the radio updates the sliders.
+  filter for the current mode, each drawn as its passband (widest to narrowest; hover for
+  the width, e.g. FM 15 / 10 / 7 kHz). Turning the knobs on the radio updates the sliders.
   **P.AMP** cycles OFF / P.AMP1 / P.AMP2, **ATT** switches the 20 dB attenuator, **AGC**
   cycles FAST / MID / SLOW, and **NB** / **NR** switch the noise blanker and noise
   reduction; lit buttons are on.
@@ -59,7 +61,8 @@ The full user and technical manual, with figures, protocol descriptions and refe
   (0.1 to 7.6 MHz presets), TONE or TSQL, and the CTCSS tone (the IC-705's 48 tones).
 - **Scope controls:** centre / fixed / scroll modes, span (±2.5 kHz to ±500 kHz, centre
   modes), reference level (±20 dB) and sweep speed are set on the radio. Floor, contrast
-  and colours change only the app's waterfall and are remembered.
+  and colours change only the app's display and are remembered; Floor also sets the bottom
+  of the spectrum, which stretches the levels above it to fill the height.
 - **Transmit:** switch **TX** on first (it starts off). Then hold **PTT** (or Space) to
   talk, or turn on **Latch** to press once to start and again to stop. PWR sets RF
   power, MIC sets microphone gain. While transmitting the frequency turns red, a red TX
@@ -76,7 +79,8 @@ The full user and technical manual, with figures, protocol descriptions and refe
   your mouth rather than the built-in one. Check yourself with the radio's monitor into a
   dummy load, or on another receiver.
 - **Packet / APRS (receive):** the radio-waves button in the connection bar opens the
-  Packet screen. Switch on **Decode packet** and tune to 145.175 MHz FM (Australian APRS)
+  Packet screen: a separate window on the Mac (move it beside the main window to keep
+  the scope in view), or a panel at the right on the iPad. Switch on **Decode packet** and tune to 145.175 MHz FM (Australian APRS)
   with the squelch fully open. Frames appear under **Monitor**, APRS stations under
   **Stations** and on the **Map**. Decoding carries on while the screen is closed.
 - **APRS beacon (transmit):** on the **Beacon** tab enter your call sign (e.g. `VK2APL-7`),
@@ -93,15 +97,21 @@ The full user and technical manual, with figures, protocol descriptions and refe
   60, 120 and 240 s until acknowledged, and show *sending*, *delivered ✓*, *rejected* or
   *not acknowledged* (with **Send again**). Messages are kept between launches.
 - **Audio recording:** **Record audio** on the Packet screen saves the received audio as
-  16-bit mono WAV (`WaveDeck-20261214-091500-145.175MHz-FM.wav`, about 1 MB a minute at
-  8 kHz, up to an hour). Under **Recordings** each file can be decoded again, shared, or
-  deleted; on the iPad they are also in Files > On My iPad > WaveDeck > Recordings.
+  16-bit mono WAV at the receive rate (`WaveDeck-20261214-091500-145.175MHz-FM.wav`, about
+  2 MB a minute at 16 kHz, up to an hour). Under **Recordings** each file can be decoded again, shared, or
+  deleted; on the iPad they are also in Files > On My iPad > WaveDeck > Recordings, and on
+  the Mac the folder button shows the file in the Finder (they live in
+  `~/Library/Containers/<bundle id>/Data/Documents/Recordings`).
 - **Reconnect:** if the connection drops after it has worked, the app reconnects by
-  itself (after 2, 4, 8, 16 then every 30 s). On iPad it releases the radio when sent
-  to the background and reconnects on return.
+  itself (after 2, 4, 8, 16 then every 30 s). A first connection that fails (at launch or
+  from the button) is retried up to 4 times, unless the user ID or password is wrong. On
+  iPad it releases the radio when sent to the background and reconnects on return; on the
+  Mac it releases the radio when the app quits, so the next launch connects straight away.
+  Closing the main window on the Mac closes the Packet window and quits.
 - **Audio:** receive audio plays automatically; use the speaker button to mute and the
-  slider for volume. It is 8 kHz 16-bit audio, which suits SSB/CW and weak Wi-Fi; set
-  `rxSampleRate` in `IcomPacket.AudioOptions` to 16000 for better quality.
+  slider for volume. It is 16 kHz 16-bit audio by default; clear **High-quality audio**
+  in the connection pop-up for 8 kHz, which halves the Wi-Fi traffic (from the next
+  connection). Transmit audio is always 8 kHz.
 
 ## Repository layout
 
@@ -205,7 +215,8 @@ Paths are relative to `app/WaveDeck`.
 **Packet/** (the software TNC)
 | File | Contents |
 |---|---|
-| `PacketReceiver.swift` | Audio in, AX.25 frames out (the receive chain) |
+| `PacketReceiver.swift` | Audio in, AX.25 frames out: two receive chains, one band-passed, each with nine slicers (space-tone gain −3 to +9 dB) |
+| `BandPassFilter.swift` | 900 to 2500 Hz FIR filter for the second chain |
 | `AFSKDemodulator.swift` | Bell 202 tone correlators with twist correction; `BitClock` (PLL) |
 | `HDLC.swift` | Flags, bit stuffing, FCS (CRC-16/X-25); decoder (with busy-channel detection) and encoder |
 | `AX25Frame.swift` | Addresses, control, PID, information; monitor text |
@@ -220,7 +231,7 @@ Paths are relative to `app/WaveDeck`.
 | `ScopeModel.swift` | Spectrum, waterfall image, band edges, waterfall floor/contrast/colours |
 | `ContentView.swift` | Screen layout |
 | `FrequencyDisplay.swift` | Icom-style frequency readout: tap a digit for the step, drag to tune |
-| `ConnectionBar.swift`, `TuningPanel.swift`, `BandBar.swift`, `ReceiverPanel.swift`, `TransmitPanel.swift`, `ScopeControlBar.swift`, `ScopePanel.swift` | Panels (`ScopePanel` handles tap-to-tune) |
+| `ConnectionBar.swift`, `TuningPanel.swift`, `BandBar.swift`, `ReceiverPanel.swift`, `FilterWidthPicker.swift`, `TransmitPanel.swift`, `ScopeControlBar.swift`, `ScopePanel.swift` | Panels (`ScopePanel` handles tap-to-tune) |
 | `KeyMap.swift`, `KeyMapView.swift` | Keyboard commands, saved key assignments, and the settings sheet |
 | `MicrophoneCapture.swift` | Microphone to 8 kHz mono while transmitting |
 | `AudioPlayer.swift` | Plays received audio with a short jitter buffer |

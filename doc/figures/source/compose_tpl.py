@@ -125,13 +125,15 @@ for sh in list(t.shapes):
     elif sh.name == "TextBox 6":
         tf = sh.text_frame
         tf.text = ""
-        r = tf.paragraphs[0].add_run(); r.text = "Philip VK2APL"
+        p1 = tf.paragraphs[0]
+        r = p1.add_run(); r.text = "Philip VK2APL"
         r.font.size = Pt(12); r.font.name = "Arial"; r.font.bold = True; r.font.color.rgb = RGBColor(0x41, 0x41, 0x41)
-        p2 = tf.add_paragraph()
-        r = p2.add_run(); r.text = "philip.vk2apl@gmail.com"
+        r = p1.add_run(); r.text = "   "
+        r.font.size = Pt(12); r.font.name = "Arial"
+        r = p1.add_run(); r.text = "philip.vk2apl@gmail.com"
         r.font.size = Pt(12); r.font.name = "Arial"; r.font.color.rgb = OCHRE
         r.hyperlink.address = "mailto:philip.vk2apl@gmail.com"
-        p3 = tf.add_paragraph(); p3.space_before = Pt(10)
+        p3 = tf.add_paragraph(); p3.space_before = Pt(4)
         r = p3.add_run(); r.text = "github.com/phwl/wavedeck"
         r.font.size = Pt(12); r.font.name = "Arial"; r.font.color.rgb = OCHRE
         r.hyperlink.address = REPO_URL
@@ -149,7 +151,7 @@ def add_shadow(shape):
         '<a:srgbClr val="000000"><a:alpha val="40000"/></a:srgbClr></a:outerShdw></a:effectLst>'))
 
 img = Image.open("ui.png")
-crop_w, crop_h = 0.62, 0.60                    # controls, spectrum and the start of the waterfall
+crop_w, crop_h = 1.0, 0.68                     # whole width, down to the packet bursts in the waterfall
 win_w, bar_h = 4.3, 0.24
 pic_h = win_w * (img.height * crop_h) / (img.width * crop_w)
 win_x, win_y = 5.4, (5.625 - bar_h - pic_h) / 2
@@ -207,13 +209,14 @@ content = [
   "All controls are placed in one window, with the radio settings above the scope.",
   "The main window is shown as it appears on the Mac during reception on the two-metre band, and the numbered regions follow "
   "the window from top to bottom. The connection bar begins with a button labelled Disconnected in red or Connected in "
-  "green, which is pressed to connect or disconnect and whose arrow opens the address, user identifier and password of the radio. The "
+  "green, which is pressed to connect or disconnect and whose arrow opens the address, user identifier and password of the radio, "
+  "followed by the buttons that open the keyboard map and the Packet window. The "
   "frequency is displayed in the Icom manner, the marker above the digits indicating the tuning step, and it is followed by "
-  "the RIT control, the repeater settings, the DATA switch and the mode. The receiver rows contain the S-meter, the filters, "
-  "the receiver functions and the gain controls, and the transmit row contains the PTT button, the power and microphone "
+  "the RIT control, the repeater settings, the DATA switch and the mode buttons. The receiver rows contain the S-meter, the "
+  "gain controls, the filters and the receiver functions, and the transmit row contains the PTT button, the power and microphone "
   "levels and the transmit meters. The lower half is occupied by the scope controls, the spectrum and the waterfall, in which "
-  "the red line marks the tuned frequency. In the example, a repeater output near 146.875 MHz is received at S5, with a "
-  "600 kHz negative offset set for transmission."),
+  "the red line marks the tuned frequency. In the example, the APRS frequency of 145.175 MHz is received with the widest "
+  "filter, FIL1, and short bursts from APRS packets can be seen in the waterfall on either side of the red line."),
  (5, 1, "Protocol", "Protocol Stack",
   "CI-V frames are carried by the RS-BA1 protocol over UDP, and colours mark the WaveDeck layers.",
   "The IC-705 is commanded through CI-V, a byte-oriented protocol that Icom documents for each radio. Over a network, CI-V "
@@ -303,10 +306,11 @@ content = [
   "that arrive within 0.8 s of a change made by the application are disregarded, so that holding a key steps the frequency "
   "evenly."),
  (16, 9, "Software", "Audio Paths",
-  "Audio is carried in both directions as 16-bit PCM at 8 kHz.",
-  "Received audio is requested as 16-bit linear PCM at 8 kHz, which is sufficient for speech and for Morse. A jitter buffer of "
+  "Audio is received as 16-bit PCM at 16 kHz and sent at 8 kHz.",
+  "Received audio is requested as 16-bit linear PCM at 16 kHz by default, which improves the sound and the decoding of packets, "
+  "or at 8 kHz, which halves the Wi-Fi traffic and is sufficient for speech and for Morse. A jitter buffer of "
   "0.15 s absorbs the variation in arrival times over Wi-Fi, and any backlog beyond 0.5 s is discarded so that the audio "
-  "remains close to real time. For transmission, the microphone signal is converted to the same format, and its peaks are "
+  "remains close to real time. For transmission, the microphone signal is converted to 16-bit PCM at 8 kHz, since the transmitter passes less than 3 kHz, and its peaks are "
   "held below full scale by a limiter rather than clipped. The microphone delivers audio in irregular blocks, often 100 ms "
   "at a time, whereas the radio plays from a buffer of only 150 ms, so packets are not sent as they arrive. A reserve of "
   "80 ms is gathered first, and one packet of 20 ms is then sent at a steady pace, as wfview also does. Without that "
@@ -339,8 +343,8 @@ content = [
 ]
 
 callouts = json.load(open("callouts.json"))
-legend = ["Connection bar", "Frequency and tuning step", "RIT offset", "Repeater shift and DATA", "Mode",
-          "Bands and volume", "S-meter and filters", "P.AMP, ATT, AGC, NB, NR", "AF, RF and SQL levels",
+legend = ["Connection, keys, Packet", "Frequency and tuning step", "RIT offset", "Repeater shift and DATA", "Mode",
+          "Bands and volume", "S-meter", "Filters, P.AMP, ATT, AGC, NB, NR", "AF, RF and SQL levels",
           "Transmit controls and meters", "Scope mode, span, level, speed", "Pause and waterfall display",
           "Spectrum, waterfall, tuned frequency"]
 
@@ -433,7 +437,7 @@ from pptx.enum.chart import XL_CHART_TYPE, XL_LABEL_POSITION
 sw = slides[13]
 prepare_content(sw, "Software", "Implementation in Swift",
                 "The application is written entirely in Swift and SwiftUI, and no third-party packages are used.")
-stats = [("6,500", "lines of Swift code"), ("64", "source files in five layers"), ("59", "unit tests, run without a radio")]
+stats = [("6,800", "lines of Swift code"), ("66", "source files in five layers"), ("66", "unit tests, run without a radio")]
 for i, (num, label) in enumerate(stats):
     y = 1.42 + i * 0.86
     card = sw.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(0.61), Inches(y), Inches(2.75), Inches(0.76))
@@ -443,7 +447,7 @@ for i, (num, label) in enumerate(stats):
     textbox(sw, 1.85, y + 0.04, 1.48, 0.68, label, size=10.5, name=f"Stat {i + 1} label")
 cd = CategoryChartData()
 cd.categories = ["Graphical interface", "Transport", "Radio control", "CI-V codec", "Packet (TNC)"]
-cd.add_series("Lines of code", (3362, 1190, 801, 549, 577))
+cd.add_series("Lines of code", (3536, 1194, 807, 549, 663))
 gf = sw.shapes.add_chart(XL_CHART_TYPE.BAR_CLUSTERED, Inches(3.6), Inches(1.36), Inches(5.79), Inches(2.6), cd)
 gf.name = "Code per layer"
 ch = gf.chart
@@ -479,14 +483,14 @@ textbox(sw, 3.6, 4.36, 5.79, 0.26,
 set_notes(sw, "WaveDeck is written entirely in Swift, with the user interface in SwiftUI, and it depends on no "
     "third-party packages. The RS-BA1 protocol is built on Apple's Network framework, audio on AVFoundation, and the "
     "password is held in the system keychain through the Security framework, the APRS map is drawn with MapKit, and the position for APRS beacons is taken from Core Location. The source "
-    "amounts to about 8,400 lines in 64 files, of which about 6,500 are code and the remainder comments and blank lines, and "
+    "amounts to about 8,900 lines in 66 files, of which about 6,800 are code and the remainder comments and blank lines, and "
     "it defines some 155 types. The chart gives the code in each of the four layers and in the packet layer, which stands "
     "beside them. The graphical interface is the largest, since it holds the views, "
     "the keyboard map and the audio playback and capture, while the codec layer is the smallest because it consists only "
     "of pure functions that translate between commands and bytes. All radio state and all interface updates are confined "
     "to the main actor, network input is handled on a background queue, and the code compiles under the strict concurrency "
     "checking of Swift 6 as well as under Swift 5. A single multiplatform target builds the application for the iPad and "
-    "for the Mac, and the same files can be opened in Swift Playgrounds. Fifty-nine unit tests cover the codec, the packet "
+    "for the Mac, and the same files can be opened in Swift Playgrounds. Sixty-six unit tests cover the codec, the packet "
     "formats, the tuning logic, the software TNC, APRS and messaging, several of them using packets captured from a real IC-705, and none of them requires a "
     "radio.")
 
@@ -540,7 +544,7 @@ groups = [
                      ("app/WaveDeck/GUI", "SwiftUI views, audio, keys"),
                      ("app/WaveDeck/Packet", "software TNC and APRS")]),
     ("Project and tests", [("app/WaveDeck.xcodeproj", "Xcode project, one target"), ("app/Info.plist", "permission texts"),
-                           ("app/WaveDeckTests", "59 unit tests")]),
+                           ("app/WaveDeckTests", "66 unit tests")]),
     ("Documentation", [("README.md", "overview and quick start"), ("doc/MANUAL.md", "user and technical manual"),
                        ("doc/WaveDeck-overview.pptx", "this presentation"), ("doc/figures", "figures and their source")]),
     ("Tools and licences", [("app/scripts/check-layers.sh", "layer check"),
@@ -741,7 +745,7 @@ pk = slides[27]
 prepare_content(pk, "Software", "Packet Radio and APRS",
                 "Packets are received and sent by a software TNC, and APRS positions and messages are handled.")
 chains = [
-    ("Receive", [("Radio audio", "8 or 16 kHz"), ("Tone correlators", "1200, 2200 Hz"), ("Bit clock", "digital PLL"),
+    ("Receive", [("Radio audio", "16 kHz, or 8"), ("Two paths", "18 slicers"), ("Bit clock", "digital PLL"),
                  ("HDLC", "flags, FCS"), ("AX.25", "addresses, info"), ("APRS", "map, stations")]),
     ("Transmit", [("APRS", "beacon, message"), ("AX.25, HDLC", "FCS, stuffing"), ("AFSK", "TX delay flags"),
                   ("CSMA", "clear, p = 0.63"), ("PTT and clip", "paced, whole"), ("Radio", "FM, 145.175")]),
@@ -760,7 +764,7 @@ for row, (label, stages) in enumerate(chains):
         if not last:
             textbox(pk, x + bw - 0.03, y + 0.17, bg + 0.06, 0.36, "›", size=15, bold=True, color=OCHRE,
                     align=PP_ALIGN.CENTER, name=f"{label} arrow {i + 1}")
-results = [("10 dB", "SNR at which every frame decoded, 8\u00a0kHz"),
+results = [("6 dB", "SNR at which every frame decoded, 16\u00a0kHz"),
            ("≈ 5 %", "of noise blocks taken as busy, squelch open"),
            ("300 ms", "default TX delay before each packet")]
 for i, (num, label) in enumerate(results):
@@ -774,10 +778,13 @@ textbox(pk, 0.61, 4.12, 8.78, 0.55,
         size=10, color=GREY_TXT, name="Screen note")
 set_notes(pk, "A terminal node controller, or TNC, is the modem and framing device that joins a radio to packet software. "
     "Both its halves are implemented in WaveDeck in software, in a packet layer that stands beside the other four and "
-    "depends on none of them. On reception, each tone of the Bell 202 modem is measured by correlation over one bit "
-    "period, with the two amplitudes normalised separately so that FM twist is removed, the bit timing is recovered by a "
+    "depends on none of them. On reception, each tone of the Bell 202 modem is measured by correlation over 1.125 ms, a little more than one bit, "
+    "with the two amplitudes normalised separately so that FM twist is removed, the bit timing is recovered by a "
     "digital phase-locked loop, and the bits are decoded from NRZI, unstuffed and checked against the frame check "
-    "sequence. The AX.25 fields are then separated and APRS reports decoded, including the compressed and Mic-E forms. "
+    "sequence. A second decoder runs beside the first after a 900 to 2500 Hz band-pass filter, which removes the "
+    "low-frequency noise of FM reception, so that weak packets are also decoded. On each path the two amplitudes are compared "
+    "in nine slicers, with gains on the 2200 Hz tone from minus 3 to plus 9 dB, the multiple-slicer method of Dire Wolf, so that "
+    "a residual difference in tone level is tolerated. The AX.25 fields are then separated and APRS reports decoded, including the compressed and Mic-E forms. "
     "On transmission the chain is reversed. A position report is built from the location of the iPad, since the IC-705 "
     "does not send its own GPS position over the network, framed, preceded by 300 ms of flags and converted into tones. "
     "The channel is used only when no packet is being heard, by the p-persistent CSMA rule, and the audio is sent as one "
@@ -877,6 +884,111 @@ set_notes(ip, "The application is installed on an iPad from Xcode on a Mac. The 
     "Connect via network has been selected for the iPad under Window, Devices and Simulators. Section 6.3 of the manual "
     "gives the same steps in full.")
 
+# ---- APRS decoder (extra slide, moved after Packet Radio and APRS)
+dc = slides[29]
+prepare_content(dc, "Software", "APRS Decoder",
+                "Each packet is examined by nine slicers on each of two paths, to tolerate noise and twist.")
+transplant(13, dc)
+set_notes(dc, "The receiving half of the TNC is shown in more detail. Audio arrives from the radio at 16 kHz by default, or at "
+    "8 kHz when the High-quality audio option in the connection pop-up is cleared, and every stage is defined in seconds and "
+    "hertz, so that the same receiver serves either rate. The audio is divided between two paths. On one it is used as "
+    "received, and on the other it first passes through a band-pass filter from 900 to 2500 Hz, which removes the "
+    "low-frequency noise that an FM receiver produces when the signal is weak. On each path the 1200 and 2200 Hz tones of "
+    "the Bell 202 modem are measured by correlation over 1.125 ms, a little more than one bit, and each amplitude is "
+    "divided by its own slowly decaying peak, so that most of the difference in level between the tones, known as twist, "
+    "is removed. The two levels are then compared in nine slicers, in which the 2200 Hz level is weighted by gains from "
+    "minus 3 to plus 9 dB, so that any remaining twist is matched by one of them. This is the multiple-slicer method "
+    "published by John Langner, WB2OSZ, for Dire Wolf, reimplemented here without its code. Each slicer has its own bit "
+    "clock, a digital phase-locked loop, and its own NRZI and HDLC decoder with a check of the frame check sequence. A "
+    "frame found by several slicers within 2 s is reported once. Only the 0 dB slicers are used to judge whether the "
+    "channel is busy, so that the extra slicers do not delay transmission. Because the tones are measured once per path, "
+    "the eighteen slicers add little work.")
+
+# ---- Decoder evaluation (extra slide, moved after the APRS decoder)
+ev = slides[30]
+prepare_content(ev, "Software", "APRS Decoder Evaluation",
+                "The decoder was compared with Dire Wolf on six recordings made from the IC-705 on 145.175 MHz.")
+rows = [("Recording", "Station", "Packets", "Dire Wolf", "Dire Wolf, 1-bit fix", "WaveDeck"),
+        ("17:01", "none, noise only", "0", "0", "0", "0"),
+        ("17:15", "VK2RAG-1", "1", "1", "1", "1"),
+        ("17:37", "VK2RHR-1, weak", "2", "2", "2", "2"),
+        ("17:47", "VK2RHR-1, twisted tones", "1", "0", "1", "1"),
+        ("19:52", "VK2UNI-1, faded", "1", "0", "0", "0"),
+        ("19:58", "VK2UNI-1, faded", "1", "0", "0", "0"),
+        ("Total", "", "6", "3", "4", "4")]
+widths = [1.1, 2.6, 1.05, 1.2, 1.73, 1.1]
+gf = ev.shapes.add_table(len(rows), len(widths), Inches(0.61), Inches(1.38), Inches(sum(widths)), Inches(0.3 * len(rows)))
+gf.name = "Evaluation table"
+tbl = gf.table
+tblPr = tbl._tbl.tblPr
+for attr in ("bandRow", "firstRow"):
+    tblPr.set(attr, "0")
+for ci, wv in enumerate(widths):
+    tbl.columns[ci].width = Inches(wv)
+NAVY = RGBColor(0x1A, 0x34, 0x5E); MIST = RGBColor(0xF2, 0xF2, 0xF2)
+for ri, row in enumerate(rows):
+    tbl.rows[ri].height = Inches(0.3)
+    for ci, val in enumerate(row):
+        cell = tbl.cell(ri, ci)
+        cell.text = val
+        cell.margin_left = cell.margin_right = Inches(0.08)
+        cell.margin_top = cell.margin_bottom = Inches(0.02)
+        cell.vertical_anchor = MSO_ANCHOR.MIDDLE
+        para = cell.text_frame.paragraphs[0]
+        para.alignment = PP_ALIGN.LEFT if ci < 2 else PP_ALIGN.CENTER
+        run = para.runs[0] if para.runs else para.add_run()
+        run.font.size = Pt(10.5)
+        head, total = ri == 0, ri == len(rows) - 1
+        run.font.bold = head or total or (ci == 5 and ri > 0)
+        run.font.color.rgb = WHITE if head else (OCHRE if ci == 5 and ri > 0 else RGBColor(0, 0, 0))
+        cell.fill.solid()
+        cell.fill.fore_color.rgb = NAVY if head else (MIST if ri % 2 == 0 or total else WHITE)
+textbox(ev, 0.61, 3.9, 8.78, 0.6,
+        "Both VK2UNI-1 packets kept a clean preamble, but the signal fell to the noise level as the data began, and no "
+        "decoder recovered them. WaveDeck results are from a Python model of the Swift receiver.",
+        size=10, color=GREY_TXT, name="Evaluation note")
+set_notes(ev, "The decoder was compared with Dire Wolf, the software TNC written by John Langner, WB2OSZ, which is widely "
+    "regarded as the reference for sound-card packet decoding. Its atest program, which decodes recorded audio, was built "
+    "from the current source and run with its default 1200 baud demodulator, E+, which itself uses multiple slicers, "
+    "both without and with the repair of single-bit errors. Six recordings made through WaveDeck from the IC-705 on the "
+    "Australian APRS frequency were used, at 8 and 16 kHz. Without bit repair Dire Wolf decoded three of the six packets, "
+    "and with it four. WaveDeck decoded the same four without any repair, including the telemetry frame whose 2200 Hz "
+    "tone was 5 dB weaker than its 1200 Hz tone, which Dire Wolf recovered only by repairing a bit. Neither decoder "
+    "recovered the two packets from VK2UNI-1, not even when Dire Wolf was allowed to alter up to four bits or given each "
+    "of its other demodulators. In both, a preamble of about 0.8 s arrived cleanly, but as the data began the tones "
+    "fell and the noise rose by several decibels, which on FM marks a weakening of the received signal itself. Six "
+    "recordings are too few to rank the two decoders, and a longer recording is planned for that purpose. The WaveDeck "
+    "figures were obtained with a Python model that follows the Swift receiver step by step, and the three recordings "
+    "kept among the unit tests check the Swift code itself. Dire Wolf is distributed under the GNU General Public "
+    "License and was only run for comparison, none of its code being used in WaveDeck.")
+
+# ---- APRS beacon on the air (extra slide, moved after the decoder evaluation)
+bc = slides[31]
+prepare_content(bc, "Software", "APRS Beacon on the Air",
+                "A WaveDeck beacon was carried by a digipeater to the APRS network and reported by aprs.fi.")
+img_w = 7.6; img_h = img_w * 508 / 1608
+ix = (10 - img_w) / 2
+card(bc, ix - 0.08, 1.32, img_w + 0.16, img_h + 0.16, "Screenshot card")
+pic = bc.shapes.add_picture("aprsfi.png", Inches(ix), Inches(1.4), Inches(img_w), Inches(img_h))
+pic.name = "aprs.fi station page"
+facts = [("APZWDK", "experimental destination"), ("WIDE1-1, WIDE2-1", "recommended path"),
+         ("VK2AMW-3", "digipeater and iGate (qAR)")]
+for i, (big, small) in enumerate(facts):
+    x = 0.61 + i * 2.96
+    card(bc, x, 4.0, 2.86, 0.62, f"Fact {i + 1}")
+    textbox(bc, x + 0.12, 4.03, 2.65, 0.3, big, size=13, bold=True, color=OCHRE, name=f"Fact {i + 1} value")
+    textbox(bc, x + 0.12, 4.32, 2.65, 0.26, small, size=9.5, color=GREY_TXT, name=f"Fact {i + 1} label")
+set_notes(bc, "The station page of aprs.fi is shown for a position beacon sent by WaveDeck on 14 December 2026 at 20:15 "
+    "Australian Eastern Daylight Time, with the comment WaveDeck. The beacon was received by the VK2AMW-3 digipeater, "
+    "and the qAR element of the path shows that it was heard on the air by an iGate and passed to the APRS Internet "
+    "System, from which aprs.fi collects reports. The destination APZWDK lies in the APZ range reserved for experimental "
+    "software, which aprs.fi reports as Experimental, and the path WIDE1-1, WIDE2-1 is the one recommended for fixed and "
+    "mobile stations, which aprs.fi marks as a good path. The position shown is not that of the station, since a nearby "
+    "position offshore was entered deliberately for the test so that no address would be published. The beacon was "
+    "transmitted with the radio keyed by WaveDeck over Wi-Fi, after the channel had been found clear, which confirms "
+    "the whole transmit chain from the APRS encoder to the radio.")
+
+
 # ---- Abbreviations: each slide's notes end with the meaning of every abbreviation on the slide or in its notes.
 ABBR = {
     "AEDT": "Australian Eastern Daylight Time", "AF": "audio frequency", "AFSK": "audio frequency-shift keying",
@@ -971,6 +1083,9 @@ def delete_slide(index):
 
 delete_slide(21)    # the Installation section divider
 move_slide(27, 23)  # installing on the iPad after installation from GitHub
+move_slide(28, 21)  # APRS decoder after packet radio
+move_slide(29, 22)  # decoder evaluation after the APRS decoder
+move_slide(30, 23)  # APRS beacon on the air after the evaluation
 
 prs.save(OUT)
 print("saved", OUT)
