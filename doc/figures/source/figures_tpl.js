@@ -5,7 +5,7 @@
 const C = {
   ink: "000000", navy: "414141", white: "FFFFFF", mist: "F2F2F2",
   teal: "1A345E", amber: "E64626", green: "595959", purple: "8F9EC9",
-  red: "E64626", grey: "8C8C8C",
+  red: "E64626", grey: "8C8C8C", packet: "3E8E7E",
 };
 
 function makeCtx(pres, slide, ox, oy, k, prefix, boost = 1.15) {
@@ -264,21 +264,32 @@ function figScope(c) {
   });
 }
 
-// 8. Software layers
+// 8. Software layers: the four stacked layers, and the Packet layer beside them, used by the GUI only
 function figLayers(c) {
-  const layers = [
-    ["GUI", C.purple, "ContentView, panels, KeyMap, AudioPlayer, MicrophoneCapture, RadioStore", "actions ↓   RigState ↑"],
-    ["Radio control", C.green, "RadioController, CommandQueue, RigState, RigProfile, ScopeAssembler", "commands ↓   messages ↑"],
-    ["CI-V codec", C.amber, "CIVCodec, RadioCommand, RadioMessage, CIVFrame, BCD", "CI-V bytes ↓↑\n(RadioLink)"],
-    ["Transport", C.teal, "IcomNetworkLink, IcomUDPStream, RS-BA1 packet builder and parser, passcode", "RS-BA1 over UDP ↓↑\n(Network framework)"],
+  const pitch = 0.92, h = 0.62;
+  c.box(0, 0, 1.75, h, "GUI", { fill: C.purple, color: C.white, size: 13, bold: true });
+  c.box(1.85, 0, 7.15, h, "ContentView, panels, KeyMap, AudioPlayer, MicrophoneCapture, RadioStore, PacketModel",
+        { fill: C.mist, line: C.purple, size: 11, lineWidth: 1.5 });
+  const stack = [
+    ["Radio control", C.green, "RadioController, CommandQueue, RigState, RigProfile, ScopeAssembler", "actions ↓   RigState ↑"],
+    ["CI-V codec", C.amber, "CIVCodec, RadioCommand, RadioMessage, CIVFrame, BCD", "commands ↓   messages ↑"],
+    ["Transport", C.teal, "IcomNetworkLink, IcomUDPStream, RS-BA1 packet builder and parser, passcode", "CI-V bytes ↓↑   (RadioLink)"],
   ];
-  layers.forEach(([n, col, mods, iface], i) => {
-    const y = i * 0.95;
-    c.box(0, y, 1.75, 0.8, n, { fill: col, color: C.white, size: 13, bold: true });
-    c.box(1.85, y, 4.85, 0.8, mods, { fill: C.mist, line: col, size: 11, lineWidth: 1.5 });
-    c.label(6.85, y, 2.15, 0.8, iface, { size: 11, color: C.navy, align: "left" });
+  stack.forEach(([n, col, mods, iface], i) => {
+    const y = (i + 1) * pitch;
+    c.label(1.85, y - 0.3, 4.85, 0.3, iface, { size: 10.5, color: C.navy });
+    c.box(0, y, 1.75, h, n, { fill: col, color: C.white, size: 13, bold: true });
+    c.box(1.85, y, 4.85, h, mods, { fill: C.mist, line: col, size: 11, lineWidth: 1.5 });
   });
-  c.label(0, 3.8, 9, 0.25, "Each layer depends only on the layer below it, as checked by scripts/check-layers.sh.", { size: 10.5, color: C.grey });
+  c.label(1.85, 3 * pitch + h, 4.85, 0.3, "RS-BA1 over UDP ↓↑   (Network framework)", { size: 10.5, color: C.navy });
+  // Packet layer, beside the stack
+  c.label(6.9, pitch - 0.3, 2.1, 0.3, "audio ↓   frames ↑", { size: 10.5, color: C.navy });
+  c.box(6.9, pitch, 2.1, 0.5, "Packet", { fill: C.packet, color: C.white, size: 13, bold: true });
+  c.box(6.9, pitch + 0.55, 2.1, 2 * pitch + h - 0.55,
+        "PacketReceiver\nAFSKDemodulator\nAFSKModulator\nHDLC, AX25Frame\nAPRSParser\nAPRSEncoder",
+        { fill: C.mist, line: C.packet, size: 10.5, lineWidth: 1.5 });
+  c.label(0, 3.75, 9, 0.25, "Each layer uses only the layer below it, and Packet is used only by the GUI, as checked by scripts/check-layers.sh.",
+          { size: 10.5, color: C.grey });
 }
 
 // 9. Life of a command
@@ -358,9 +369,8 @@ function figInstall(c) {
     c.box(x, 0.6, 1.6, 1.35, s, { fill: C.mist, line: C.navy, size: 10.5 });
     if (i < steps.length - 1) c.arrow(x + 1.62, 0.27, x + 1.82, 0.27);
   });
-  c.box(0, 2.35, 9, 0.75, "Swift Playgrounds alternative: a new App project containing the Swift files from App, Transport,\nCIV, Radio and GUI, with the Local Network and Microphone capabilities added.",
+  c.box(0, 2.35, 9, 0.75, "Swift Playgrounds alternative: a new App project containing the Swift files from App, Transport,\nCIV, Radio, Packet and GUI, with the Local Network and Microphone capabilities added.",
         { fill: C.mist, line: C.grey, size: 11, align: "left", margin: 8 });
-  c.label(0, 3.3, 9, 0.4, "The radio serves one client at a time, so wfview and RS-BA1 must be closed first.", { size: 11, color: C.navy, bold: true });
 }
 
 // 13. Radio settings
@@ -369,7 +379,7 @@ function figRadio(c) {
     ["SET ▸ WLAN Set ▸ Remote Settings", "Network Control ON, User1 ID and password\nports 50001, 50002, 50003\nInternet Access Line FTTH (default)", C.teal],
     ["SET ▸ Connectors ▸ MOD Input", "DATA OFF MOD set to WLAN\nDATA MOD set to WLAN\n(also settable from the app)", C.red],
     ["SET ▸ Connectors ▸ CI-V", "CI-V address A4 (default)\nCI-V Transceive ON\n(immediate dial updates)", C.amber],
-    ["WLAN Set ▸ Connection Type", "Station mode, DHCP address\nAccess point mode, 192.168.59.1\n(device on 192.168.59.x)", C.navy],
+    ["SET ▸ WLAN Set ▸ Connection Type", "Station (network) mode, DHCP address\nor access point mode, 192.168.59.1\n(device on 192.168.59.x)", C.teal],
   ];
   cards.forEach(([t, s, col], i) => {
     const x = (i % 2) * 4.6, y = Math.floor(i / 2) * 1.75;

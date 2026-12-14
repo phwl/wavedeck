@@ -108,7 +108,7 @@ The full user and technical manual, with figures, protocol descriptions and refe
 ```
 app/                 the application
   WaveDeck.xcodeproj   Xcode project (one multiplatform target)
-  WaveDeck/            Swift source: App, Transport, CIV, Radio, GUI
+  WaveDeck/            Swift source: App, Transport, CIV, Radio, Packet, GUI
   WaveDeckTests/       unit tests
   Info.plist           permission texts
   scripts/             layer and bracket checks
@@ -354,7 +354,7 @@ app playground unchanged.
 
 1. In Swift Playgrounds, create a new **App**.
 2. Delete the template's `ContentView.swift` and `MyApp.swift`.
-3. Add every `.swift` file from the `App`, `Transport`, `CIV`, `Radio` and `GUI` folders inside `app/WaveDeck`
+3. Add every `.swift` file from the `App`, `Transport`, `CIV`, `Radio`, `Packet` and `GUI` folders inside `app/WaveDeck`
    (you can recreate the folders in the sidebar to keep the layers apart).
 4. **App Settings > Capabilities > ＋**: add **Local Network** and **Microphone**. On a
    Mac also add **Network Connections (macOS)**, outgoing and incoming.
@@ -367,7 +367,8 @@ Swift Playgrounds ignores them.
 
 WaveDeck, its tests, this README, the manual, the figures and the overview deck were
 written by **Claude Opus 5.5** (Anthropic) at the author's direction, in one day
-(13 December 2026, about 9.55 am to 9.25 pm Sydney time). The author set the requirements,
+(13 December 2026, from the first request at about 3 pm to the first QSO on an iPad at about
+10.30 pm Sydney time). The author set the requirements,
 built every version in Xcode and tested it on an IC-705; Claude had no Swift compiler or
 radio, so faults were diagnosed from the console logs and screenshots the author supplied.
 

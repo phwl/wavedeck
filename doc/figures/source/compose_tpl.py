@@ -282,12 +282,15 @@ content = [
   "radio, 27 10 turns the scope on or off, 27 11 asks the radio to send sweeps over CI-V, 27 14 selects centre or fixed "
   "mode, 27 15 sets the span, 27 19 the reference level and 27 1A the sweep speed. All except 27 00 are sent by WaveDeck."),
  (14, 7, "Software", "Software Layers",
-  "The code is divided into four layers, and each layer is built only on the one below.",
-  "The software is divided into four layers. The Transport layer implements the RS-BA1 protocol in IcomNetworkLink, the CI-V codec layer translates "
-  "between commands and CI-V bytes, the radio-control layer keeps the model of the state of the radio and schedules commands, "
-  "and the graphical layer presents that state. Each layer depends only on the layer immediately beneath it, and a script in "
-  "the repository checks that rule. A different link, such as Bluetooth, or a different Icom radio could therefore be "
-  "supported by changes confined to a single layer."),
+  "Four layers are stacked, each built only on the one below, and a Packet layer is placed beside them.",
+  "The software is divided into four stacked layers. The Transport layer implements the RS-BA1 protocol in IcomNetworkLink, "
+  "the CI-V codec layer translates between commands and CI-V bytes, the radio-control layer keeps the model of the state of "
+  "the radio and schedules commands, and the graphical layer presents that state. Each depends only on the layer immediately "
+  "beneath it. A fifth layer, Packet, holds the software TNC and APRS. It is placed beside the stack rather than in it, "
+  "because it works on audio samples and frames alone and uses no other layer. Only the GUI uses it, through PacketModel, "
+  "which passes it the received audio and receives decoded frames, and which takes the AFSK audio it produces for "
+  "transmission. A script in the repository checks all of these rules. A different link, such as Bluetooth, or a different "
+  "Icom radio could therefore be supported by changes confined to a single layer."),
  (15, 8, "Software", "Path of a Command",
   "A tuning step is passed down through the layers to the radio, and the reply is returned the same way.",
   "The path of a single tuning step is traced from the key press to the radio and back. The new frequency is displayed at "
@@ -320,7 +323,7 @@ content = [
   "tests run without a radio. The same Swift files can also be used in Swift Playgrounds. Since the radio serves only one "
   "client at a time, any other client must be closed before the first connection."),
  (21, 12, "Installation", "Radio Settings",
-  "Four groups of settings must be made on the IC-705 before the first connection.",
+  "Four groups of settings are made on the IC-705, in station (network) or access point mode.",
   "Four groups of settings are required on the IC-705. Network control must be enabled under the remote settings, and a user "
   "identifier and password must be defined. The MOD input settings must select WLAN, since otherwise the audio sent from the "
   "application is ignored. The CI-V address should remain at its default of A4, and CI-V Transceive allows changes at the "
@@ -526,7 +529,7 @@ def link_lead(slide, before, url_text, after=""):
 
 # ---- Repository organisation (slide 20)
 rp = slides[19]
-prepare_content(rp, "Installation", "Repository Organisation", "")
+prepare_content(rp, "Software", "Repository Organisation", "")
 link_lead(rp, "The application and the documentation are held in app and doc at ", "github.com/phwl/wavedeck", ".")
 groups = [
     ("Source code", [("app/WaveDeck/App", "entry point"), ("app/WaveDeck/Transport", "RS-BA1 protocol over UDP"),
@@ -910,6 +913,18 @@ def move_slide(src, dst):
 move_slide(25, 6)   # related work after the protocol stack
 move_slide(26, 4)   # supported radios after the main window
 move_slide(27, 20)  # packet radio after the transmit safeguards
+
+
+def delete_slide(index):
+    """Remove the slide at position index from the slide list and its section (clean.py drops the part)."""
+    lst = prs.slides._sldIdLst
+    el = list(lst)[index]; lst.remove(el)
+    for sec_ids in prs.part._element.iter(P14 + "sldIdLst"):
+        for k in [k for k in sec_ids if k.get("id") == el.get("id")]:
+            sec_ids.remove(k)
+
+
+delete_slide(21)    # the Installation section divider
 
 prs.save(OUT)
 print("saved", OUT)

@@ -236,11 +236,11 @@ The operating modes understood by the application are lower sideband (LSB), uppe
 
 Scope sweeps are delivered by the radio as frames with command 27 and subcommand 00. The first data byte selects the main or sub receiver, and the next two bytes give, in BCD, the number of the present part and the total number of parts in the sweep. The first part carries a header consisting of the scope mode, two frequencies of five BCD bytes each, and a flag that is set when the displayed range lies outside the band. In centre mode the two frequencies are the centre frequency and the half-span, so that the lower edge is the centre less the half-span and the upper edge is the centre plus the half-span. In the other modes they are the lower and upper edge frequencies directly. The header is followed by the amplitude values.
 
-Over a USB connection a sweep is divided into eleven parts, the first carrying only the header [3]. Over the network the IC-705 has been observed to send each complete sweep of 475 points as a single part numbered 1 of 1. Both arrangements are handled by the application, which assembles parts into complete sweeps before they are displayed. The path of the data from the radio to the display is illustrated in Figure 3.
+Over a USB connection a sweep is divided into eleven parts, the first carrying only the header [3]. Over the network the IC-705 has been observed to send each complete sweep of 475 points as a single part numbered 1 of 1. Both arrangements are handled by the application, which assembles parts into complete sweeps before they are displayed. The frames arrive on the CI-V stream and pass up through the layers of the software described in Section 5. They are received by IcomNetworkLink in the transport layer, decoded by CIVCodec in the codec layer, assembled into sweeps by ScopeAssembler in the radio control layer, and drawn by WaterfallRenderer in the graphical layer. The path of the data from the radio to the display, and the scope commands of group 27 listed in Table 1, are illustrated in Figure 3.
 
 ![Figure 3](figures/fig07-scope.png)
 
-*Figure 3. Path of scope data from the radio to the waterfall, with the mapping from amplitude to colour.*
+*Figure 3. Path of scope data through the layers of WaveDeck to the waterfall, with the mapping from amplitude to colour and the scope commands of group 27.*
 
 The scope span is set in centre mode as a half-span in hertz, encoded as one byte of 00 followed by five BCD bytes. Eight half-spans are offered, from 2.5 kHz to 500 kHz. The reference level is encoded as one byte of 00, followed by the absolute value of the level in tenths of a decibel as two BCD bytes, followed by a sign byte which is 01 for negative values. The permitted range is minus 20 dB to plus 20 dB in steps of 0.5 dB.
 
@@ -275,21 +275,23 @@ The commands used by the application form only part of the command set of the IC
 
 ### 4.1 Overview and provenance
 
-When the IC-705 is controlled over a network, CI-V frames are not sent as bare datagrams. They are carried inside a session protocol developed by Icom for its RS-BA1 remote control software. No specification of that protocol has been published by Icom. Its structure has been determined by independent developers, and two open-source implementations are of particular relevance, both of which were consulted for WaveDeck. The kappanhang client, written in Go, implements the protocol for the IC-705 and related radios and opens a virtual serial port and audio channels on Linux [4]. The wfview project, written in C++, implements it for a range of Icom transceivers [3]. The packet layouts, field offsets and connection sequence used in WaveDeck were checked against the source of wfview, and the encoding of the password, together with the advice on the settings of the radio and of the wireless network, is taken from kappanhang.
+When the IC-705 is controlled over a network, CI-V frames are not sent as bare datagrams. They are carried inside a protocol developed by Icom for its RS-BA1 remote control software, which is referred to in this manual as the RS-BA1 protocol. No specification of that protocol has been published by Icom. Its structure has been determined by independent developers, and two open-source implementations are of particular relevance, both of which were consulted for WaveDeck. The kappanhang client, written in Go, implements the protocol for the IC-705 and related radios and opens a virtual serial port and audio channels on Linux [4]. The wfview project, written in C++, implements it for a range of Icom transceivers [3]. The packet layouts, field offsets and connection sequence used in WaveDeck were checked against the source of wfview, and the encoding of the password, together with the advice on the settings of the radio and of the wireless network, is taken from kappanhang.
 
 The purpose of kappanhang differs from that of WaveDeck. No display is provided by it, and it acts instead as a bridge between the radio and other software. A virtual sound card is created through PulseAudio, a built-in rigctld server allows the radio to be controlled by Hamlib clients such as WSJT-X, and the CI-V stream is offered both as a virtual serial port and on Transmission Control Protocol (TCP) port 4531 [4]. Besides the IC-705, the IC-9700, the IC-7610 and the IC-785x are reported as compatible, as is the RS-BA1 server software run on a computer [4]. WaveDeck, by contrast, is a self-contained application in which the spectrum display, the controls and the audio are combined, and no further software is required on the iPad or the Mac.
 
 The description given here is therefore a description of observed behaviour. It is believed to be accurate for the firmware tested, but it carries no authority from the manufacturer and may change with future firmware.
 
-Three UDP streams are used. Control traffic, comprising login, session tokens and stream negotiation, is exchanged on port 50001 of the radio. CI-V frames are exchanged on port 50002 and audio on port 50003 [3][4]. The ports used by the radio can be altered in its menus, and the actual CI-V and audio ports are in any case reported by the radio during negotiation, as described in Section 4.6. The resulting stack of protocols is illustrated in Figure 4.
+Three UDP streams are used. The control stream, which carries the login, the session tokens and the negotiation of the other streams, is exchanged with port 50001 of the radio. The CI-V stream carries CI-V frames on port 50002, and the audio stream carries audio on port 50003 [3][4]. The ports used by the radio can be altered in its menus, and the actual CI-V and audio ports are in any case reported by the radio during negotiation, as described in Section 4.6. The resulting stack of protocols is illustrated in Figure 4.
 
 ![Figure 4](figures/fig02-stack.png)
 
-*Figure 4. The protocol stack, from the wireless link to the three kinds of payload.*
+*Figure 4. The protocol stack, coloured by the part of WaveDeck, or of the operating system, that handles each layer.*
+
+Each layer of the stack is handled by one part of the software. The CI-V frames are built and read by the codec layer, in CIVCodec. The login, the stream set-up and the RS-BA1 header, with its sequence numbers, pings and retransmission requests, are handled by the transport layer, in IcomNetworkLink, which runs one IcomUDPStream for each of the three streams. The audio samples are passed through the transport layer to the graphical layer, where they are played and recorded by AudioPlayer and MicrophoneCapture. UDP, IP and Wi-Fi are the standard internet protocols. They are implemented by the operating system rather than by WaveDeck, which reaches them through NWConnection in the Network framework of Apple. The same colours are used for these parts in the later figures.
 
 ### 4.2 The common header
 
-Every packet begins with a header of sixteen bytes, laid out as shown in Table 3. Header fields are little-endian unless stated otherwise, and offsets throughout this section are given in hexadecimal. Packets of most kinds are recognised by their total length, and the length of each packet kind is fixed.
+Every packet of the RS-BA1 protocol is sent as one UDP datagram and begins with a header of sixteen bytes, laid out as shown in Table 3. Header fields are little-endian unless stated otherwise, and offsets throughout this section are given in hexadecimal. Packets of most kinds are recognised by their total length, and the length of each packet kind is fixed.
 
 *Table 3. Common packet header.*
 
@@ -301,11 +303,11 @@ Every packet begins with a header of sixteen bytes, laid out as shown in Table 3
 | 08 | 4 | Identifier of the sending stream |
 | 0C | 4 | Identifier of the receiving stream |
 
-The packet types are 00 for data and idle packets, 01 for retransmission requests, 03 for the are-you-there probe, 04 for the I-am-here reply, 05 for disconnection, 06 for the are-you-ready and I-am-ready exchange, and 07 for pings [3]. The header and the packet types are illustrated together in Figure 5.
+The packet types are 00 for data and idle packets, 01 for retransmission requests, 03 for the are-you-there probe, 04 for the I-am-here reply, 05 for disconnection, 06 for the are-you-ready and I-am-ready exchange, and 07 for pings [3]. The header is followed by a payload whose kind depends on the stream. On the control stream it is the login, a token or the stream set-up, on the CI-V stream it is a CI-V frame, and on the audio stream it is a block of PCM samples. Packets that carry no payload, such as the probes and single retransmission requests, consist of the header alone. The header, the payloads and the packet types are illustrated together in Figure 5, in the colours of Figure 4.
 
 ![Figure 5](figures/fig04-header.png)
 
-*Figure 5. The common header and the packet types.*
+*Figure 5. The RS-BA1 header and the three kinds of payload within a UDP datagram, with the values of the type field.*
 
 Each stream is identified by a 32-bit number chosen by its originator. In WaveDeck the identifier is formed, as in wfview, from the local port number and the low bytes of the local Internet Protocol (IP) address. The identifier of the radio is learned from its first reply and is placed in the receiving identifier field of every subsequent packet.
 
@@ -385,7 +387,7 @@ The transport layer conveys CI-V bytes and audio samples between the radio and t
 
 ![Figure 8](figures/fig08-layers.png)
 
-*Figure 8. The four layers of the software and the interfaces between them.*
+*Figure 8. The four stacked layers of the software, the Packet layer beside them, and the interfaces between them.*
 
 A fifth layer, named Packet, is placed beside the other four rather than among them. The software TNC and the APRS encoder and decoder are held in it, and since both operate on audio samples and frames alone, the layer is independent of every other part of the program. The received audio is passed to it by the graphical layer, and the frames and stations that it returns are displayed there. Its independence is enforced by the same script that checks the other boundaries.
 
@@ -445,7 +447,7 @@ WaveDeck is distributed under the MIT License, the same licence as kappanhang [4
 | app/WaveDeck/Packet | Software TNC and APRS encoding and decoding |
 | app/WaveDeck.xcodeproj | Xcode project with a single multiplatform target |
 | app/Info.plist | Texts of the permission requests |
-| app/WaveDeckTests | Unit tests, 58 in all |
+| app/WaveDeckTests | Unit tests, 59 in all |
 | README.md | Overview, quick start and acknowledgements |
 | doc/MANUAL.md | This manual |
 | doc/WaveDeck-overview.pptx | Overview presentation |
@@ -460,7 +462,7 @@ WaveDeck is distributed under the MIT License, the same licence as kappanhang [4
 
 ### 6.2 Preparation of the radio
 
-The wireless interface of the IC-705 is configured from the menu MENU, SET, WLAN Set. The radio may either be joined to an existing wireless network or be operated as an access point to which the iPad or Mac is joined directly. Under WLAN Set, Remote Settings, the Network Control function must be enabled and a Network User1 ID and password must be set [4]. The ports should be left at their defaults of 50001, 50002 and 50003. The CI-V address, found under SET, Connectors, CI-V, should be left at its default of A4. The Internet Access Line, also found under Remote Settings, should be left at its default of FTTH [4]. Under SET, Connectors, MOD Input, the settings DATA OFF MOD and DATA MOD select the source of transmit audio in voice and data modes respectively. Each may be set to MIC, USB, MIC and USB together, or WLAN [1], and audio sent from the application is used only when the relevant setting is WLAN [3][4]. These settings are read by the application after connection, and a warning is displayed in the transmit panel when either differs from WLAN. A button beside the warning sets both to WLAN through CI-V. The IP address of the radio should be noted.
+The wireless interface of the IC-705 is configured from the menu MENU, SET, WLAN Set. Under SET, WLAN Set, Connection Type, the radio may either be joined to an existing wireless network, in station mode, which is also called network mode, or be operated as an access point to which the iPad or Mac is joined directly. Under WLAN Set, Remote Settings, the Network Control function must be enabled and a Network User1 ID and password must be set [4]. The ports should be left at their defaults of 50001, 50002 and 50003. The CI-V address, found under SET, Connectors, CI-V, should be left at its default of A4. The Internet Access Line, also found under Remote Settings, should be left at its default of FTTH [4]. Under SET, Connectors, MOD Input, the settings DATA OFF MOD and DATA MOD select the source of transmit audio in voice and data modes respectively. Each may be set to MIC, USB, MIC and USB together, or WLAN [1], and audio sent from the application is used only when the relevant setting is WLAN [3][4]. These settings are read by the application after connection, and a warning is displayed in the transmit panel when either differs from WLAN. A button beside the warning sets both to WLAN through CI-V. The IP address of the radio should be noted.
 
 Only one network client can be served by the radio at a time. Any other client, such as wfview, RS-BA1 or a similar application, must therefore be closed before WaveDeck is connected.
 
@@ -482,7 +484,7 @@ Once installed, the application runs on the iPad independently of the Mac, and i
 
 ### 6.4 Building with Swift Playgrounds
 
-The source is also suitable for Swift Playgrounds on the iPad or the Mac. A new App project is created, the template files ContentView.swift and MyApp.swift are deleted, and every Swift file from the folders App, Transport, CIV, Radio and GUI within app/WaveDeck is added. The capabilities Local Network and Microphone are added under App Settings, together with Network Connections when the playground is run on a Mac. The Info.plist file, the Xcode project, the tests and the scripts are needed only for Xcode and are ignored by Swift Playgrounds.
+The source is also suitable for Swift Playgrounds on the iPad or the Mac. A new App project is created, the template files ContentView.swift and MyApp.swift are deleted, and every Swift file from the folders App, Transport, CIV, Radio, Packet and GUI within app/WaveDeck is added. The capabilities Local Network and Microphone are added under App Settings, together with Network Connections when the playground is run on a Mac. The Info.plist file, the Xcode project, the tests and the scripts are needed only for Xcode and are ignored by Swift Playgrounds.
 
 ### 6.5 Permissions
 
@@ -689,7 +691,7 @@ The software TNC now receives and transmits, and position beacons and messages a
 
 The application, its unit tests, the README, this manual, its figures and the accompanying presentation were written by Claude, the artificial intelligence (AI) model developed by Anthropic, working as Claude Opus 5.5 at the direction of the author. The author set the requirements and chose among the options that were proposed. The author also built every version in Xcode, tested it on an IC-705, and returned the console logs, stack traces and screenshots from which faults were diagnosed. The wfview source and the presentation template were likewise supplied by the author. Claude had no Swift compiler and no access to the radio, so its own checks were confined to Python models of the arithmetic, the scripts described in Section 8, and comparison with the open-source implementations [3][4]. Every build and every test on the air was therefore carried out by the author.
 
-The work took place on a single day, 13 December 2026, from the first request at about 9.55 am to the completion of the documentation at about 9.25 pm, Sydney time. The first source files were written at about midday. The login and connection faults were removed during the afternoon, and transmission was working by about 7.35 pm, after an investigation that showed the fault to lie partly in a setting of the radio. The receiver functions, duplex operation, access point mode and the documentation followed in the evening. The elapsed time of about eleven and a half hours includes the building and testing carried out by the author and the intervals between requests, and so it overstates the time spent writing the code.
+The work took place on a single day, 13 December 2026, from the first request at about 3 pm to the first contact (QSO) made with the application on an iPad at about 10.30 pm, Sydney time. The first request was followed by research and by the structure of the application, and the login and connection faults found on the radio had been removed by about 4 pm. Tuning, the band selector and the scope controls followed, and transmission was working by about 7.35 pm, after an investigation that showed the fault to lie partly in a setting of the radio. The receiver functions, duplex operation, access point mode and the documentation were added in the evening, and the first QSO followed. The elapsed time of about seven and a half hours includes the building and testing carried out by the author and the intervals between requests, and so it overstates the time spent writing the code.
 
 Questions, corrections and reports of faults may be sent to Philip VK2APL at philip.vk2apl@gmail.com.
 
