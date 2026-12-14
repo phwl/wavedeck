@@ -96,7 +96,9 @@ The full user and technical manual, with figures, protocol descriptions and refe
 - **Audio recording:** **Record audio** on the Packet screen saves the received audio as
   16-bit mono WAV (`WaveDeck-20261214-091500-145.175MHz-FM.wav`, about 1 MB a minute at
   8 kHz, up to an hour). Under **Recordings** each file can be decoded again, shared, or
-  deleted; on the iPad they are also in Files > On My iPad > WaveDeck > Recordings.
+  deleted; on the iPad they are also in Files > On My iPad > WaveDeck > Recordings, and on
+  the Mac the folder button shows the file in the Finder (they live in
+  `~/Library/Containers/<bundle id>/Data/Documents/Recordings`).
 - **Reconnect:** if the connection drops after it has worked, the app reconnects by
   itself (after 2, 4, 8, 16 then every 30 s). On iPad it releases the radio when sent
   to the background and reconnects on return.

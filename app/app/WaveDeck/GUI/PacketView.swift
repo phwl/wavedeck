@@ -7,6 +7,10 @@
 
 import SwiftUI
 import MapKit
+import UniformTypeIdentifiers
+#if os(macOS)
+import AppKit
+#endif
 
 struct PacketView: View {
     @ObservedObject var store: RadioStore
@@ -281,14 +285,26 @@ struct PacketView: View {
                         Spacer()
                         Button("Decode") { decode(url) }
                             .buttonStyle(.bordered)
-                        ShareLink(item: url) { Image(systemName: "square.and.arrow.up") }
-                            .buttonStyle(.bordered)
+                        ShareLink(item: RecordingFile(url: url),
+                                  preview: SharePreview(url.lastPathComponent)) {
+                            Image(systemName: "square.and.arrow.up")
+                        }
+                        .buttonStyle(.bordered)
+                        #if os(macOS)
+                        Button {
+                            NSWorkspace.shared.activateFileViewerSelecting([url])
+                        } label: {
+                            Image(systemName: "folder")
+                        }
+                        .buttonStyle(.bordered)
+                        .help("Show in Finder")
+                        #endif
                         Button(role: .destructive) { recorder.delete(url) } label: { Image(systemName: "trash") }
                             .buttonStyle(.bordered)
                     }
                 }
             } footer: {
-                Text(decodeMessage ?? "16-bit WAV files at the radio's audio rate. On the iPad they are also in the Files app, under On My iPad > WaveDeck > Recordings.")
+                Text(decodeMessage ?? Self.recordingsHint)
             }
         }
         .onAppear { recorder.refresh() }
@@ -334,6 +350,26 @@ extension APRSPacket {
         case .message(let to, let text, _): return "to \(to): \(text)"
         case .status(let text): return text
         case .other(let text): return text
+        }
+    }
+}
+
+extension PacketView {
+    #if os(macOS)
+    static let recordingsHint = "16-bit WAV files at the radio's audio rate. The folder button shows a recording in the Finder."
+    #else
+    static let recordingsHint = "16-bit WAV files at the radio's audio rate. They are also in the Files app, under On My iPad > WaveDeck > Recordings."
+    #endif
+}
+
+/// A recording, shared as a WAV file. (Sharing a bare file URL can fail on the Mac, where the
+/// sandbox may not let the receiving service read it; a file representation is copied out.)
+struct RecordingFile: Transferable {
+    let url: URL
+
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(exportedContentType: .wav) { file in
+            SentTransferredFile(file.url)
         }
     }
 }

@@ -3,7 +3,12 @@
 // Bell 202 AFSK demodulator for 1200-baud packet radio: mark 1200 Hz, space 2200 Hz.
 //
 // Each tone is measured by correlating the audio with a quadrature oscillator at that
-// frequency over one bit period (a sliding window). FM pre-emphasis and de-emphasis leave
+// frequency over a sliding window of 1.125 ms. That is a little longer than one bit
+// (0.83 ms): over 1 ms the two tones differ by exactly one cycle, so they separate cleanly,
+// and the extra length averages out noise. At 8 kHz a one-bit window (7 samples) let
+// low-frequency FM noise leak into the mark detector, and a strong packet recorded from
+// the IC-705 failed to decode; with 9 samples it decodes, and with added noise far more
+// often. FM pre-emphasis and de-emphasis leave
 // the two tones at different levels ("twist"), so each tone's amplitude is divided by its
 // own slowly decaying peak before the two are compared. The result is positive for mark
 // and negative for space.
@@ -18,6 +23,12 @@ import Foundation
 struct AFSKDemodulator {
 
     static let baud = 1200.0
+    /// Length of the tone correlators' window: 1.125 ms (9 samples at 8 kHz, 18 at 16 kHz).
+    static let windowSeconds = 1.125e-3
+
+    static func windowLength(sampleRate: Double) -> Int {
+        max(2, Int((sampleRate * windowSeconds).rounded()))
+    }
     let sampleRate: Double
 
     private var mark: ToneCorrelator
@@ -29,7 +40,7 @@ struct AFSKDemodulator {
 
     init(sampleRate: Double, markHz: Double = 1200, spaceHz: Double = 2200) {
         self.sampleRate = sampleRate
-        let window = max(2, Int((sampleRate / Self.baud).rounded()))   // one bit
+        let window = Self.windowLength(sampleRate: sampleRate)
         mark = ToneCorrelator(hz: markHz, sampleRate: sampleRate, window: window)
         space = ToneCorrelator(hz: spaceHz, sampleRate: sampleRate, window: window)
         peakDecay = Float(exp(-1.0 / (0.5 * sampleRate)))                // falls to 37% in 0.5 s

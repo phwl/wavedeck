@@ -1,5 +1,6 @@
 // Tests for the packet layer: FCS, HDLC, AX.25, the AFSK modem (signals made by the
-// modulator, with noise and FM twist added), and APRS decoding. Expected values for the
+// modulator, with noise and FM twist added, and one packet recorded from the IC-705), and
+// APRS decoding. Expected values for the
 // compressed position come from the APRS 1.0.1 specification.
 
 import XCTest
@@ -95,6 +96,20 @@ final class PacketTests: XCTestCase {
         let rms = (audio.reduce(0) { $0 + $1 * $1 } / Float(audio.count)).squareRoot()
         for i in audio.indices { audio[i] += 0.3 * rms * noise.next() }
         XCTAssertEqual(decode(audio, sampleRate: rate), [first, second])
+    }
+
+    /// A real packet, recorded from an IC-705 over the network at 8 kHz (VK2RAG-1 at
+    /// Somersby, via VK2AMW-3). With a one-bit correlator window it failed to decode.
+    func testDecodeRecordedPacketFromIC705() throws {
+        let url = try XCTUnwrap(Bundle(for: PacketTests.self).url(forResource: "aprs-ic705-vk2rag",
+                                                                 withExtension: "wav"))
+        let audio = try WAVFile.read(url)
+        XCTAssertEqual(audio.sampleRate, 8_000)
+        let frames = decode(audio.samples, sampleRate: audio.sampleRate)
+        XCTAssertEqual(frames.count, 1)
+        XCTAssertEqual(frames.first?.source.text, "VK2RAG-1")
+        XCTAssertEqual(frames.first.map { String(decoding: $0.info, as: UTF8.self) },
+                       "!3321.67SS15117.46E#PHG4650/W2 Digi   Somersby")
     }
 
     func testNoFramesFromNoise() {

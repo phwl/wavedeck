@@ -435,7 +435,7 @@ from pptx.enum.chart import XL_CHART_TYPE, XL_LABEL_POSITION
 sw = slides[13]
 prepare_content(sw, "Software", "Implementation in Swift",
                 "The application is written entirely in Swift and SwiftUI, and no third-party packages are used.")
-stats = [("6,500", "lines of Swift code"), ("64", "source files in five layers"), ("59", "unit tests, run without a radio")]
+stats = [("6,500", "lines of Swift code"), ("64", "source files in five layers"), ("60", "unit tests, run without a radio")]
 for i, (num, label) in enumerate(stats):
     y = 1.42 + i * 0.86
     card = sw.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(0.61), Inches(y), Inches(2.75), Inches(0.76))
@@ -488,7 +488,7 @@ set_notes(sw, "WaveDeck is written entirely in Swift, with the user interface in
     "of pure functions that translate between commands and bytes. All radio state and all interface updates are confined "
     "to the main actor, network input is handled on a background queue, and the code compiles under the strict concurrency "
     "checking of Swift 6 as well as under Swift 5. A single multiplatform target builds the application for the iPad and "
-    "for the Mac, and the same files can be opened in Swift Playgrounds. Fifty-nine unit tests cover the codec, the packet "
+    "for the Mac, and the same files can be opened in Swift Playgrounds. Sixty unit tests cover the codec, the packet "
     "formats, the tuning logic, the software TNC, APRS and messaging, several of them using packets captured from a real IC-705, and none of them requires a "
     "radio.")
 
@@ -542,7 +542,7 @@ groups = [
                      ("app/WaveDeck/GUI", "SwiftUI views, audio, keys"),
                      ("app/WaveDeck/Packet", "software TNC and APRS")]),
     ("Project and tests", [("app/WaveDeck.xcodeproj", "Xcode project, one target"), ("app/Info.plist", "permission texts"),
-                           ("app/WaveDeckTests", "59 unit tests")]),
+                           ("app/WaveDeckTests", "60 unit tests")]),
     ("Documentation", [("README.md", "overview and quick start"), ("doc/MANUAL.md", "user and technical manual"),
                        ("doc/WaveDeck-overview.pptx", "this presentation"), ("doc/figures", "figures and their source")]),
     ("Tools and licences", [("app/scripts/check-layers.sh", "layer check"),
@@ -776,8 +776,8 @@ textbox(pk, 0.61, 4.12, 8.78, 0.55,
         size=10, color=GREY_TXT, name="Screen note")
 set_notes(pk, "A terminal node controller, or TNC, is the modem and framing device that joins a radio to packet software. "
     "Both its halves are implemented in WaveDeck in software, in a packet layer that stands beside the other four and "
-    "depends on none of them. On reception, each tone of the Bell 202 modem is measured by correlation over one bit "
-    "period, with the two amplitudes normalised separately so that FM twist is removed, the bit timing is recovered by a "
+    "depends on none of them. On reception, each tone of the Bell 202 modem is measured by correlation over 1.125 ms, a little more than one bit, "
+    "with the two amplitudes normalised separately so that FM twist is removed, the bit timing is recovered by a "
     "digital phase-locked loop, and the bits are decoded from NRZI, unstuffed and checked against the frame check "
     "sequence. The AX.25 fields are then separated and APRS reports decoded, including the compressed and Mic-E forms. "
     "On transmission the chain is reversed. A position report is built from the location of the iPad, since the IC-705 "
