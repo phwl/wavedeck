@@ -62,6 +62,16 @@ final class RadioAndGUITests: XCTestCase {
         XCTAssertEqual(SpectrumView.height(1.2, floor: 0.2), 1, accuracy: 1e-9)
     }
 
+    /// The IC-705 has P.AMP1 and P.AMP2 on HF and 6 m but a single preamp on 2 m and 70 cm.
+    func testPreampLevelsDependOnBand() {
+        let p = RigProfile.ic705
+        XCTAssertEqual(p.preampLevels(atHz: 14_074_000), [0, 1, 2])
+        XCTAssertEqual(p.preampLevels(atHz: 50_313_000), [0, 1, 2])
+        XCTAssertEqual(p.preampLevels(atHz: 145_175_000), [0, 1])
+        XCTAssertEqual(p.preampLevels(atHz: 439_000_000), [0, 1])
+        XCTAssertEqual(p.preampLevels(atHz: nil), [0, 1, 2])
+    }
+
     func testFilterWidths() {
         let p = RigProfile.ic705
         XCTAssertEqual(p.filterWidthHz(1, mode: .fm, dataMode: false), 15_000)

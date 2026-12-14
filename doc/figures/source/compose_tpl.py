@@ -98,9 +98,11 @@ def marker(slide, cx, cy, d, n, name):
     tf = s.text_frame
     tf.margin_left = tf.margin_right = 0; tf.margin_top = tf.margin_bottom = 0
     tf.vertical_anchor = MSO_ANCHOR.MIDDLE
+    tf.word_wrap = False                        # two digits stay on one line in a small marker
     p = tf.paragraphs[0]; p.alignment = PP_ALIGN.CENTER
     r = p.add_run(); r.text = str(n)
-    r.font.size = Pt(9 if n < 10 else 8); r.font.bold = True; r.font.name = "Arial"
+    small = d < 0.18
+    r.font.size = Pt((8 if n < 10 else 6.5) if small else (9 if n < 10 else 8)); r.font.bold = True; r.font.name = "Arial"
     r.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
 
 
@@ -151,7 +153,7 @@ def add_shadow(shape):
         '<a:srgbClr val="000000"><a:alpha val="40000"/></a:srgbClr></a:outerShdw></a:effectLst>'))
 
 img = Image.open("ui.png")
-crop_w, crop_h = 1.0, 0.68                     # whole width, down to the packet bursts in the waterfall
+crop_w, crop_h = 1.0, 1.0                      # the whole window
 win_w, bar_h = 4.3, 0.24
 pic_h = win_w * (img.height * crop_h) / (img.width * crop_w)
 win_x, win_y = 5.4, (5.625 - bar_h - pic_h) / 2
@@ -215,8 +217,10 @@ content = [
   "the RIT control, the repeater settings, the DATA switch and the mode buttons. The receiver rows contain the S-meter, the "
   "gain controls, the filters and the receiver functions, and the transmit row contains the PTT button, the power and microphone "
   "levels and the transmit meters. The lower half is occupied by the scope controls, the spectrum and the waterfall, in which "
-  "the red line marks the tuned frequency. In the example, the APRS frequency of 145.175 MHz is received with the widest "
-  "filter, FIL1, and short bursts from APRS packets can be seen in the waterfall on either side of the red line."),
+  "the red line marks the tuned frequency. In the example, a two-metre repeater near 146.8 MHz is received, with a negative "
+  "offset of 600 kHz set for transmission, the narrowest FM filter selected and the scope spanning 1 MHz. A short "
+  "transmission on the repeater appears in the waterfall at the red line. In a narrower window the mode buttons "
+  "are replaced by a menu, as here."),
  (5, 1, "Protocol", "Protocol Stack",
   "CI-V frames are carried by the RS-BA1 protocol over UDP, and colours mark the WaveDeck layers.",
   "The IC-705 is commanded through CI-V, a byte-oriented protocol that Icom documents for each radio. Over a network, CI-V "
@@ -357,13 +361,13 @@ for idx, fig, tag, title, lead, notes in content:
     else:
         # Interface tour: screenshot with numbered markers and a key, in the template's card style.
         img = Image.open("ui.png")
-        ih = 3.0
+        ih = 3.45
         iw = ih * img.width / img.height
         x0, y0 = 0.61, 1.38
         p = s.shapes.add_picture("ui.png", Inches(x0), Inches(y0), Inches(iw), Inches(ih))
         p.name = "Main window"
         for k, (u, v) in callouts.items():
-            marker(s, x0 + u * iw, y0 + v * ih, 0.19, int(k), f"Marker {k}")
+            marker(s, x0 + u * iw, y0 + v * ih, 0.16, int(k), f"Marker {k}")
         kx, ky = x0 + iw + 0.3, y0
         card = s.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(kx), Inches(ky), Inches(9.39 - kx), Inches(ih))
         card.name = "Key card"; card.adjustments[0] = 0.04; card.shadow.inherit = False
@@ -438,7 +442,7 @@ from pptx.enum.chart import XL_CHART_TYPE, XL_LABEL_POSITION
 sw = slides[13]
 prepare_content(sw, "Software", "Implementation in Swift",
                 "The application is written entirely in Swift and SwiftUI, and no third-party packages are used.")
-stats = [("6,900", "lines of Swift code"), ("67", "source files in five layers"), ("73", "unit tests, run without a radio")]
+stats = [("6,900", "lines of Swift code"), ("67", "source files in five layers"), ("74", "unit tests, run without a radio")]
 for i, (num, label) in enumerate(stats):
     y = 1.42 + i * 0.86
     card = sw.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(0.61), Inches(y), Inches(2.75), Inches(0.76))
@@ -491,7 +495,7 @@ set_notes(sw, "WaveDeck is written entirely in Swift, with the user interface in
     "of pure functions that translate between commands and bytes. All radio state and all interface updates are confined "
     "to the main actor, network input is handled on a background queue, and the code compiles under the strict concurrency "
     "checking of Swift 6 as well as under Swift 5. A single multiplatform target builds the application for the iPad and "
-    "for the Mac, and the same files can be opened in Swift Playgrounds. Seventy-three unit tests cover the codec, the packet "
+    "for the Mac, and the same files can be opened in Swift Playgrounds. Seventy-four unit tests cover the codec, the packet "
     "formats, the tuning logic, the software TNC, APRS and messaging, several of them using packets captured from a real IC-705, and none of them requires a "
     "radio.")
 
@@ -545,7 +549,7 @@ groups = [
                      ("app/WaveDeck/GUI", "SwiftUI views, audio, keys"),
                      ("app/WaveDeck/Packet", "software TNC and APRS")]),
     ("Project and tests", [("app/WaveDeck.xcodeproj", "Xcode project, one target"), ("app/Info.plist", "permission texts"),
-                           ("app/WaveDeckTests", "73 unit tests")]),
+                           ("app/WaveDeckTests", "74 unit tests")]),
     ("Documentation", [("README.md", "overview and quick start"), ("doc/MANUAL.md", "user and technical manual"),
                        ("doc/WaveDeck-overview.pptx", "this presentation"), ("doc/figures", "figures and their source")]),
     ("Tools and licences", [("app/scripts/check-layers.sh", "layer check"),
@@ -914,8 +918,8 @@ rows = [("Recording", "Station", "Packets", "Dire Wolf", "Dire Wolf, 1-bit fix",
         ("17:15", "VK2RAG-1", "1", "1", "1", "1"),
         ("17:37", "VK2RHR-1, weak", "2", "2", "2", "2"),
         ("17:47", "VK2RHR-1, twisted tones", "1", "0", "1", "1"),
-        ("19:52", "VK2UNI-1, faded", "1", "0", "0", "0"),
-        ("19:58", "VK2UNI-1, faded", "1", "0", "0", "0"),
+        ("19:52", "VK2UNI-1, weak", "1", "0", "0", "0"),
+        ("19:58", "VK2UNI-1, weak", "1", "0", "0", "0"),
         ("Total", "", "6", "3", "4", "4")]
 widths = [1.1, 2.6, 1.05, 1.2, 1.73, 1.1]
 gf = ev.shapes.add_table(len(rows), len(widths), Inches(0.61), Inches(1.38), Inches(sum(widths)), Inches(0.3 * len(rows)))
@@ -945,8 +949,8 @@ for ri, row in enumerate(rows):
         cell.fill.solid()
         cell.fill.fore_color.rgb = NAVY if head else (MIST if ri % 2 == 0 or total else WHITE)
 textbox(ev, 0.61, 3.9, 8.78, 0.6,
-        "Both VK2UNI-1 packets kept a clean preamble, but the signal fell to the noise level as the data began, and no "
-        "decoder recovered them. WaveDeck results are from a Python model of the Swift receiver.",
+        "Both VK2UNI-1 packets had clean preambles, but their data were too weak for any decoder. A strong local packet "
+        "was decoded by both. WaveDeck results are from a Python model of the Swift receiver.",
         size=10, color=GREY_TXT, name="Evaluation note")
 set_notes(ev, "The decoder was compared with Dire Wolf, the software TNC written by John Langner, WB2OSZ, which is widely "
     "regarded as the reference for sound-card packet decoding. Its atest program, which decodes recorded audio, was built "
@@ -956,8 +960,10 @@ set_notes(ev, "The decoder was compared with Dire Wolf, the software TNC written
     "and with it four. WaveDeck decoded the same four without any repair, including the telemetry frame whose 2200 Hz "
     "tone was 5 dB weaker than its 1200 Hz tone, which Dire Wolf recovered only by repairing a bit. Neither decoder "
     "recovered the two packets from VK2UNI-1, not even when Dire Wolf was allowed to alter up to four bits or given each "
-    "of its other demodulators. In both, a preamble of about 0.8 s arrived cleanly, but as the data began the tones "
-    "fell and the noise rose by several decibels, which on FM marks a weakening of the received signal itself. Six "
+    "of its other demodulators. In both, a preamble of about 0.8 s arrived cleanly, but during their data the tones "
+    "stood only a few decibels above the noise, against about 6 to 7 dB in the packets that were decoded. A strong "
+    "packet from a nearby handheld, recorded later, was decoded by both without difficulty, so the failures are "
+    "attributed to weak signals rather than to the receivers. Six "
     "recordings are too few to rank the two decoders, and a longer recording is planned for that purpose. The WaveDeck "
     "figures were obtained with a Python model that follows the Swift receiver step by step, and the three recordings "
     "kept among the unit tests check the Swift code itself. Dire Wolf is distributed under the GNU General Public "

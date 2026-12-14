@@ -34,7 +34,8 @@ struct ReceiverFunctionsRow: View {
         let rig = store.rig
         HStack(spacing: 6) {
             FunctionChip(title: preampTitle, isOn: rig.isOn(.preamp),
-                         help: "Preamp: OFF, P.AMP1, P.AMP2") { store.cyclePreamp() }
+                         help: singlePreamp ? "Preamp: OFF or ON (one preamp on this band)"
+                                            : "Preamp: OFF, P.AMP1, P.AMP2") { store.cyclePreamp() }
             FunctionChip(title: "ATT", isOn: rig.isOn(.attenuator),
                          help: "Attenuator (20 dB)") { store.toggleFunction(.attenuator) }
             FunctionChip(title: "AGC-\(rig.agc.map { String($0.name.prefix(1)) } ?? "–")", isOn: rig.agc != nil,
@@ -47,7 +48,13 @@ struct ReceiverFunctionsRow: View {
         .fixedSize()
     }
 
+    /// 2 m and 70 cm have one preamp, shown simply as P.AMP.
+    private var singlePreamp: Bool {
+        store.profile.preampLevels(atHz: store.rig.frequencyHz).count <= 2
+    }
+
     private var preampTitle: String {
+        if singlePreamp { return "P.AMP" }
         switch store.rig.functions[.preamp] ?? 0 {
         case 1: return "P.AMP1"
         case 2: return "P.AMP2"

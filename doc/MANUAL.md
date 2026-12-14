@@ -417,7 +417,7 @@ Two rules govern the interaction between interface controls and the radio, and b
 
 ### 5.5 Implementation
 
-The application is written entirely in Swift, with the interface in SwiftUI, and it depends on no third-party packages. The network protocol is built on the Network framework of Apple, audio on AVFoundation, the keychain is reached through the Security framework, the map of APRS stations is drawn with MapKit, and the position for APRS beacons is taken from Core Location. The source comprises about 9,050 lines in 67 files, of which about 6,900 are code and the remainder comments and blank lines, and it defines some 155 types. The graphical layer is the largest at about 3,550 lines of code, followed by the transport layer at about 1,300, the radio control layer at about 800, the packet layer at about 660 and the codec layer at about 550. The graphical layer is the largest because it holds the views, the keyboard map and the handling of audio, whereas the codec layer consists only of pure functions that translate between commands and bytes. A single multiplatform target builds the application for iPadOS 17 and macOS 14 or later, and the same files can be compiled in Swift Playgrounds. Seventy-three unit tests accompany the source, as described in Section 8.
+The application is written entirely in Swift, with the interface in SwiftUI, and it depends on no third-party packages. The network protocol is built on the Network framework of Apple, audio on AVFoundation, the keychain is reached through the Security framework, the map of APRS stations is drawn with MapKit, and the position for APRS beacons is taken from Core Location. The source comprises about 9,050 lines in 67 files, of which about 6,900 are code and the remainder comments and blank lines, and it defines some 155 types. The graphical layer is the largest at about 3,550 lines of code, followed by the transport layer at about 1,300, the radio control layer at about 800, the packet layer at about 660 and the codec layer at about 550. The graphical layer is the largest because it holds the views, the keyboard map and the handling of audio, whereas the codec layer consists only of pure functions that translate between commands and bytes. A single multiplatform target builds the application for iPadOS 17 and macOS 14 or later, and the same files can be compiled in Swift Playgrounds. Seventy-four unit tests accompany the source, as described in Section 8.
 
 ### 5.6 The software TNC
 
@@ -455,11 +455,11 @@ The receiver was compared with Dire Wolf, the software TNC by Langner [20], whic
 | 17:15 | VK2RAG-1 | 1 | 1 | 1 | 1 |
 | 17:37 | VK2RHR-1, weak | 2 | 2 | 2 | 2 |
 | 17:47 | VK2RHR-1, tones unequal | 1 | 0 | 1 | 1 |
-| 19:52 | VK2UNI-1, faded | 1 | 0 | 0 | 0 |
-| 19:58 | VK2UNI-1, faded | 1 | 0 | 0 | 0 |
+| 19:52 | VK2UNI-1, weak | 1 | 0 | 0 | 0 |
+| 19:58 | VK2UNI-1, weak | 1 | 0 | 0 | 0 |
 | Total | | 6 | 3 | 4 | 4 |
 
-The same four packets were decoded by WaveDeck and by Dire Wolf with repair. The telemetry frame was recovered by Dire Wolf only through the repair of a bit, which is not performed in WaveDeck, whereas in WaveDeck it is recovered by the slicers alone. The two packets from VK2UNI-1 were decoded by neither, even when Dire Wolf was permitted to alter up to four bits and when each of its other demodulators was tried. In both, a preamble of about 0.8 s was received cleanly, but as the data began the tones fell and the noise rose by several decibels. On FM such a change marks a weakening of the received signal itself, and the frames therefore held far more errors than any repair could correct. Six recordings are too few for the two decoders to be ranked, and a longer recording is needed for that purpose. Dire Wolf is distributed under the GNU General Public License. It was only run for comparison, and none of its code is used in WaveDeck.
+The same four packets were decoded by WaveDeck and by Dire Wolf with repair. The telemetry frame was recovered by Dire Wolf only through the repair of a bit, which is not performed in WaveDeck, whereas in WaveDeck it is recovered by the slicers alone. The two packets from VK2UNI-1 were decoded by neither, even when Dire Wolf was permitted to alter up to four bits and when each of its other demodulators was tried. In both, a preamble of about 0.8 s was received cleanly, but the data that followed held far more errors than any repair could correct. During their data the tones of those packets stood only a few decibels above the noise of the receiver, whereas those of the packets that were decoded stood about 6 to 7 dB above it. The ratio of tone to noise also falls between preamble and data in packets that are decoded, since a preamble consists largely of a single tone while data spread energy towards lower frequencies, so that such a fall is not by itself evidence of fading. A strong packet from a nearby handheld station, recorded later the same evening, was decoded by both receivers without difficulty, and the failures are therefore attributed to weak signals rather than to the receiver. Packets recorded later in the evening with the widest filter and a sampling rate of 16 kHz were likewise too weak to be decoded by either, and the influence of those two settings remains to be measured. Six recordings are too few for the two decoders to be ranked, and a longer recording is needed for that purpose. Dire Wolf is distributed under the GNU General Public License. It was only run for comparison, and none of its code is used in WaveDeck.
 
 #### 5.6.4 Transmission
 
@@ -489,7 +489,7 @@ WaveDeck is distributed under the MIT License, the same licence as kappanhang [4
 | app/WaveDeck/Packet | Software TNC and APRS encoding and decoding |
 | app/WaveDeck.xcodeproj | Xcode project with a single multiplatform target |
 | app/Info.plist | Texts of the permission requests |
-| app/WaveDeckTests | Unit tests, 73 in all, with four recorded packets |
+| app/WaveDeckTests | Unit tests, 74 in all, with four recorded packets |
 | README.md | Overview, quick start and acknowledgements |
 | doc/MANUAL.md | This manual |
 | doc/WaveDeck-overview.pptx | Overview presentation |
@@ -536,11 +536,11 @@ Access to devices on the local network is subject to the local network privacy s
 
 ## 7. Operation
 
-The main window of the application is shown in Figure 13 as it appears on the Mac during reception on the APRS frequency of 145.175 MHz. The radio settings occupy the upper part of the window, and the spectrum and waterfall occupy the lower part. The numbered regions are listed in Table 7, together with the subsection in which each is described.
+The main window of the application is shown in Figure 13 as it appears on the Mac during reception of a two-metre repeater. In a narrower window, as in the figure, the row of mode buttons is replaced by a menu. The radio settings occupy the upper part of the window, and the spectrum and waterfall occupy the lower part. The numbered regions are listed in Table 7, together with the subsection in which each is described.
 
 ![Figure 13](figures/fig14-interface.png)
 
-*Figure 13. The main window during reception on 145.175 MHz, with bursts of APRS packets visible in the waterfall and the regions numbered as in Table 7.*
+*Figure 13. The main window during reception of a repeater near 146.8 MHz with a span of 1 MHz, with the regions numbered as in Table 7.*
 
 *Table 7. Regions of the main window.*
 
@@ -549,8 +549,8 @@ The main window of the application is shown in Figure 13 as it appears on the Ma
 | 1 | Connection bar with the connection button, labelled Connected or Disconnected, whose arrow opens the connection details, followed by the buttons for the keyboard map and the Packet window | 7.1, 7.8 and 7.9 |
 | 2 | Frequency display, with the marker that shows the tuning step | 7.2 |
 | 3 | RIT offset and its controls | 7.4 |
-| 4 | Repeater shift, shown as SIMP for simplex, and the DATA switch | 7.4 |
-| 5 | Mode buttons | 7.2 |
+| 4 | Repeater shift, here DUP− with an offset of 0.600 MHz, and the DATA switch | 7.4 |
+| 5 | Mode buttons, or a menu in a narrower window | 7.2 |
 | 6 | Band buttons and volume | 7.3 and 7.6 |
 | 7 | S-meter | 7.4 |
 | 8 | Filter selector and the receiver functions P.AMP, ATT, AGC, NB and NR | 7.4 |
@@ -580,7 +580,7 @@ A row of buttons gives access to the amateur bands covered by the IC-705. When a
 
 The S-meter is updated four times a second. The bar is drawn green up to S9 and red above, and the reading is given in S-units or in decibels above S9 as described in Section 2.3. The AF, RF and SQL sliders set the audio gain, the RF gain and the squelch level of the radio, and the filter selector chooses among the three filters FIL1, FIL2 and FIL3 for the current mode. Each filter is drawn as the outline of its passband, scaled by its width relative to the widest filter of the mode, so that FIL1 appears widest and FIL3 narrowest, and its name and width are shown when the pointer rests on it. The widths are taken from the manual of the radio [2]. In FM they are 15, 10 and 7 kHz, and selecting FIL2 or FIL3 also narrows the deviation of the transmitter. The widths of the SSB, CW, RTTY and AM filters are the defaults of the radio, which can be altered on the radio itself. Changes made with the knobs of the radio are reflected in the sliders at the next poll.
 
-A row of small buttons beside the filter selector gives access to the remaining receiver functions, and each button is lit while its function is active. The P.AMP button steps through the settings OFF, P.AMP1 and P.AMP2, and a setting that the radio refuses on the current band is withdrawn at the next poll. The ATT button switches the 20 dB attenuator. The AGC button steps through the fast, mid and slow time constants, and its label shows the initial letter of the current setting. The NB and NR buttons switch the noise blanker and the noise reduction. These functions are read every two seconds, so changes made at the front panel of the radio are reflected within a few seconds.
+A row of small buttons beside the filter selector gives access to the remaining receiver functions, and each button is lit while its function is active. On the HF bands and 50 MHz the P.AMP button steps through the settings OFF, P.AMP1 and P.AMP2. P.AMP1 is a preamplifier of wide dynamic range, most effective on the lower HF bands, and P.AMP2 is a preamplifier of higher gain, most effective on the higher bands [2]. On 144 and 430 MHz the radio has a single preamplifier, and the button then switches it on and off and is labelled P.AMP. Its noise floor at 144 MHz has been measured as 11 dB lower with the preamplifier on [21], so that it is normally left on for weak signals such as APRS. The ATT button switches the 20 dB attenuator. The AGC button steps through the fast, mid and slow time constants, and its label shows the initial letter of the current setting. The NB and NR buttons switch the noise blanker and the noise reduction. These functions are read every two seconds, so changes made at the front panel of the radio are reflected within a few seconds.
 
 Receive incremental tuning is controlled from the row that holds the frequency display. The RIT button switches the offset into use, the minus and plus buttons change it in steps of 10 Hz, and the CLR button returns it to zero. The offset is shown in kilohertz with three decimal places, in the manner of the display of the radio, and is limited to 9.999 kHz either side of the operating frequency. Beside the mode selector, the DATA button selects the data variant of the current mode, such as USB-D, in which the transmit audio is taken from the source named by DATA MOD. That variant is required by most digital mode software.
 
@@ -664,6 +664,12 @@ The commands for tuning, RIT offset, reference level and volume are repeated whi
 
 The Packet screen is opened with the button marked by radio waves in the connection bar. On the Mac it is opened in a window of its own, which can be moved and resized independently of the main window so that the spectrum and waterfall remain visible. On the iPad it is opened as a panel at the right of the main window, and it is closed with Done or with the same button. When Decode packet is switched on, the received audio is passed to the software TNC described in Section 5.6, and each frame heard is listed under Monitor in the customary form, with the source, destination and path followed by the information field. APRS reports are collected under Stations, where the latest position, the latest report and the number of packets are shown for each station, and the stations whose positions are known are marked on a map under Map. Objects and items are listed under their own names. Decoding continues while the screen is closed, and the setting is remembered between launches. Beside the counts of frames and stations, the number of received audio packets lost on the network or arriving too late since the connection was made is shown, in orange when it is not zero, so that a frame corrupted by a loss of audio can be distinguished from one corrupted by noise.
 
+The main window and the Packet window are shown together in Figure 16, during reception of a nearby handheld station.
+
+![Figure 16](figures/fig16-packet-window.png)
+
+*Figure 16. The main window and the Packet window on the Mac, with four position reports from a nearby handheld station decoded and no received audio lost.*
+
 For APRS in Australia the radio is tuned to 145.175 MHz in FM. The squelch should be opened fully, since a squelch that opens only when a signal appears cuts off the start of each packet, and the flags at the start are needed by the receiver to lock to the bit timing.
 
 The received audio can be recorded with Record audio, so that signals can be collected for testing and for the improvement of the decoder. Each recording is written as a 16-bit mono Waveform Audio File Format (WAV) file at the audio rate of the radio, and its name records the date, time, frequency and mode, as in WaveDeck-20261214-091500-145.175MHz-FM.wav. A recording ends when it is stopped, when the connection is closed or after one hour, and at 16 kHz it occupies about 2 MB per minute, or half as much at 8 kHz. Recordings are listed under Recordings, where each can be decoded again, shared or deleted. On the iPad they are also visible in the Files application, in the folder Recordings under On My iPad and WaveDeck. On the Mac a recording is shown in the Finder with the folder button beside it. The files are kept in the container of the application, in Library, Containers, the bundle identifier of the application, Data, Documents and Recordings within the home folder of the user, which can also be opened with Go to Folder in the Finder.
@@ -676,7 +682,11 @@ APRS messages are exchanged in the Messages view, in which conversations are lis
 
 ## 8. Testing and verification
 
-The application has been tested with an IC-705 on an iPad running iPadOS and on a Mac running macOS, with the radio both joined to an existing wireless network and operated as an access point. Reception, the scope and waterfall, tuning, the receiver controls and transmission were exercised with the radio. A position beacon sent by WaveDeck on 14 December 2026 was received by the VK2AMW-3 digipeater, passed by an Internet gateway to the APRS Internet System and reported by aprs.fi, which confirms the transmitting half of the TNC on the air. The position in that beacon was entered by hand for the test and is not the location of the station.
+The application has been tested with an IC-705 on an iPad running iPadOS and on a Mac running macOS, with the radio both joined to an existing wireless network and operated as an access point. Reception, the scope and waterfall, tuning, the receiver controls and transmission were exercised with the radio. Position beacons sent by WaveDeck on 14 December 2026 were received by the VK2AMW-3 digipeater, passed by an Internet gateway to the APRS Internet System and reported by aprs.fi, as shown in Figure 17, which confirms the transmitting half of the TNC on the air. The position of the first beacon was entered by hand for the test, and the map and the reported position have been omitted from the figure.
+
+![Figure 17](figures/fig17-aprsfi-beacon.png)
+
+*Figure 17. Report by aprs.fi of a beacon sent by WaveDeck from VK2APL-5, with the destination APZWDK and the path through VK2AMW-3.*
 
 A unit test target, WaveDeckTests, is included and is run in Xcode with the Test command of the Product menu. No radio is needed. The tests examine the CI-V codec, including the encoding of frequencies, levels and scope settings and the decoding of replies. They examine the packet builders and parsers of the transport layer, using packets captured from a real IC-705 where possible, and they examine the encoding of passwords against known values. Further tests cover the snapping of frequencies to the tuning step, the stepping through lists of modes and settings, the conversion of meter readings, the choice of axis labels and the handling of key assignments. The pacing of transmit audio described in Section 7.7 is tested with a simulated clock, so that the reserve, the steady rate, the recovery from a delayed timer and the discarding of an old backlog are each checked without a radio, as is the conversion between samples and 16-bit PCM. The packet layer is tested with signals generated by its own modulator, to which twist and noise are added, and the frame check sequence, bit stuffing, AX.25 addresses and the decoding of each kind of APRS report are compared with values from the specifications [15], [16]. The reading and writing of WAV files are tested as well, as are the encoding of positions for transmission, the number of flags in the TX delay, the detection of a busy channel and the pacing of a clip without loss. The handling of messages is tested by simulating a conversation, in which acknowledgement, the suppression of repeats and the confirmation of delivery are checked.
 
@@ -778,6 +788,8 @@ Questions, corrections and reports of faults may be sent to Philip VK2APL at phi
 [19] J. Langner, WB2OSZ, *A Better APRS Packet Demodulator, Part 1, 1200 Baud*. Dire Wolf documentation, 2017. Available from the Dire Wolf repository on GitHub.
 
 [20] J. Langner, WB2OSZ, *Dire Wolf, a Software Terminal Node Controller*. Source repository github.com/wb2osz/direwolf, GNU General Public License, version 2.
+
+[21] American Radio Relay League, "Icom IC-705 HF/VHF/UHF All-Mode Portable Transceiver," Product Review, *QST*, February 2021. Newington, Connecticut, ARRL.
 
 ---
 

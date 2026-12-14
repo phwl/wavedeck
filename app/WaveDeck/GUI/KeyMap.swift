@@ -57,7 +57,7 @@ enum KeyCommand: String, CaseIterable, Identifiable, Codable {
         case .modePrevious: return Spec(title: "Previous mode", group: Self.tuning, key: KeyBinding("M"))
         case .filterNext: return Spec(title: "Next filter", group: Self.tuning, key: KeyBinding("f"))
 
-        case .preampNext: return Spec(title: "Preamp (OFF / P.AMP1 / P.AMP2)", group: Self.receiver, key: nil)
+        case .preampNext: return Spec(title: "Preamp (OFF / P.AMP1 / P.AMP2; on or off on 2 m and 70 cm)", group: Self.receiver, key: nil)
         case .attenuatorToggle: return Spec(title: "Attenuator on / off", group: Self.receiver, key: nil)
         case .agcNext: return Spec(title: "AGC speed (FAST / MID / SLOW)", group: Self.receiver, key: KeyBinding("g"))
         case .nbToggle: return Spec(title: "Noise blanker on / off", group: Self.receiver, key: KeyBinding("b"))

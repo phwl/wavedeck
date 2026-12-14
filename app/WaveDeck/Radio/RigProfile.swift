@@ -38,7 +38,10 @@ struct RigProfile: Sendable {
     let commandTimeout: Double        // seconds to wait for a reply before moving on
 
     // Receiver functions
-    let preampLevels: [UInt8]         // values for CI-V 16 02 (0 = off)
+    let preampLevels: [UInt8]         // values for CI-V 16 02 (0 = off) on HF and 6 m
+    /// From this frequency up the radio has a single preamp (on or off): the IC-705 has P.AMP1
+    /// and P.AMP2 on HF and 50 MHz but one preamp on 144 and 430 MHz (Basic Manual).
+    let singlePreampFromHz: Int
     let attenuatorValue: UInt8        // CI-V 11 value when the attenuator is on (BCD dB)
     let ritStepHz: Int                // RIT − / + step
     let ritLimitHz: Int               // RIT offset range ±
@@ -76,6 +79,7 @@ struct RigProfile: Sendable {
         meterInterval: 0.25,
         commandTimeout: 0.5,
         preampLevels: [0, 1, 2],
+        singlePreampFromHz: 100_000_000,
         attenuatorValue: 0x20,
         ritStepHz: 10,
         ritLimitHz: 9_999,
@@ -93,6 +97,13 @@ struct RigProfile: Sendable {
                                                                                   : filterWidthsHz[mode],
               widths.indices.contains(filter - 1) else { return nil }
         return widths[filter - 1]
+    }
+
+    /// Preamp settings the radio offers at `hz`: OFF, P.AMP1, P.AMP2 on HF and 6 m, or just
+    /// OFF and on above `singlePreampFromHz`.
+    func preampLevels(atHz hz: Int?) -> [UInt8] {
+        guard let hz, hz >= singlePreampFromHz else { return preampLevels }
+        return Array(preampLevels.prefix(2))
     }
 
     /// The band that contains `hz`, if any.

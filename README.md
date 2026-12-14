@@ -50,7 +50,8 @@ The full user and technical manual, with figures, protocol descriptions and refe
   AF, RF and SQL sliders set audio gain, RF gain and squelch; FIL1–FIL3 choose the
   filter for the current mode, each drawn as its passband (widest to narrowest; hover for
   the width, e.g. FM 15 / 10 / 7 kHz). Turning the knobs on the radio updates the sliders.
-  **P.AMP** cycles OFF / P.AMP1 / P.AMP2, **ATT** switches the 20 dB attenuator, **AGC**
+  **P.AMP** cycles OFF / P.AMP1 / P.AMP2 on HF and 6 m (on 2 m and 70 cm, where the radio
+  has one preamp, it just switches it on or off), **ATT** switches the 20 dB attenuator, **AGC**
   cycles FAST / MID / SLOW, and **NB** / **NR** switch the noise blanker and noise
   reduction; lit buttons are on.
 - **RIT and DATA:** beside the frequency, **RIT** switches receive offset tuning, with

@@ -254,9 +254,11 @@ final class RadioController {
         setFunction(function, value: state.isOn(function) ? 0x00 : onValue)
     }
 
-    /// OFF -> P.AMP1 -> P.AMP2 -> OFF (the radio refuses levels a band does not have).
+    /// OFF -> P.AMP1 -> P.AMP2 -> OFF on HF and 6 m; OFF -> on -> OFF on 2 m and 70 cm, where the
+    /// radio has one preamp (asking it for P.AMP2 there left the display out of step).
     func cyclePreamp() {
-        if let level = profile.preampLevels.cycled(after: state.functions[.preamp] ?? 0) {
+        let levels = profile.preampLevels(atHz: state.frequencyHz)
+        if let level = levels.cycled(after: state.functions[.preamp] ?? 0) {
             setFunction(.preamp, value: level)
         }
     }
