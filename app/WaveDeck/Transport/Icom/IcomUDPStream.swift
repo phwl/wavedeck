@@ -25,6 +25,9 @@ final class IcomUDPStream: @unchecked Sendable {
 
     var onReady: (() -> Void)?
     var onPacket: (([UInt8]) -> Void)?
+    /// Sequence number of each idle packet received once the stream is ready (used by the
+    /// audio stream, whose reorder buffer must not wait for audio that will never come).
+    var onIdle: ((UInt16) -> Void)?
     var onNotice: ((String) -> Void)?
     var onFailure: ((String) -> Void)?
 
@@ -232,8 +235,8 @@ final class IcomUDPStream: @unchecked Sendable {
             retransmit(seq)
         case IcomPacket.Kind.disconnect:
             onFailure?("\(label): radio closed the stream")
-        default:
-            break                                            // idle
+        default:                                             // idle
+            if isReady && type == IcomPacket.Kind.data && seq != 0 { onIdle?(seq) }
         }
     }
 
@@ -316,11 +319,15 @@ final class IcomUDPStream: @unchecked Sendable {
             missingSeqs.removeAll()
         } else if gap > 0 {
             var f = highest &+ 1
+            var newGap = false
             while f != seq {
-                missingSeqs[f] = missingSeqs[f] ?? 0
+                if missingSeqs[f] == nil { missingSeqs[f] = 0; newGap = true }
                 f &+= 1
             }
             highestReceivedSeq = seq
+            // Ask at once rather than at the next check: received audio waits only a quarter
+            // of a second for the copy (AudioReorderBuffer). Later requests follow every 0.1 s.
+            if newGap { requestMissing() }
         } else {
             missingSeqs[seq] = nil                            // a late or re-sent packet arrived
         }

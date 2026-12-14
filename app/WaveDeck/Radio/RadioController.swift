@@ -102,7 +102,8 @@ final class RadioController {
         }
         link.onAudio = { [weak self] audio in
             guard let controller = self else { return }
-            let block = AudioBlock(samples: audio.samples, sampleRate: audio.sampleRate)
+            let block = AudioBlock(samples: audio.samples, sampleRate: audio.sampleRate,
+                                   lostPackets: audio.lostPackets, latePackets: audio.latePackets)
             DispatchQueue.main.async { MainActor.assumeIsolated { controller.onAudio?(block) } }
         }
     }

@@ -310,7 +310,8 @@ content = [
   "Received audio is requested as 16-bit linear PCM at 16 kHz by default, which improves the sound and the decoding of packets, "
   "or at 8 kHz, which halves the Wi-Fi traffic and is sufficient for speech and for Morse. A jitter buffer of "
   "0.15 s absorbs the variation in arrival times over Wi-Fi, and any backlog beyond 0.5 s is discarded so that the audio "
-  "remains close to real time. For transmission, the microphone signal is converted to 16-bit PCM at 8 kHz, since the transmitter passes less than 3 kHz, and its peaks are "
+  "remains close to real time. Received packets are first put back in sequence order, and a packet lost on Wi-Fi is "
+  "replaced by silence of the same length, so that the timing needed by the packet decoder is kept. For transmission, the microphone signal is converted to 16-bit PCM at 8 kHz, since the transmitter passes less than 3 kHz, and its peaks are "
   "held below full scale by a limiter rather than clipped. The microphone delivers audio in irregular blocks, often 100 ms "
   "at a time, whereas the radio plays from a buffer of only 150 ms, so packets are not sent as they arrive. A reserve of "
   "80 ms is gathered first, and one packet of 20 ms is then sent at a steady pace, as wfview also does. Without that "
@@ -437,7 +438,7 @@ from pptx.enum.chart import XL_CHART_TYPE, XL_LABEL_POSITION
 sw = slides[13]
 prepare_content(sw, "Software", "Implementation in Swift",
                 "The application is written entirely in Swift and SwiftUI, and no third-party packages are used.")
-stats = [("6,800", "lines of Swift code"), ("66", "source files in five layers"), ("66", "unit tests, run without a radio")]
+stats = [("6,900", "lines of Swift code"), ("67", "source files in five layers"), ("73", "unit tests, run without a radio")]
 for i, (num, label) in enumerate(stats):
     y = 1.42 + i * 0.86
     card = sw.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(0.61), Inches(y), Inches(2.75), Inches(0.76))
@@ -447,7 +448,7 @@ for i, (num, label) in enumerate(stats):
     textbox(sw, 1.85, y + 0.04, 1.48, 0.68, label, size=10.5, name=f"Stat {i + 1} label")
 cd = CategoryChartData()
 cd.categories = ["Graphical interface", "Transport", "Radio control", "CI-V codec", "Packet (TNC)"]
-cd.add_series("Lines of code", (3536, 1194, 807, 549, 663))
+cd.add_series("Lines of code", (3556, 1275, 810, 549, 663))
 gf = sw.shapes.add_chart(XL_CHART_TYPE.BAR_CLUSTERED, Inches(3.6), Inches(1.36), Inches(5.79), Inches(2.6), cd)
 gf.name = "Code per layer"
 ch = gf.chart
@@ -483,14 +484,14 @@ textbox(sw, 3.6, 4.36, 5.79, 0.26,
 set_notes(sw, "WaveDeck is written entirely in Swift, with the user interface in SwiftUI, and it depends on no "
     "third-party packages. The RS-BA1 protocol is built on Apple's Network framework, audio on AVFoundation, and the "
     "password is held in the system keychain through the Security framework, the APRS map is drawn with MapKit, and the position for APRS beacons is taken from Core Location. The source "
-    "amounts to about 8,900 lines in 66 files, of which about 6,800 are code and the remainder comments and blank lines, and "
+    "amounts to about 9,050 lines in 67 files, of which about 6,900 are code and the remainder comments and blank lines, and "
     "it defines some 155 types. The chart gives the code in each of the four layers and in the packet layer, which stands "
     "beside them. The graphical interface is the largest, since it holds the views, "
     "the keyboard map and the audio playback and capture, while the codec layer is the smallest because it consists only "
     "of pure functions that translate between commands and bytes. All radio state and all interface updates are confined "
     "to the main actor, network input is handled on a background queue, and the code compiles under the strict concurrency "
     "checking of Swift 6 as well as under Swift 5. A single multiplatform target builds the application for the iPad and "
-    "for the Mac, and the same files can be opened in Swift Playgrounds. Sixty-six unit tests cover the codec, the packet "
+    "for the Mac, and the same files can be opened in Swift Playgrounds. Seventy-three unit tests cover the codec, the packet "
     "formats, the tuning logic, the software TNC, APRS and messaging, several of them using packets captured from a real IC-705, and none of them requires a "
     "radio.")
 
@@ -544,7 +545,7 @@ groups = [
                      ("app/WaveDeck/GUI", "SwiftUI views, audio, keys"),
                      ("app/WaveDeck/Packet", "software TNC and APRS")]),
     ("Project and tests", [("app/WaveDeck.xcodeproj", "Xcode project, one target"), ("app/Info.plist", "permission texts"),
-                           ("app/WaveDeckTests", "66 unit tests")]),
+                           ("app/WaveDeckTests", "73 unit tests")]),
     ("Documentation", [("README.md", "overview and quick start"), ("doc/MANUAL.md", "user and technical manual"),
                        ("doc/WaveDeck-overview.pptx", "this presentation"), ("doc/figures", "figures and their source")]),
     ("Tools and licences", [("app/scripts/check-layers.sh", "layer check"),
@@ -989,6 +990,41 @@ set_notes(bc, "The station page of aprs.fi is shown for a position beacon sent b
     "the whole transmit chain from the APRS encoder to the radio.")
 
 
+# ---- Packet window screenshot and an aprs.fi report (extra slide, moved after Packet Radio and APRS)
+pw = slides[32]
+prepare_content(pw, "Software", "APRS Received and Sent",
+                "Packets heard on the air are decoded by WaveDeck, and its own beacon reaches the APRS network.")
+rx_w = 5.55; rx_h = rx_w * 874 / 1868
+tx_w = 3.0; tx_h = tx_w * 381 / 889
+top = 1.72
+for x, w, tag, caption in [(0.61, rx_w, "RX", "Received and decoded in the Packet window"),
+                           (0.61 + rx_w + 0.23, tx_w, "TX", "WaveDeck beacon on aprs.fi")]:
+    chip(pw, x, 1.33, 0.5, 0.28, tag, OCHRE, WHITE, size=11, name=f"{tag} label")
+    textbox(pw, x + 0.58, 1.33, w - 0.58, 0.28, caption, size=10.5, bold=True, name=f"{tag} caption")
+card(pw, 0.61 - 0.05, top - 0.05, rx_w + 0.1, rx_h + 0.1, "RX card")
+rx = pw.shapes.add_picture("packetwin.png", Inches(0.61), Inches(top), Inches(rx_w), Inches(rx_h))
+rx.name = "Main and Packet windows"
+tx_x = 0.61 + rx_w + 0.23
+card(pw, tx_x - 0.05, top - 0.05, tx_w + 0.1, tx_h + 0.1, "TX card")
+tx = pw.shapes.add_picture("txpopup.png", Inches(tx_x), Inches(top), Inches(tx_w), Inches(tx_h))
+tx.name = "aprs.fi report of a WaveDeck beacon"
+note = textbox(pw, tx_x, top + tx_h + 0.15, tx_w, 1.0,
+        "Sent to APZWDK, the experimental destination used by WaveDeck, by the path WIDE1-1, WIDE2-1, "
+        "and passed to the APRS network by VK2AMW-3 (qAR). The map and position are omitted.",
+        size=9.5, color=GREY_TXT, name="TX note")
+note.text_frame.vertical_anchor = MSO_ANCHOR.TOP
+set_notes(pw, "Reception and transmission are shown together. On the left, the main window and the Packet window "
+    "are shown side by side on the Mac, as they were used on the evening of 14 December 2026. The radio is tuned to "
+    "145.175 MHz, the APRS frequency in Australia, in FM with the squelch fully open, and the scope is paused on a "
+    "transmission from a nearby handheld station, whose spectrum fills the middle of the display. The Packet window "
+    "lists four Mic-E position reports decoded from that handheld, each with the time, the source station and the "
+    "raw frame, and its top row reports that no received audio was lost on the network. The first frame carries the "
+    "call sign UK2APL, entered in error in the handheld, and the later frames VK2APL. On the right, the station page "
+    "of aprs.fi shows a position beacon sent by WaveDeck from VK2APL-5 at 22:48 the same evening, with the comment "
+    "WaveDeck. Its destination APZWDK identifies WaveDeck as experimental software, and the path shows that it was "
+    "heard by the VK2AMW-3 digipeater, which passed it to the APRS Internet System, from which aprs.fi collects "
+    "reports. The map and the reported position have been cropped from the picture.")
+
 # ---- Abbreviations: each slide's notes end with the meaning of every abbreviation on the slide or in its notes.
 ABBR = {
     "AEDT": "Australian Eastern Daylight Time", "AF": "audio frequency", "AFSK": "audio frequency-shift keying",
@@ -1086,6 +1122,7 @@ move_slide(27, 23)  # installing on the iPad after installation from GitHub
 move_slide(28, 21)  # APRS decoder after packet radio
 move_slide(29, 22)  # decoder evaluation after the APRS decoder
 move_slide(30, 23)  # APRS beacon on the air after the evaluation
+move_slide(31, 21)  # packet window screenshot after packet radio
 
 prs.save(OUT)
 print("saved", OUT)

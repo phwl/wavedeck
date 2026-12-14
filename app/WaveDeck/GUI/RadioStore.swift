@@ -53,6 +53,10 @@ final class RadioStore: ObservableObject {
     }
     /// The receive sample rate to ask of the radio.
     var receiveSampleRate: Int { highQualityAudio ? 16_000 : 8_000 }
+    /// Received audio packets lost on the network (filled with silence) and arriving too late to
+    /// be used, since the connection was made. Shown on the Packet screen.
+    @Published private(set) var receivedAudioLoss: (lost: Int, late: Int) = (0, 0)
+
     /// The receive sample rate of the current connection, nil when there is none.
     @Published private(set) var connectionSampleRate: Int?
 
@@ -268,10 +272,15 @@ final class RadioStore: ObservableObject {
         newController.onScopeSweep = { [weak self] sweep in
             self?.scope.show(sweep)
         }
+        receivedAudioLoss = (0, 0)
         newController.onAudio = { [weak self] block in
-            self?.audio.play(block)
-            self?.packet.process(block)
-            self?.recorder.write(block)
+            guard let self else { return }
+            if block.lostPackets != self.receivedAudioLoss.lost || block.latePackets != self.receivedAudioLoss.late {
+                self.receivedAudioLoss = (block.lostPackets, block.latePackets)
+            }
+            self.audio.play(block)
+            self.packet.process(block)
+            self.recorder.write(block)
         }
 
         controller = newController

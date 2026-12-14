@@ -19,7 +19,6 @@ struct ContentView: View {
     @StateObject private var keyMap = KeyMap()
     @State private var showPacket = false          // iPad: the Packet panel at the side
     @FocusState private var keyboardFocus: Bool
-    @FocusState private var editingField: ConnectionField?      // a text field being typed in
     @Environment(\.scenePhase) private var scenePhase
     #if os(macOS)
     @Environment(\.dismissWindow) private var dismissWindow
@@ -27,7 +26,7 @@ struct ContentView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ConnectionBar(store: store, keyMap: keyMap, focusedField: $editingField, showPacket: $showPacket)
+            ConnectionBar(store: store, keyMap: keyMap, showPacket: $showPacket)
             Divider()
             TuningPanel(store: store)
             BandBar(store: store)
@@ -90,8 +89,8 @@ struct ContentView: View {
     // MARK: Keyboard
 
     private func handle(_ press: KeyPress) -> KeyPress.Result {
-        // Typing in the address, user ID or password field: every key belongs to the field.
-        guard editingField == nil else { return .ignored }
+        // Typing in any text field (connection pop-up, Packet panel): every key belongs to it.
+        guard !TextEntryFocus.shared.isEditing else { return .ignored }
         guard let command = keyMap.command(for: press) else { return .ignored }
         let phase = press.phase
         // Act a moment later, not inside SwiftUI's key handling, so state changes are never

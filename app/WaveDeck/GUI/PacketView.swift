@@ -70,6 +70,18 @@ struct PacketView: View {
 
     // MARK: Controls
 
+    /// Received audio packets lost on the network or arriving too late, since connecting.
+    /// Lost ones are filled with silence, which corrupts any packet being heard at the time.
+    private var audioLossText: some View {
+        let lost = store.receivedAudioLoss.lost, late = store.receivedAudioLoss.late
+        return Text(lost + late == 0 ? "No audio lost" : "Audio: \(lost) lost, \(late) late")
+            .foregroundStyle(lost + late == 0 ? Color.secondary : Color.orange)
+            .monospacedDigit()
+            .help("Received audio packets lost on Wi-Fi (replaced by silence) or arriving too late to be "
+                  + "put in order, since connecting. A loss during a packet corrupts that packet.")
+    }
+
+
     private var controls: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 16) {
@@ -97,6 +109,7 @@ struct PacketView: View {
                 Text("\(packet.frames.count) frames, \(packet.stations.count) stations")
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
+                audioLossText
                 Button("Clear") { packet.clear() }
                     .disabled(packet.frames.isEmpty)
             }
@@ -209,6 +222,7 @@ struct PacketView: View {
                     ForEach(BeaconSettings.symbols) { Text($0.name).tag($0.code) }
                 }
                 TextField("Comment", text: $packet.beacon.comment)
+                    .reportsTextEditing()
                 TextField("Path, e.g. WIDE1-1,WIDE2-1", text: $packet.beacon.path)
                     .plainTextEntry()
             }

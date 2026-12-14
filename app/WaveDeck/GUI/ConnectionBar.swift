@@ -6,16 +6,9 @@
 
 import SwiftUI
 
-/// The connection bar's text fields. ContentView watches which one is being edited so its
-/// keyboard shortcuts (e.g. "." for reference level) never take keys away from a field.
-enum ConnectionField: Hashable {
-    case host, username, password
-}
-
 struct ConnectionBar: View {
     @ObservedObject var store: RadioStore
     @ObservedObject var keyMap: KeyMap
-    var focusedField: FocusState<ConnectionField?>.Binding
     /// iPad: shows the Packet panel. (On the Mac, Packet opens in its own window.)
     @Binding var showPacket: Bool
     @State private var showKeyMap = false
@@ -92,12 +85,10 @@ struct ConnectionBar: View {
             Text("Connection").font(.headline)
             TextField("Radio IP address", text: $store.host)
                 .plainTextEntry(numeric: true)
-                .focused(focusedField, equals: .host)
             TextField("Network user ID", text: $store.username)
                 .plainTextEntry()
-                .focused(focusedField, equals: .username)
             SecureField("Password", text: $store.password)
-                .focused(focusedField, equals: .password)
+                .reportsTextEditing()
                 .onSubmit {                             // Return connects
                     store.connectIfIdle()
                     showConnection = false
@@ -181,8 +172,10 @@ extension View {
         self.keyboardType(numeric ? .numbersAndPunctuation : .default)
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
+            .reportsTextEditing()
         #else
         self.autocorrectionDisabled()
+            .reportsTextEditing()
         #endif
     }
 }

@@ -82,7 +82,10 @@ The full user and technical manual, with figures, protocol descriptions and refe
   Packet screen: a separate window on the Mac (move it beside the main window to keep
   the scope in view), or a panel at the right on the iPad. Switch on **Decode packet** and tune to 145.175 MHz FM (Australian APRS)
   with the squelch fully open. Frames appear under **Monitor**, APRS stations under
-  **Stations** and on the **Map**. Decoding carries on while the screen is closed.
+  **Stations** and on the **Map**. Decoding carries on while the screen is closed. The
+  top row also counts received audio packets lost on Wi-Fi or arriving too late (orange if
+  any): received audio is put back in sequence order (waiting up to 240 ms for a re-sent
+  packet) and a packet that never comes is replaced by silence, so a loss shows up here rather than silently corrupting a packet.
 - **APRS beacon (transmit):** on the **Beacon** tab enter your call sign (e.g. `VK2APL-7`),
   symbol, comment and path (default `WIDE1-1,WIDE2-1`). Position comes from the iPad's (or
   Mac's) location, or a fixed position in decimal degrees. **Send beacon now** sends one;
@@ -186,6 +189,7 @@ Paths are relative to `app/WaveDeck`.
 | `Icom/IcomPacketBuilder.swift`, `Icom/IcomPacketParser.swift` | Pure functions to build and read packets |
 | `Icom/IcomPasscode.swift` | Username/password encoding |
 | `Icom/TransmitPacer.swift` | Sends transmit audio at a steady 20 ms per packet |
+| `Icom/AudioReorderBuffer.swift` | Puts received audio back in sequence order; fills lost packets with silence |
 | `Icom/IcomAudioPCM.swift` | Samples to and from 16-bit PCM |
 | `Bytes.swift` | Byte helpers, timer helper |
 

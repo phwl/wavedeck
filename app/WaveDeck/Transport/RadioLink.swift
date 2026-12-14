@@ -17,6 +17,10 @@ struct LinkAudio: Sendable {
     /// Transmit only. true: live microphone audio, where old audio may be dropped to keep
     /// the delay short. false: a prepared clip (a packet, say), which is sent whole.
     var live = true
+    /// Receive only: received audio packets lost on the network (replaced by silence) and
+    /// arriving too late to be put in order (dropped), since the connection was made.
+    var lostPackets = 0
+    var latePackets = 0
 }
 
 enum LinkState: Equatable, Sendable {

@@ -157,6 +157,7 @@ struct MessagesView: View {
             HStack {
                 TextField("Message", text: $draft)
                     .textFieldStyle(.roundedBorder)
+                    .reportsTextEditing()
                     .onSubmit { send(to: station) }
                 Text("\(draft.count)/\(APRSEncoder.maximumMessageLength)")
                     .font(.caption).monospacedDigit()

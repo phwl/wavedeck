@@ -62,6 +62,10 @@ final class IcomNetworkLink: RadioLink, @unchecked Sendable {
     private var audioSeq: UInt16 = 0
     private var lastCIVData = Date.distantPast
 
+    // Received audio, put back in sequence order (AudioReorderBuffer).
+    private var audioOrder = AudioReorderBuffer()
+    private var reportedLoss = (lost: 0, late: 0)
+
     // Transmit audio: 320 bytes = 20 ms of 16-bit mono at 8 kHz per packet.
     private var pacer = TransmitPacer(packetBytes: 320)
     private var pacerTimer: DispatchSourceTimer?
@@ -401,15 +405,35 @@ final class IcomNetworkLink: RadioLink, @unchecked Sendable {
     private func openAudioStream(port: UInt16) {
         // Audio packets would flood the console, so they are never logged.
         let s = makeStream("Audio", port: port, localPort: settings.localAudioPort, logPackets: false)
+        audioOrder = AudioReorderBuffer()
+        reportedLoss = (0, 0)
         s.onPacket = { [weak self] b in self?.handleAudioPacket(b) }
+        s.onIdle = { [weak self] seq in
+            guard let self else { return }
+            self.deliverAudio(self.audioOrder.skip(seq: seq))
+        }
         audio = s
         s.start()
     }
 
-    /// Turns the radio's audio bytes into samples for onAudio.
+    /// Turns the radio's audio bytes into samples and passes them on in sequence order.
     private func handleAudioPacket(_ b: [UInt8]) {
-        guard let onAudio, let pcm = IcomPacket.audioPayload(b) else { return }
-        onAudio(LinkAudio(samples: IcomAudioPCM.decode(pcm), sampleRate: Double(settings.audio.rxSampleRate)))
+        guard let pcm = IcomPacket.audioPayload(b) else { return }
+        let seq = b.le16(IcomPacket.Header.seq)
+        deliverAudio(audioOrder.add(seq: seq, samples: IcomAudioPCM.decode(pcm)))
+    }
+
+    private func deliverAudio(_ blocks: [[Float]]) {
+        let lost = audioOrder.lostPackets, late = audioOrder.latePackets
+        if lost != reportedLoss.lost || late != reportedLoss.late {
+            print("[RX audio] \(lost) packets lost (filled with silence), \(late) arrived too late")
+            reportedLoss = (lost, late)
+        }
+        guard let onAudio else { return }
+        for samples in blocks {
+            onAudio(LinkAudio(samples: samples, sampleRate: Double(settings.audio.rxSampleRate),
+                              lostPackets: lost, latePackets: late))
+        }
     }
 
     private func civStreamReady() {
