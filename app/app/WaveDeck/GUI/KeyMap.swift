@@ -54,7 +54,7 @@ enum KeyCommand: String, CaseIterable, Identifiable, Codable {
         case .bandUp: return Spec(title: "Next band up", group: Self.tuning, key: KeyBinding(.upArrow))
         case .bandDown: return Spec(title: "Next band down", group: Self.tuning, key: KeyBinding(.downArrow))
         case .modeNext: return Spec(title: "Next mode", group: Self.tuning, key: KeyBinding("m"))
-        case .modePrevious: return Spec(title: "Previous mode", group: Self.tuning, key: KeyBinding("m", .shift))
+        case .modePrevious: return Spec(title: "Previous mode", group: Self.tuning, key: KeyBinding("M"))
         case .filterNext: return Spec(title: "Next filter", group: Self.tuning, key: KeyBinding("f"))
 
         case .preampNext: return Spec(title: "Preamp (OFF / P.AMP1 / P.AMP2)", group: Self.receiver, key: nil)
@@ -65,7 +65,7 @@ enum KeyCommand: String, CaseIterable, Identifiable, Codable {
         case .ritToggle: return Spec(title: "RIT on / off", group: Self.receiver, key: KeyBinding("r"))
         case .ritUp: return Spec(title: "RIT offset up", group: Self.receiver, key: KeyBinding("]"), repeats: true)
         case .ritDown: return Spec(title: "RIT offset down", group: Self.receiver, key: KeyBinding("["), repeats: true)
-        case .ritClear: return Spec(title: "RIT offset clear", group: Self.receiver, key: KeyBinding("r", .shift))
+        case .ritClear: return Spec(title: "RIT offset clear", group: Self.receiver, key: KeyBinding("R"))
         case .dataToggle: return Spec(title: "DATA mode on / off", group: Self.receiver, key: KeyBinding("d"))
         case .duplexNext: return Spec(title: "Duplex (SIMP / DUP− / DUP+)", group: Self.receiver, key: KeyBinding("u"))
         case .toneToggle: return Spec(title: "Repeater tone on / off", group: Self.receiver, key: nil)
@@ -90,6 +90,8 @@ enum KeyCommand: String, CaseIterable, Identifiable, Codable {
 }
 
 /// One key plus modifiers, stored as text so it can be saved.
+/// Letters are case-sensitive: "m" and "M" are different keys, and for a letter the Shift key
+/// is carried by its case rather than by a modifier, so ⇧M and "M" are the same binding.
 struct KeyBinding: Codable, Hashable {
     var key: String
     var modifiers: Int
@@ -97,15 +99,35 @@ struct KeyBinding: Codable, Hashable {
     static let usedModifiers: EventModifiers = [.shift, .control, .option, .command]
 
     init(_ key: KeyEquivalent, _ modifiers: EventModifiers = []) {
-        self.key = String(key.character).lowercased()
-        self.modifiers = modifiers.intersection(Self.usedModifiers).rawValue
+        self.init(text: String(key.character), modifiers: modifiers.intersection(Self.usedModifiers))
+    }
+
+    private init(text: String, modifiers: EventModifiers) {
+        var modifiers = modifiers
+        var text = text
+        if Self.isLetter(text) {
+            if modifiers.contains(.shift) { text = text.uppercased() }
+            modifiers.remove(.shift)
+        }
+        self.key = text
+        self.modifiers = modifiers.rawValue
+    }
+
+    /// The same binding in the current form (bindings saved by earlier versions stored
+    /// letters in lower case, with Shift as a modifier).
+    var normalized: KeyBinding {
+        KeyBinding(text: key, modifiers: EventModifiers(rawValue: modifiers))
+    }
+
+    private static func isLetter(_ text: String) -> Bool {
+        text.count == 1 && text.lowercased() != text.uppercased()
     }
 
     init(press: KeyPress) {
         self.init(press.key, press.modifiers)
     }
 
-    /// e.g. "⇧↑", "⌘K", "Space"
+    /// e.g. "⇧↑", "⌘k", "M", "Space"
     var label: String {
         let m = EventModifiers(rawValue: modifiers)
         var text = ""
@@ -123,10 +145,10 @@ struct KeyBinding: Codable, Hashable {
             (.delete, "Delete"), (.deleteForward, "Fwd Delete"), (.home, "Home"), (.end, "End"),
             (.pageUp, "Page Up"), (.pageDown, "Page Down"), (.clear, "Clear")
         ]
-        for (equivalent, name) in names where String(equivalent.character).lowercased() == key {
+        for (equivalent, name) in names where String(equivalent.character) == key {
             return name
         }
-        return key.uppercased()
+        return key
     }
 }
 
@@ -191,7 +213,7 @@ final class KeyMap: ObservableObject {
         var map: [KeyCommand: KeyBinding] = [:]
         for command in KeyCommand.allCases {
             if saved.known.contains(command.rawValue) {
-                if let binding = saved.bindings[command.rawValue] { map[command] = binding }
+                if let binding = saved.bindings[command.rawValue] { map[command] = binding.normalized }
             } else if let binding = command.defaultBinding, !map.values.contains(binding) {
                 map[command] = binding                     // new command: default key
             }

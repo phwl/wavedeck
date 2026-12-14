@@ -54,10 +54,19 @@ final class RadioAndGUITests: XCTestCase {
         XCTAssertEqual(FrequencyDisplay.highestPlace(for: 7_100_000), 1_000_000)
     }
 
-    func testKeyBindingLabels() {
+    func testKeyBindingLabels() throws {
         XCTAssertEqual(KeyBinding(.upArrow, .shift).label, "⇧↑")
-        XCTAssertEqual(KeyBinding("k", .command).label, "⌘K")
+        XCTAssertEqual(KeyBinding("k", .command).label, "⌘k")
         XCTAssertEqual(KeyBinding(.space).label, "Space")
-        XCTAssertEqual(KeyBinding("M"), KeyBinding("m"), "letters are stored lower-case")
+        // Letters are case-sensitive and shown as typed; Shift is carried by the case.
+        XCTAssertEqual(KeyBinding("m").label, "m")
+        XCTAssertEqual(KeyBinding("M").label, "M")
+        XCTAssertNotEqual(KeyBinding("M"), KeyBinding("m"))
+        XCTAssertEqual(KeyBinding("m", .shift), KeyBinding("M"))
+        XCTAssertEqual(KeyBinding("K", [.command, .shift]).label, "⌘K")
+        // Bindings saved by earlier versions (lower case plus Shift) load as the capital letter.
+        let json = #"{"key":"r","modifiers":"# + String(EventModifiers.shift.rawValue) + "}"
+        let old = try JSONDecoder().decode(KeyBinding.self, from: Data(json.utf8))
+        XCTAssertEqual(old.normalized, KeyBinding("R"))
     }
 }
