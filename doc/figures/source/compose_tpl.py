@@ -1,6 +1,9 @@
 """Fill the template-derived base deck: title, section breaks, figure slides, interface tour, notes."""
+import re
 import copy, json, sys
 from pptx import Presentation
+from pptx.oxml.ns import qn
+from pptx.oxml import parse_xml
 from pptx.util import Inches, Pt, Emu
 from pptx.dml.color import RGBColor
 from pptx.enum.shapes import MSO_SHAPE
@@ -122,30 +125,53 @@ for sh in list(t.shapes):
     elif sh.name == "TextBox 6":
         tf = sh.text_frame
         tf.text = ""
-        r = tf.paragraphs[0].add_run(); r.text = "github.com/phwl/wavedeck"
-        r.font.size = Pt(12); r.font.name = "Arial"; r.font.color.rgb = OCHRE
-        r.hyperlink.address = REPO_URL
-        p2 = tf.add_paragraph(); p2.space_before = Pt(10)
-        r = p2.add_run(); r.text = "Philip VK2APL"
+        r = tf.paragraphs[0].add_run(); r.text = "Philip VK2APL"
         r.font.size = Pt(12); r.font.name = "Arial"; r.font.bold = True; r.font.color.rgb = RGBColor(0x41, 0x41, 0x41)
-        p3 = tf.add_paragraph()
-        r = p3.add_run(); r.text = "philip.vk2apl@gmail.com"
+        p2 = tf.add_paragraph()
+        r = p2.add_run(); r.text = "philip.vk2apl@gmail.com"
         r.font.size = Pt(12); r.font.name = "Arial"; r.font.color.rgb = OCHRE
         r.hyperlink.address = "mailto:philip.vk2apl@gmail.com"
+        p3 = tf.add_paragraph(); p3.space_before = Pt(10)
+        r = p3.add_run(); r.text = "github.com/phwl/wavedeck"
+        r.font.size = Pt(12); r.font.name = "Arial"; r.font.color.rgb = OCHRE
+        r.hyperlink.address = REPO_URL
     elif sh.shape_type == 13:  # the template photograph
         x, y, w, h = sh.left, sh.top, sh.width, sh.height
         sh._element.getparent().remove(sh._element)
+# Screenshot in a window frame with a shadow, on the right-hand side.
+def add_shadow(shape):
+    spPr = shape._element.spPr
+    for old in spPr.findall(qn("a:effectLst")):
+        spPr.remove(old)
+    spPr.append(parse_xml(
+        '<a:effectLst xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'
+        '<a:outerShdw blurRad="190500" dist="76200" dir="5400000" algn="t" rotWithShape="0">'
+        '<a:srgbClr val="000000"><a:alpha val="40000"/></a:srgbClr></a:outerShdw></a:effectLst>'))
+
 img = Image.open("ui.png")
-pic = t.shapes.add_picture("ui.png", x, y, w, h)
+crop_w, crop_h = 0.62, 0.60                    # controls, spectrum and the start of the waterfall
+win_w, bar_h = 4.3, 0.24
+pic_h = win_w * (img.height * crop_h) / (img.width * crop_w)
+win_x, win_y = 5.4, (5.625 - bar_h - pic_h) / 2
+frame = t.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(win_x), Inches(win_y),
+                           Inches(win_w), Inches(bar_h + pic_h + 0.03))
+frame.name = "Window frame"; frame.adjustments[0] = 0.03
+frame.fill.solid(); frame.fill.fore_color.rgb = RGBColor(0x2B, 0x2B, 0x2B); frame.line.fill.background()
+add_shadow(frame)
+for k, colour in enumerate([(0xFF, 0x5F, 0x57), (0xFE, 0xBC, 0x2E), (0x28, 0xC8, 0x40)]):
+    dot = t.shapes.add_shape(MSO_SHAPE.OVAL, Inches(win_x + 0.12 + k * 0.15), Inches(win_y + 0.075),
+                             Inches(0.09), Inches(0.09))
+    dot.name = f"Window button {k + 1}"; dot.shadow.inherit = False
+    dot.fill.solid(); dot.fill.fore_color.rgb = RGBColor(*colour); dot.line.fill.background()
+title = textbox(t, win_x + 1.0, win_y, win_w - 2.0, bar_h, "WaveDeck", size=9,
+                color=RGBColor(0xBF, 0xBF, 0xBF), align=PP_ALIGN.CENTER, name="Window title")
+pic = t.shapes.add_picture("ui.png", Inches(win_x), Inches(win_y + bar_h), Inches(win_w), Inches(pic_h))
 pic.name = "App screenshot"
-# Crop the screenshot to the slide's portrait frame, keeping the left side (frequency, bands, meters, scope).
-frame_ratio = w / h
-img_ratio = img.width / img.height
-keep_w = frame_ratio / img_ratio
-pic.crop_left = 0.0
-pic.crop_right = 1 - keep_w
+t._element.set("showMasterSp", "0")             # no slide number on the title slide
+pic.crop_right = 1 - crop_w
+pic.crop_bottom = 1 - crop_h
 set_notes(t, "This presentation describes WaveDeck, an application for the iPad and the Mac that provides Wi-Fi control "
-             "and a waterfall display for the Icom IC-705. It covers the network protocol through which the radio is reached, "
+             "and a waterfall display for the Icom IC-705. It covers the RS-BA1 protocol through which the radio is reached, "
              "the organisation of the software, and the installation of the application from GitHub. The picture shows "
              "the main window of the application on the Mac. Questions and reports of faults may be sent to Philip VK2APL "
              "at philip.vk2apl@gmail.com.")
@@ -153,7 +179,7 @@ set_notes(t, "This presentation describes WaveDeck, an application for the iPad 
 # ---- Section breaks
 breaks = {1: ("Introduction", "This section introduces the application and its main window."),
           4: ("Protocol", "This section describes the two protocols through which the radio is reached, namely Icom's RS-BA1 "
-                          "session protocol over UDP and the CI-V command protocol carried within it."),
+                          "protocol over UDP and the CI-V command protocol carried within it."),
           12: ("Software", "This section describes the organisation of the software and the paths taken by commands and audio."),
           18: ("Installation", "This section describes the organisation of the repository, the installation of the application and the settings required on the radio."),
           22: ("Development", "This section records how the application was developed and the time that the work required.")}
@@ -167,17 +193,18 @@ for i, (name, note) in breaks.items():
 # ---- Content slides: (slide index, figure index or None, tag, title, lead, notes)
 content = [
  (2, 0, "Introduction", "System Overview",
-  "Three UDP streams are exchanged between the application and the radio over Wi-Fi.",
+  "The RS-BA1 protocol runs three UDP streams over Wi-Fi between IcomNetworkLink and the radio.",
   "WaveDeck controls an Icom IC-705 over its wireless network interface and displays the band scope as a spectrum and a "
-  "waterfall. The radio contains a server for Icom's RS-BA1 remote control protocol, and the application communicates with "
-  "that server over three UDP streams. The control stream carries the login and the negotiation of the other streams, the "
+  "waterfall. The radio contains a server for Icom's RS-BA1 remote control protocol, and the class IcomNetworkLink in the Transport layer of the "
+  "application communicates with that server over three UDP streams. The control stream carries the login and the negotiation of the other streams, the "
   "CI-V stream carries commands, replies and scope data, and the audio stream carries received and transmitted audio. The "
   "radio may either join an existing network or act as an access point itself, in which case its address is fixed at "
   "192.168.59.1."),
  (3, None, "Introduction", "The Main Window",
   "All controls are placed in one window, with the radio settings above the scope.",
   "The main window is shown as it appears on the Mac during reception on the two-metre band, and the numbered regions follow "
-  "the window from top to bottom. The connection bar holds the address, user identifier and password of the radio. The "
+  "the window from top to bottom. The connection bar begins with a button labelled Disconnected in red or Connected in "
+  "green, which is pressed to connect or disconnect and whose arrow opens the address, user identifier and password of the radio. The "
   "frequency is displayed in the Icom manner, the marker above the digits indicating the tuning step, and it is followed by "
   "the RIT control, the repeater settings, the DATA switch and the mode. The receiver rows contain the S-meter, the filters, "
   "the receiver functions and the gain controls, and the transmit row contains the PTT button, the power and microphone "
@@ -185,13 +212,18 @@ content = [
   "the red line marks the tuned frequency. In the example, a repeater output near 146.875 MHz is received at S5, with a "
   "600 kHz negative offset set for transmission."),
  (5, 1, "Protocol", "Protocol Stack",
-  "CI-V frames are carried inside Icom's RS-BA1 session protocol, which is run over UDP.",
+  "CI-V frames are carried by the RS-BA1 protocol over UDP, and colours mark the WaveDeck layers.",
   "The IC-705 is commanded through CI-V, a byte-oriented protocol that Icom documents for each radio. Over a network, CI-V "
-  "frames are not sent as bare datagrams but are carried inside the session protocol of RS-BA1, which also provides "
-  "authentication, sequence numbering, keepalive and audio. That session protocol has not been published by Icom, and its "
-  "structure is known from two open-source clients, kappanhang and wfview, and the implementation in WaveDeck draws on "
-  "both. It is built on Apple's Network framework."),
- (6, 2, "Protocol", "Connection Sequence",
+  "frames are not sent as bare datagrams but are carried by the RS-BA1 protocol, which also provides authentication, "
+  "sequence numbering, keepalive and audio. The RS-BA1 protocol has not been published by Icom, and its structure is known "
+  "from two open-source clients, kappanhang and wfview, on both of which the implementation in WaveDeck draws. "
+  "The colours show where each part is handled. The CI-V frames are built and read by the CI-V codec layer, in CIVCodec. "
+  "The login, the stream set-up and the RS-BA1 header with its sequence numbers, pings and retransmission are handled by "
+  "the Transport layer, in IcomNetworkLink, which runs one IcomUDPStream for each of the three streams. The audio samples "
+  "are passed through the Transport layer to the GUI layer, where AudioPlayer and MicrophoneCapture play and record them. "
+  "UDP, IP and Wi-Fi are the standard internet protocols, implemented by the operating system rather than by WaveDeck, which reaches them through NWConnection in Apple's Network framework. The same colours are used for these "
+  "layers on the other slides, including the three streams of the system overview."),
+ (6, 2, "Protocol", "RS-BA1 Connection Sequence",
   "Each stream is opened with a handshake, after which the login is carried by the control stream.",
   "Each of the three streams is established by the same short exchange of probe and readiness packets, after which the "
   "control stream carries the login and the negotiation of the other two streams. The hexadecimal numbers on the arrows "
@@ -206,15 +238,22 @@ content = [
   "requests that run alongside throughout the session are omitted for clarity. In the login, the user identifier and "
   "password are sent in an obfuscated form, and the radio replies with a token that is renewed every minute. The status "
   "reply gives the ports of the CI-V and audio streams, which are then opened in the same way."),
- (7, 3, "Protocol", "Packet Header",
-  "The same 16-byte header is placed at the start of every packet.",
-  "Every packet on every stream begins with a sixteen-byte header holding the total length, the packet type, a sequence "
-  "number and the identifiers of the sending and receiving streams. All fields are little-endian. Most packet kinds can also "
-  "be recognised from their length alone, a property that the implementation relies on throughout. The seven packet types "
-  "shown account for the whole of the session layer, and in data packets the payload follows the header."),
- (8, 4, "Protocol", "Keepalive and Loss Recovery",
-  "Lost packets are detected from gaps in the sequence numbers and are requested again.",
-  "Since UDP gives no guarantee of delivery, the session layer detects lost packets from gaps in the sequence numbers. In the "
+ (7, 3, "Protocol", "RS-BA1 Packet Header",
+  "Every UDP datagram carries a 16-byte RS-BA1 header followed by a login, CI-V or audio payload.",
+  "The slide opens up one packet of the protocol stack on the previous slides, using the same colours. The grey bar is the "
+  "UDP datagram, sent on the port of one of the three streams. At the start of the datagram the Transport layer, in "
+  "IcomUDPStream, places the sixteen-byte RS-BA1 header, shown in navy, which holds the total length, the packet type, a "
+  "sequence number and the identifiers of the sending and receiving streams. All of its fields are little-endian. After the "
+  "header comes the payload, whose kind depends on the stream. On the control stream it is the login, token or stream "
+  "set-up, which the Transport layer also handles. On the CI-V stream it is a CI-V frame, which is passed up to the CI-V "
+  "codec layer, and on the audio stream it is a block of PCM samples, which is passed to the GUI layer for playback. "
+  "The seven values of the type field are listed below. The handshake packets and a single retransmission request consist "
+  "of the header alone, and a ping adds a few bytes to make 0x15 in all. Data packets all carry type 00 and are "
+  "distinguished by their length, so that 0x80 is the login and 0x60 its reply, a property on which the implementation "
+  "relies throughout."),
+ (8, 4, "Protocol", "RS-BA1 Keepalive and Loss Recovery",
+  "Lost packets are detected from gaps in the RS-BA1 sequence numbers and are requested again.",
+  "Since UDP gives no guarantee of delivery, the RS-BA1 protocol detects lost packets from gaps in the sequence numbers. In the "
   "example, packet 43 fails to arrive, the gap is noticed when packet 44 is received, and a retransmission request of type 01 "
   "is sent, after which the radio repeats the packet. Requests are repeated every 0.1 s and abandoned after four attempts. "
   "Pings are exchanged every half second, an idle packet is sent whenever nothing else has been sent for 0.1 s, and a stream "
@@ -229,15 +268,22 @@ content = [
   "radio acknowledges a setting with FB or refuses it with FA, and changes made at its front panel are announced unprompted "
   "to the broadcast address."),
  (11, 6, "Protocol", "Scope Data",
-  "The spectrum is computed by the radio, and colours are assigned to each sweep by the application.",
-  "The spectrum is computed inside the radio, and the application receives the finished sweeps as CI-V frames with command "
-  "27 00. Over the network each sweep arrives as a single part of 475 points, each an amplitude between 0 and 160. The sweeps "
-  "are assembled and passed to the renderer, which maps amplitude to colour according to the floor and contrast settings and "
-  "the selected palette. A steady carrier appears in the waterfall as a vertical line and a voice signal as a ragged band. The "
-  "Pause control freezes the display without interrupting the radio."),
+  "Scope sweeps arrive as CI-V frames on the CI-V stream and are passed up through the layers.",
+  "The scope data are an example of the CI-V frames shown in orange in the protocol stack. The spectrum is computed inside "
+  "the radio, which sends each finished sweep as CI-V frames with command 27 00 on the CI-V stream. IcomNetworkLink, in the "
+  "Transport layer, removes the RS-BA1 header and passes the frames up, CIVCodec, in the CI-V codec layer, decodes them, "
+  "and ScopeAssembler, in the Radio control layer, assembles each sweep of 475 points, each an amplitude between 0 and 160. "
+  "Over the network each sweep arrives as a single part. WaterfallRenderer, in the GUI layer, then maps amplitude to colour "
+  "according to the floor and contrast settings and the selected palette. Each box is coloured by its layer, as in the "
+  "protocol stack and the software layers. A steady carrier appears in the waterfall as a vertical line and a voice signal "
+  "as a ragged band. The colour index of each point is (a minus floor times A) times (N minus 1), divided by range times A, "
+  "where A is the amplitude limit and N the number of colours. The Pause control freezes the display without interrupting "
+  "the radio. The scope is controlled through group 27 of the CI-V commands. Command 27 00 carries the sweep data from the "
+  "radio, 27 10 turns the scope on or off, 27 11 asks the radio to send sweeps over CI-V, 27 14 selects centre or fixed "
+  "mode, 27 15 sets the span, 27 19 the reference level and 27 1A the sweep speed. All except 27 00 are sent by WaveDeck."),
  (14, 7, "Software", "Software Layers",
   "The code is divided into four layers, and each layer is built only on the one below.",
-  "The software is divided into four layers. The transport layer implements the network protocol, the codec layer translates "
+  "The software is divided into four layers. The Transport layer implements the RS-BA1 protocol in IcomNetworkLink, the CI-V codec layer translates "
   "between commands and CI-V bytes, the radio-control layer keeps the model of the state of the radio and schedules commands, "
   "and the graphical layer presents that state. Each layer depends only on the layer immediately beneath it, and a script in "
   "the repository checks that rule. A different link, such as Bluetooth, or a different Icom radio could therefore be "
@@ -246,7 +292,7 @@ content = [
   "A tuning step is passed down through the layers to the radio, and the reply is returned the same way.",
   "The path of a single tuning step is traced from the key press to the radio and back. The new frequency is displayed at "
   "once, and the command is placed on a queue that keeps only one command in flight, so that the radio is not overrun. The "
-  "codec turns the command into a CI-V frame, which the network link sends on the CI-V stream. Replies and unprompted reports "
+  "codec turns the command into a CI-V frame, which IcomNetworkLink sends on the CI-V stream. Replies and unprompted reports "
   "return through the frame parser and the codec to the state model, from which the display is redrawn. Frequency reports "
   "that arrive within 0.8 s of a change made by the application are disregarded, so that holding a key steps the frequency "
   "evenly."),
@@ -339,7 +385,7 @@ GROUPS = [
 ]
 cs = slides[10]
 prepare_content(cs, "Protocol", "CI-V Command Groups",
-                "The commands are grouped by their first byte, and those used by WaveDeck are marked in ochre.")
+                "The commands are grouped by their first byte, and those used by WaveDeck are marked in orange.")
 cols, rows = 4, 4
 x0, y0, gw, gh, gap = 0.61, 1.36, 8.78, 3.6, 0.1
 cw, ch = (gw - (cols - 1) * gap) / cols, (gh - (rows - 1) * gap) / rows
@@ -365,7 +411,7 @@ for i, (codes, name, desc, used) in enumerate(GROUPS):
     tb.text_frame.vertical_anchor = MSO_ANCHOR.TOP
 set_notes(cs, "CI-V commands are identified by their first byte, and many groups use a second byte to select an item "
     "within the group. The slide summarises the commands of the IC-705 as listed in Icom's CI-V reference guide and in the "
-    "IC-705 definition file of wfview, which together describe about 140 commands. The groups in ochre are used by "
+    "IC-705 definition file of wfview, which together describe about 140 commands. The groups in orange are used by "
     "WaveDeck, and those in grey are available but not yet used. The simplest commands read or set a single value, such "
     "as the frequency through 03 and 05. The larger groups behave as tables: 14 holds nineteen continuously variable "
     "levels, 15 holds ten meters, 16 holds nineteen on and off functions, and 27 holds the sixteen scope settings together "
@@ -381,7 +427,7 @@ from pptx.enum.chart import XL_CHART_TYPE, XL_LABEL_POSITION
 sw = slides[13]
 prepare_content(sw, "Software", "Implementation in Swift",
                 "The application is written entirely in Swift and SwiftUI, and no third-party packages are used.")
-stats = [("6,100", "lines of Swift code"), ("61", "source files in five layers"), ("56", "unit tests, run without a radio")]
+stats = [("6,500", "lines of Swift code"), ("64", "source files in five layers"), ("59", "unit tests, run without a radio")]
 for i, (num, label) in enumerate(stats):
     y = 1.42 + i * 0.86
     card = sw.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(0.61), Inches(y), Inches(2.75), Inches(0.76))
@@ -391,7 +437,7 @@ for i, (num, label) in enumerate(stats):
     textbox(sw, 1.85, y + 0.04, 1.48, 0.68, label, size=10.5, name=f"Stat {i + 1} label")
 cd = CategoryChartData()
 cd.categories = ["Graphical interface", "Transport", "Radio control", "CI-V codec", "Packet (TNC)"]
-cd.add_series("Lines of code", (3000, 1190, 801, 549, 545))
+cd.add_series("Lines of code", (3355, 1190, 801, 549, 577))
 gf = sw.shapes.add_chart(XL_CHART_TYPE.BAR_CLUSTERED, Inches(3.6), Inches(1.36), Inches(5.79), Inches(2.6), cd)
 gf.name = "Code per layer"
 ch = gf.chart
@@ -406,7 +452,7 @@ dl.font.size = Pt(10); dl.font.name = "Arial"; dl.font.color.rgb = RGBColor(0x40
 ser = plot.series[0]; ser.format.fill.solid(); ser.format.fill.fore_color.rgb = OCHRE
 cat = ch.category_axis; cat.reverse_order = True; cat.tick_labels.font.size = Pt(10); cat.tick_labels.font.name = "Arial"
 cat.format.line.color.rgb = RGBColor(0xBF, 0xBF, 0xBF); cat.has_major_gridlines = False
-val = ch.value_axis; val.visible = False; val.has_major_gridlines = False; val.maximum_scale = 3500
+val = ch.value_axis; val.visible = False; val.has_major_gridlines = False; val.maximum_scale = 3900
 # Frameworks and platforms
 chips = ["SwiftUI", "Network", "AVFoundation", "Security", "MapKit", "Foundation"]
 textbox(sw, 3.6, 4.04, 1.1, 0.26, "Frameworks", size=10, bold=True, color=RGBColor(0x59, 0x59, 0x59), name="Frameworks label")
@@ -425,17 +471,17 @@ textbox(sw, 3.6, 4.36, 5.79, 0.26,
         "One multiplatform target for iPadOS 17 and macOS 14, also usable in Swift Playgrounds",
         size=10, color=RGBColor(0x59, 0x59, 0x59), name="Platforms")
 set_notes(sw, "WaveDeck is written entirely in Swift, with the user interface in SwiftUI, and it depends on no "
-    "third-party packages. The network protocol is built on Apple's Network framework, audio on AVFoundation, and the "
+    "third-party packages. The RS-BA1 protocol is built on Apple's Network framework, audio on AVFoundation, and the "
     "password is held in the system keychain through the Security framework, and the APRS map is drawn with MapKit. The source "
-    "amounts to about 7,850 lines in 61 files, of which about 6,100 are code and the remainder comments and blank lines, and "
-    "it defines some 145 types. The chart gives the code in each of the four layers and in the packet layer, which stands "
+    "amounts to about 8,400 lines in 64 files, of which about 6,500 are code and the remainder comments and blank lines, and "
+    "it defines some 155 types. The chart gives the code in each of the four layers and in the packet layer, which stands "
     "beside them. The graphical interface is the largest, since it holds the views, "
     "the keyboard map and the audio playback and capture, while the codec layer is the smallest because it consists only "
     "of pure functions that translate between commands and bytes. All radio state and all interface updates are confined "
     "to the main actor, network input is handled on a background queue, and the code compiles under the strict concurrency "
     "checking of Swift 6 as well as under Swift 5. A single multiplatform target builds the application for the iPad and "
-    "for the Mac, and the same files can be opened in Swift Playgrounds. Thirty-two unit tests cover the codec, the packet "
-    "formats and the tuning logic, several of them using packets captured from a real IC-705, and none of them requires a "
+    "for the Mac, and the same files can be opened in Swift Playgrounds. Fifty-nine unit tests cover the codec, the packet "
+    "formats, the tuning logic, the software TNC, APRS and messaging, several of them using packets captured from a real IC-705, and none of them requires a "
     "radio.")
 
 GREY_TXT = RGBColor(0x40, 0x40, 0x40)
@@ -488,7 +534,7 @@ groups = [
                      ("app/WaveDeck/GUI", "SwiftUI views, audio, keys"),
                      ("app/WaveDeck/Packet", "software TNC and APRS")]),
     ("Project and tests", [("app/WaveDeck.xcodeproj", "Xcode project, one target"), ("app/Info.plist", "permission texts"),
-                           ("app/WaveDeckTests", "56 unit tests")]),
+                           ("app/WaveDeckTests", "59 unit tests")]),
     ("Documentation", [("README.md", "overview and quick start"), ("doc/MANUAL.md", "user and technical manual"),
                        ("doc/WaveDeck-overview.pptx", "this presentation"), ("doc/figures", "figures and their source")]),
     ("Tools and licences", [("app/scripts/check-layers.sh", "layer check"),
@@ -578,26 +624,24 @@ set_notes(dv, "The application, its tests, the README, the manual, the figures a
 # ---- Development time (slide 25)
 dt = slides[24]
 prepare_content(dt, "Development", "Development Time",
-                "The work was carried out on 13 December 2026, from the first request to this presentation.")
-stats = [("1 day", "from first request to working transmit"), ("≈11½ h", "elapsed, 09:55 to 21:25 AEDT"),
-         ("13", "logs, screenshots and files supplied")]
+                "The work was carried out on 13 December 2026, from the first request to the first QSO on iPad.")
+stats = [("1 day", "from first request to first QSO on iPad"), ("≈7½ h", "elapsed, 15:00 to 22:30 AEDT")]
 for i, (num, label) in enumerate(stats):
-    x = 0.61 + i * 2.96
-    card(dt, x, 1.38, 2.8, 0.72, f"Time stat {i + 1}")
+    x = 0.61 + i * 4.47
+    card(dt, x, 1.38, 4.31, 0.72, f"Time stat {i + 1}")
     textbox(dt, x + 0.08, 1.42, 1.25, 0.64, num, size=22, bold=True, color=OCHRE, name=f"Time stat {i + 1} value")
-    textbox(dt, x + 1.3, 1.42, 1.45, 0.64, label, size=10, name=f"Time stat {i + 1} label")
+    textbox(dt, x + 1.3, 1.42, 2.9, 0.64, label, size=10, name=f"Time stat {i + 1} label")
 # Timeline, times in the labels, labels on four rows to keep them apart
-t0, t1, ax0, ax1, ay = 9.5, 21.4, 0.9, 9.1, 3.3
+t0, t1, ax0, ax1, ay = 14.5, 22.9, 0.9, 9.3, 3.3
 def tx(h): return ax0 + (h - t0) / (t1 - t0) * (ax1 - ax0)
 axis = dt.shapes.add_connector(1, Inches(ax0), Inches(ay), Inches(ax1), Inches(ay))
 axis.name = "Timeline"; axis.line.color.rgb = RGBColor(0xBF, 0xBF, 0xBF); axis.line.width = Pt(2)
 events = [
-    (9.92, "09:55  First request, research", 1), (11.38, "11:23  wfview source received", -1),
-    (12.0, "12:00  First source files", 2), (16.0, "16:00  Login and link fixed", -1),
+    (15.0, "15:00  First request, research", 1), (16.0, "16:00  Login and link fixed", -1),
     (16.83, "16:50  Tuning, bands, axis", 1), (17.75, "17:45  Interface hang fixed", -2),
     (18.08, "18:05  Pause, first manual", 2), (19.6, "19:35  Transmit working", -1),
     (20.08, "20:05  Receiver controls, duplex", 1), (20.5, "20:30  Access point mode", -2),
-    (20.75, "20:45  Figures, deck, template", 2),
+    (20.75, "20:45  Figures, deck, template", 2), (22.5, "22:30  First QSO on iPad", -1),
 ]
 offset = {1: -0.52, 2: -0.95, -1: 0.16, -2: 0.58}
 for i, (h, label, level) in enumerate(events, start=1):
@@ -609,20 +653,16 @@ for i, (h, label, level) in enumerate(events, start=1):
     tick.name = f"Event {i} tick"; tick.line.color.rgb = RGBColor(0xBF, 0xBF, 0xBF); tick.line.width = Pt(0.75)
     marker(dt, x, ay, 0.2, i, f"Event {i}")
     textbox(dt, x - 0.68, ty, 1.36, 0.4, label, size=8.5, color=GREY_TXT, align=PP_ALIGN.CENTER, name=f"Event {i} label")
-textbox(dt, 0.61, 4.42, 8.78, 0.28,
-        "Elapsed time includes the author's building and testing on the radio, so it overstates the time spent writing code.",
-        size=10, color=RGBColor(0x59, 0x59, 0x59), name="Time note")
 set_notes(dt, "The whole of the work took place on a single day, 13 December 2026, beginning with the first request at about "
-    "09:55 and ending with this presentation at about 21:25, Sydney time. The times on the timeline are taken from the "
-    "files and uploads of the session and are therefore approximate. The morning was spent on research and on the "
-    "structure of the application, the first source files were written at about midday, and the afternoon was taken up "
-    "with the login and connection faults that were found on the radio. Receive audio, tuning, the band selector and the "
-    "scope controls followed, and the interface hang was found and removed at about 18:00. Transmission required the "
-    "longest period of investigation, from about 18:15 until about 19:35, because the fault lay partly in a radio setting "
-    "and partly in the reporting of the transmit state. The evening added the receiver functions, duplex operation, "
-    "access point mode and the documentation. The elapsed time of about eleven and a half hours includes the building and "
-    "testing carried out by the author and the intervals between requests, and so it overstates the time spent writing "
-    "the code itself.")
+    "15:00 and ending with the first contact (QSO) made with the application on an iPad at about 22:30, Sydney time. The "
+    "times on the timeline are taken from the files and uploads of the session and are therefore approximate. The first "
+    "request was followed by research and by the structure of the application, and the login and connection faults found "
+    "on the radio had been fixed by about 16:00. Receive audio, tuning, the band selector and the scope controls followed, "
+    "and the interface hang was found and removed at about 17:45. Transmission required the longest period of "
+    "investigation, until about 19:35, because the fault lay partly in a radio setting and partly in the reporting of the "
+    "transmit state. The evening added the receiver functions, duplex operation, access point mode and the documentation, "
+    "and the first QSO followed. The elapsed time of about seven and a half hours includes the building and testing carried "
+    "out by the author and the intervals between requests, and so it overstates the time spent writing the code itself.")
 
 
 
@@ -673,7 +713,7 @@ for i, t in enumerate(needs):
     c.line.color.rgb = OCHRE; c.line.width = Pt(1)
 set_notes(sr, "At present WaveDeck supports only the IC-705, which is the radio on which it has been developed and tested, both on "
     "an iPad and on a Mac running macOS, with the radio both joined to an existing network and acting as an access point. "
-    "The network protocol is not specific to that radio, however. It is the protocol of Icom's RS-BA1 server, and the same "
+    "The RS-BA1 protocol is not specific to that radio, however. It is the protocol of Icom's RS-BA1 server, and the same "
     "server is built into a number of other Icom transceivers. The IC-705 is the only one with a wireless interface of its "
     "own. The others, namely the IC-7610, the IC-9700, the IC-7760, the IC-7850 and IC-7851, the IC-905, and the IC-7800 and "
     "IC-7700 with later firmware, are joined to the network by Ethernet, and an iPad or Mac on the same network can reach "
@@ -693,11 +733,11 @@ set_notes(sr, "At present WaveDeck supports only the IC-705, which is the radio 
 # ---- Packet radio and APRS (built on the third extra slide, moved after Transmit Safeguards)
 pk = slides[27]
 prepare_content(pk, "Software", "Packet Radio and APRS",
-                "Packets are received and sent by a software TNC, and APRS positions are mapped and beaconed.")
+                "Packets are received and sent by a software TNC, and APRS positions and messages are handled.")
 chains = [
     ("Receive", [("Radio audio", "8 or 16 kHz"), ("Tone correlators", "1200, 2200 Hz"), ("Bit clock", "digital PLL"),
                  ("HDLC", "flags, FCS"), ("AX.25", "addresses, info"), ("APRS", "map, stations")]),
-    ("Transmit", [("APRS beacon", "device location"), ("AX.25, HDLC", "FCS, stuffing"), ("AFSK", "TX delay flags"),
+    ("Transmit", [("APRS", "beacon, message"), ("AX.25, HDLC", "FCS, stuffing"), ("AFSK", "TX delay flags"),
                   ("CSMA", "clear, p = 0.63"), ("PTT and clip", "paced, whole"), ("Radio", "FM, 145.175")]),
 ]
 bw, bg = 1.17, 0.152
@@ -723,8 +763,8 @@ for i, (num, label) in enumerate(results):
     textbox(pk, x + 0.1, 3.36, 1.1, 0.58, num, size=20, bold=True, color=OCHRE, name=f"Result {i + 1} value")
     textbox(pk, x + 1.2, 3.36, 1.6, 0.58, label, size=9.5, name=f"Result {i + 1} label")
 textbox(pk, 0.61, 4.12, 8.78, 0.55,
-        "The Packet screen offers Monitor, Stations, Map, Beacon and Recordings views. Received audio is recorded as "
-        "16-bit WAV files, so that real signals can be collected for testing.",
+        "The Packet screen offers Monitor, Stations, Map, Messages, Beacon and Recordings views. Beacons are sent every 30 s "
+        "to 1 h, messages are resent until acknowledged, and received audio is recorded as 16-bit WAV files for testing.",
         size=10, color=GREY_TXT, name="Screen note")
 set_notes(pk, "A terminal node controller, or TNC, is the modem and framing device that joins a radio to packet software. "
     "Both its halves are implemented in WaveDeck in software, in a packet layer that stands beside the other four and "
@@ -737,8 +777,11 @@ set_notes(pk, "A terminal node controller, or TNC, is the modem and framing devi
     "The channel is used only when no packet is being heard, by the p-persistent CSMA rule, and the audio is sent as one "
     "clip that is paced out but never shortened, with the transmitter released once it has been played. Busy-channel "
     "detection relies on the flags, so the decoder must be running. The figures come from simulation with signals made "
-    "by the matching modulator. The code was written from the AX.25 and APRS specifications, and no code was taken from "
-    "other packet software.")
+    "by the matching modulator. A beacon is sent once, or repeatedly at an interval of between 30 seconds, which is meant "
+    "for testing, and one hour. APRS messages addressed to the station are acknowledged automatically, repeats are "
+    "acknowledged again but shown once, and outgoing messages are numbered and resent after 30, 60, 120 and 240 seconds "
+    "until they are acknowledged. The code was written from the AX.25 and APRS specifications, and no code was taken "
+    "from other packet software.")
 
 # ---- Related work (built on the extra slide at the end, then moved to follow the protocol stack)
 rw = slides[25]
@@ -775,7 +818,7 @@ for ci, (name, sub, rows) in enumerate(cols):
         para = tf.add_paragraph(); para.space_after = Pt(0)
         r = para.add_run(); r.text = text
         r.font.size = Pt(9.5); r.font.name = "Arial"; r.font.color.rgb = RGBColor(0, 0, 0)
-set_notes(rw, "Since Icom has not published the network protocol, its structure is known only from independent "
+set_notes(rw, "Since Icom has not published the RS-BA1 protocol, its structure is known only from independent "
     "implementations, of which two are relevant here. The wfview project, written in C++, provides full control and a "
     "spectrum display for the network-capable Icom radios, and it served as the reference against which the packet layouts "
     "and the connection sequence of WaveDeck were checked. No code was taken from it. The kappanhang client, written in Go "
@@ -785,6 +828,60 @@ set_notes(rw, "Since Icom has not published the network protocol, its structure 
     "the algorithm to W6EL. Its documentation also contributed the advice on radio settings and on the Wi-Fi link. "
     "WaveDeck differs from both in being a self-contained application for a tablet. A rigctld server of the kind that "
     "kappanhang offers, and profiles for the other radios that share the protocol, are natural extensions.")
+
+# ---- Abbreviations: each slide's notes end with the meaning of every abbreviation on the slide or in its notes.
+ABBR = {
+    "AEDT": "Australian Eastern Daylight Time", "AF": "audio frequency", "AFSK": "audio frequency-shift keying",
+    "AGC": "automatic gain control", "AI": "artificial intelligence", "ALC": "automatic level control",
+    "APRS": "Automatic Packet Reporting System", "ATT": "attenuator", "AX.25": "Amateur X.25",
+    "BCD": "binary coded decimal", "CI-V": "Icom Communications Interface V", "COMP": "speech compressor",
+    "CSMA": "carrier sense multiple access", "CSQL": "digital code squelch", "CW": "continuous wave",
+    "D-STAR": "Digital Smart Technologies for Amateur Radio", "DHCP": "Dynamic Host Configuration Protocol",
+    "DSP": "digital signal processor", "HF": "high frequency", "LAN": "local area network", "DTCS": "digital tone coded squelch", "DUP": "duplex",
+    "FCS": "frame check sequence", "FFT": "fast Fourier transform", "FM": "frequency modulation",
+    "FTTH": "fibre to the home", "GPS": "Global Positioning System", "GUI": "graphical user interface",
+    "HDLC": "High-Level Data Link Control", "ID": "identifier", "IP": "Internet Protocol",
+    "MIT": "Massachusetts Institute of Technology", "MOD": "modulation input", "NB": "noise blanker",
+    "NG": "no good", "NR": "noise reduction", "NRZI": "non-return-to-zero inverted", "OK": "accepted",
+    "P.AMP": "preamplifier", "PBT": "passband tuning", "PCM": "pulse code modulation",
+    "PLL": "phase-locked loop", "PTT": "push to talk", "RF": "radio frequency", "RIT": "receiver incremental tuning",
+    "RX": "receive", "SNR": "signal-to-noise ratio", "SQL": "squelch", "SSB": "single sideband",
+    "SWR": "standing wave ratio", "TCP": "Transmission Control Protocol", "TNC": "terminal node controller",
+    "TSQL": "tone squelch", "TX": "transmit", "UDP": "User Datagram Protocol", "VFO": "variable frequency oscillator",
+    "VOX": "voice-operated transmit switch", "WAV": "Waveform Audio File Format", "WLAN": "wireless local area network",
+}
+
+
+def slide_text(shapes):
+    for sh in shapes:
+        if sh.shape_type == 6:
+            yield from slide_text(sh.shapes)
+        if sh.has_text_frame:
+            yield sh.text_frame.text
+        if getattr(sh, "has_table", False) and sh.has_table:
+            for row in sh.table.rows:
+                for cell in row.cells:
+                    yield cell.text
+
+
+def abbr_found(text):
+    found = []
+    for a in ABBR:
+        if re.search(r"(?<![\w.\-])" + re.escape(a) + r"(?![\w\-]|\.\w)", text):
+            found.append(a)
+    return sorted(found, key=lambda a: text.index(a) if a in text else 0)
+
+
+for sl in prs.slides:
+    notes = sl.notes_slide.notes_text_frame
+    text = " ".join(slide_text(sl.shapes)) + " " + notes.text
+    found = abbr_found(text)
+    if not found:
+        continue
+    items = [f"{a} ({ABBR[a]})" for a in found]
+    joined = items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
+    para = notes.add_paragraph()
+    para.text = ("The abbreviation used is " if len(items) == 1 else "The abbreviations used are ") + joined + "."
 
 # Shapes added with python-pptx carry a theme style that adds a shadow; the template uses none.
 for sl in prs.slides:

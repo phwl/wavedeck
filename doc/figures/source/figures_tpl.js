@@ -68,13 +68,13 @@ function makeCtx(pres, slide, ox, oy, k, prefix, boost = 1.15) {
 // ---------------------------------------------------------------------------------------
 // 1. System overview
 function figOverview(c) {
-  c.box(0, 0.75, 2.2, 1.75, "iPad / Mac\n\nWaveDeck", { fill: C.navy, color: C.white, size: 15, bold: true });
-  c.box(6.8, 0.75, 2.2, 1.75, "IC-705\n\nbuilt-in RS-BA1\nserver", { fill: C.navy, color: C.white, size: 15, bold: true });
-  c.label(2.3, 0.1, 4.4, 0.35, "Three UDP streams over Wi-Fi", { size: 13, bold: true, color: C.navy });
+  c.box(0, 0.75, 2.2, 1.75, "iPad / Mac\nWaveDeck\n\nIcomNetworkLink", { fill: C.navy, color: C.white, size: 14, bold: true });
+  c.box(6.8, 0.75, 2.2, 1.75, "IC-705\n\nbuilt-in RS-BA1\nserver", { fill: C.navy, color: C.white, size: 14, bold: true });
+  c.label(2.3, 0.1, 4.4, 0.35, "RS-BA1 protocol over Wi-Fi", { size: 13, bold: true, color: C.navy });
   const streams = [
-    ["Control, UDP 50001", "login, token and stream set-up", C.grey],
-    ["CI-V, UDP 50002", "commands, replies, scope", C.amber],
-    ["Audio, UDP 50003", "received and transmitted PCM", C.teal],
+    ["Control stream, UDP 50001", "login and stream set-up", C.teal],
+    ["CI-V stream, UDP 50002", "CI-V frames", C.amber],
+    ["Audio stream, UDP 50003", "PCM audio", C.purple],
   ];
   streams.forEach(([title, sub, col], i) => {
     const y = 0.95 + i * 0.55;
@@ -85,31 +85,38 @@ function figOverview(c) {
   c.box(4.7, 2.95, 4.3, 0.95, "Access point mode\nThe radio is the access point, fixed at 192.168.59.1", { fill: C.mist, line: C.grey, size: 11.5 });
 }
 
-// 2. Protocol stack
+// 2. Protocol stack, coloured by the WaveDeck layer that handles each part
 function figStack(c) {
-  const left = 0, w = 6.6;
+  const left = 0, w = 5.6;
   c.box(left, 3.35, w, 0.55, "Wi-Fi (802.11)", { fill: C.grey, color: C.white, size: 12, bold: true, round: false });
-  c.box(left, 2.75, w, 0.55, "IP", { fill: C.grey, color: C.white, size: 12, bold: true, round: false, transparency: 15 });
-  c.box(left, 2.15, w, 0.55, "UDP, ports 50001, 50002 and 50003", { fill: C.navy, color: C.white, size: 12, bold: true, round: false });
-  c.box(left, 1.3, w, 0.8, "RS-BA1 session layer\n16-byte header, sequence numbers, pings and retransmit requests",
+  c.box(left, 2.75, w, 0.55, "IP", { fill: C.grey, color: C.white, size: 12, bold: true, round: false });
+  c.box(left, 2.15, w, 0.55, "UDP, ports 50001, 50002, 50003", { fill: C.grey, color: C.white, size: 12, bold: true, round: false });
+  c.box(left, 1.3, w, 0.8, "RS-BA1 protocol\n16-byte header, sequence numbers, pings, retransmission",
         { fill: C.teal, color: C.white, size: 12, round: false });
-  const top = [["Login, token,\nstream set-up", C.grey], ["CI-V frames\nFE FE … FD", C.amber], ["PCM audio\n8 kHz, 16-bit", C.teal]];
+  const top = [["Login and\nstream set-up", C.teal], ["CI-V frames\nFE FE … FD", C.amber], ["PCM audio\n8 kHz, 16-bit", C.purple]];
+  const tw = (w - 0.2) / 3;
   top.forEach(([t, col], i) => {
-    c.box(left + i * 2.233, 0.2, 2.133, 1.0, t, { fill: col, color: C.white, size: 12, bold: true, round: false, transparency: i === 1 ? 0 : 20 });
+    c.box(left + i * (tw + 0.1), 0.2, tw, 1.0, t, { fill: col, color: C.white, size: 12, bold: true, round: false });
   });
-  // Annotations on the right
-  c.arrow(6.75, 0.7, 7.05, 0.7, { color: C.amber, noHead: true, width: 1.25 });
-  c.label(7.1, 0.45, 1.9, 0.5, "Icom CI-V\nReference Guide", { size: 10.5, align: "left", color: C.ink });
-  c.arrow(6.75, 1.7, 7.05, 1.7, { color: C.teal, noHead: true, width: 1.25 });
-  c.label(7.1, 1.35, 1.9, 0.7, "Undocumented by Icom,\nreconstructed from\nkappanhang and wfview", { size: 10.5, align: "left", color: C.ink });
-  c.arrow(6.75, 2.9, 7.05, 2.9, { color: C.grey, noHead: true, width: 1.25 });
-  c.label(7.1, 2.65, 1.9, 0.5, "Apple Network\nframework (NWConnection)", { size: 10.5, align: "left", color: C.ink });
+  c.label(5.95, 0.0, 3.05, 0.3, "Handled by", { size: 11, bold: true, align: "left", color: C.navy });
+  const legend = [
+    [C.amber, "CI-V codec layer", "CIVCodec, from Icom's CI-V guide"],
+    [C.teal, "Transport layer", "IcomNetworkLink, IcomUDPStream"],
+    [C.purple, "GUI layer", "AudioPlayer, MicrophoneCapture"],
+    [C.grey, "Standard UDP/IP stack", "reached via NWConnection"],
+  ];
+  legend.forEach(([col, name, cls], i) => {
+    const y = 0.45 + i * 0.86;
+    c.box(5.95, y + 0.06, 0.28, 0.28, "", { fill: col, round: false });
+    c.label(6.35, y, 2.65, 0.4, name, { size: 11, bold: true, align: "left" });
+    c.label(6.35, y + 0.36, 2.65, 0.36, cls, { size: 10, align: "left", color: C.ink });
+  });
 }
 
 // 3. Connection sequence
 function figSequence(c) {
   const a = 1.3, r = 7.7;
-  c.box(a - 0.75, 0, 1.5, 0.42, "App", { fill: C.navy, color: C.white, size: 12, bold: true });
+  c.box(a - 1.0, 0, 2.0, 0.42, "IcomNetworkLink", { fill: C.navy, color: C.white, size: 12, bold: true });
   c.box(r - 0.75, 0, 1.5, 0.42, "IC-705", { fill: C.navy, color: C.white, size: 12, bold: true });
   c.arrow(a, 0.42, a, 4.0, { noHead: true, color: C.grey, width: 1, dash: true });
   c.arrow(r, 0.42, r, 4.0, { noHead: true, color: C.grey, width: 1, dash: true });
@@ -118,8 +125,8 @@ function figSequence(c) {
     [1, "06  are you ready?", C.grey], [-1, "06  ready", C.grey],
     [1, "login 0x80  (user ID + password, encoded)", C.teal], [-1, "login reply 0x60  → token", C.teal],
     [1, "token confirm 0x40  (renewed every 60 s)", C.teal], [-1, "capabilities 0xA8, connection info 0x90", C.teal],
-    [1, "stream request 0x90  (codecs, our CI-V & audio ports)", C.teal], [-1, "status 0x50  (radio's CI-V & audio ports)", C.teal],
-    [0, "the same handshake on the CI-V and audio ports, then frames and audio", C.amber],
+    [1, "stream request 0x90  (codecs, app's CI-V and audio ports)", C.teal], [-1, "status 0x50  (radio's CI-V and audio ports)", C.teal],
+    [0, "same handshake on the CI-V and audio streams, then frames and audio", C.amber],
   ];
   msgs.forEach(([dir, text, col], i) => {
     const y = 0.75 + i * 0.3;
@@ -128,32 +135,40 @@ function figSequence(c) {
     else c.arrow(a, y + 0.2, r, y + 0.2, { color: col, both: true, dash: true, width: 2 });
     c.label(a + 0.2, y - 0.07, r - a - 0.4, 0.26, text, { size: 10.5 });
   });
-  c.label(0, 1.05, 0.95, 0.9, "stream\nhand-\nshake", { size: 10, color: C.grey, align: "left" });
-  c.label(0, 2.25, 0.95, 0.9, "login &\nsession", { size: 10, color: C.teal, align: "left" });
+  c.label(0, 1.05, 0.95, 0.9, "control\nstream\nhand-\nshake", { size: 10, color: C.grey, align: "left" });
+  c.label(0, 2.25, 0.95, 0.9, "login on\ncontrol\nstream", { size: 10, color: C.teal, align: "left" });
 }
 
-// 4. Packet header
+// 4. Packet header, drawn in the colours of the protocol stack: UDP (grey) carries the
+// RS-BA1 header (Transport layer) followed by one of the three payloads.
 function figHeader(c) {
-  const u = 9 / 19.5;
+  const u = 0.35;
   const fields = [["length", 4, "0x00"], ["type", 2, "0x04"], ["seq", 2, "0x06"],
-                  ["sender id", 4, "0x08"], ["receiver id", 4, "0x0C"], ["payload …", 3.5, "0x10"]];
+                  ["sender id", 4, "0x08"], ["receiver id", 4, "0x0C"]];
   let x = 0;
-  fields.forEach(([t, n, off], i) => {
+  fields.forEach(([t, n, off]) => {
     const w = n * u;
-    const last = i === fields.length - 1;
-    c.box(x, 0.45, w, 0.75, t, { fill: last ? C.mist : C.navy, color: last ? C.ink : C.white, size: 12.5, bold: !last, round: false, line: C.white, lineWidth: 1.5 });
-    c.label(x, 0.08, 0.7, 0.3, off, { size: 10.5, color: C.grey, align: "left", font: "Courier New" });
-    c.label(x, 1.25, w, 0.28, last ? "" : `${n} bytes`, { size: 10, color: C.grey });
+    c.box(x, 0.35, w, 1.0, `${t}\n${n} bytes`, { fill: C.teal, color: C.white, size: n < 4 ? 10 : 11.5, bold: true, round: false, line: C.white, lineWidth: 1.5 });
+    c.label(x, 0.05, 0.7, 0.28, off, { size: 10, color: C.grey, align: "left", font: "Courier New" });
     x += w;
   });
-  c.label(0, 1.6, 9, 0.3, "The header is little-endian, and most packet kinds are also identified by length (ping 0x15, login 0x80).", { size: 11.5, color: C.ink });
+  c.label(5.7, 0.05, 0.7, 0.28, "0x10", { size: 10, color: C.grey, align: "left", font: "Courier New" });
+  const pay = [["Login, token, set-up", "control stream", C.teal], ["CI-V frame  FE FE … FD", "CI-V stream", C.amber],
+               ["PCM audio samples", "audio stream", C.purple]];
+  pay.forEach(([t, s, col], i) => {
+    c.box(5.7, 0.35 + i * 0.35, 3.3, 0.3, `${t}   (${s})`, { fill: col, color: C.white, size: 10, bold: false, round: false });
+  });
+  c.label(0, 1.4, 5.6, 0.3, "RS-BA1 header, 16 bytes, little-endian", { size: 11, bold: true, color: C.navy });
+  c.label(5.7, 1.4, 3.3, 0.3, "Payload, one of three kinds", { size: 11, bold: true, color: C.navy });
+  c.box(0, 1.8, 9, 0.38, "UDP datagram, port 50001, 50002 or 50003", { fill: C.grey, color: C.white, size: 11.5, bold: true, round: false });
+  c.label(0, 2.35, 9, 0.28, "Values of the type field (data packets are also told apart by length, such as login 0x80)", { size: 11, color: C.ink });
   const types = [["00", "data / idle"], ["01", "retransmit request"], ["03", "are you there?"], ["04", "I am here"],
                  ["05", "disconnect"], ["06", "are you ready / ready"], ["07", "ping"]];
   types.forEach(([code, t], i) => {
     const col = i % 4, row = Math.floor(i / 4);
-    const bx = col * 2.28, by = 2.15 + row * 0.8;
-    c.box(bx, by, 0.6, 0.6, code, { fill: C.teal, color: C.white, size: 13, bold: true, font: "Courier New" });
-    c.label(bx + 0.7, by, 1.5, 0.6, t, { size: 11.5, align: "left" });
+    const bx = col * 2.28, by = 2.75 + row * 0.65;
+    c.box(bx, by, 0.5, 0.5, code, { fill: C.teal, color: C.white, size: 12, bold: true, font: "Courier New" });
+    c.label(bx + 0.6, by, 1.6, 0.5, t, { size: 11, align: "left" });
   });
 }
 
@@ -209,17 +224,19 @@ function figCIV(c) {
 
 // 7. Scope data to waterfall
 function figScope(c) {
-  const steps = [["IC-705 DSP", "FFT of the band"], ["CI-V 27 00", "475 points"],
-                 ["ScopeAssembler", "parts into sweeps"], ["WaterfallRenderer", "floor, contrast, palette"],
-                 ["Screen", "spectrum + waterfall"]];
-  steps.forEach(([t, s], i) => {
-    const x = i * 1.85;
-    c.box(x, 0, 1.6, 0.9, t + "\n" + s, { fill: i === 1 ? C.amber : i === 4 ? C.navy : C.teal, color: C.white, size: 11, bold: false });
-    if (i < steps.length - 1) c.arrow(x + 1.62, 0.45, x + 1.83, 0.45, { color: C.navy });
+  const steps = [["IC-705", "FFT of the band", C.navy, C.white], ["IcomNetworkLink", "CI-V stream", C.teal, C.white],
+                 ["CIVCodec", "27 00 frames", C.amber, C.white], ["ScopeAssembler", "sweeps of 475 points", C.green, C.white],
+                 ["WaterfallRenderer", "floor, contrast, palette", C.purple, C.white]];
+  steps.forEach(([t, s, fill, col], i) => {
+    const x = i * 1.83;
+    c.box(x, 0, 1.68, 0.8, t + "\n" + s, { fill, color: col, size: 10, bold: false });
+    if (i < steps.length - 1) c.arrow(x + 1.69, 0.4, x + 1.82, 0.4, { color: C.navy });
   });
+  c.label(0, 0.85, 9, 0.3, "Transport, CI-V codec, Radio control and GUI layers, in the colours of the protocol stack and software layers",
+          { size: 10, color: C.grey });
   // Mini waterfall: noise, a carrier and an SSB signal.
   const pal = ["0B1E3B", "123E6B", "1A6E8E", "2FA38C", "9AC74B", "F2C94C", "F2994A", "EB5757"];
-  const cols = 30, rows = 8, cw = 4.6 / cols, ch = 2.3 / rows, x0 = 0, y0 = 1.3;
+  const cols = 30, rows = 8, cw = 4.6 / cols, ch = 2.2 / rows, x0 = 0, y0 = 1.35;
   let seed = 7;
   const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
   for (let r = 0; r < rows; r++) {
@@ -230,14 +247,21 @@ function figScope(c) {
       c.box(x0 + q * cw, y0 + r * ch, cw, ch, "", { fill: pal[v], round: false, noLine: true });
     }
   }
-  c.label(x0, y0 + 2.35, 4.6, 0.3, "A carrier appears as a line, SSB as a ragged band.", { size: 10.5, color: C.grey });
+  c.label(x0, y0 + 2.25, 4.6, 0.3, "A carrier appears as a line, SSB as a ragged band.", { size: 10.5, color: C.grey });
   // Colour mapping bar
   pal.forEach((p, i) => c.box(5.65 + i * 0.4, 1.75, 0.4, 0.45, "", { fill: p, round: false, noLine: true }));
   c.box(4.95, 1.75, 0.7, 0.45, "", { fill: "000000", round: false, noLine: true });
   c.label(4.95, 1.35, 0.7, 0.35, "floor", { size: 10.5, color: C.grey });
   c.label(5.65, 1.35, 3.2, 0.35, "range (contrast)", { size: 10.5, color: C.grey });
-  c.label(4.9, 2.3, 4.1, 0.6, "amplitude → colour index\n(a − floor·A)·(N−1) / (range·A)", { size: 11, color: C.ink });
-  c.label(4.9, 3.0, 4.1, 0.55, "Pause freezes the display while the radio continues.", { size: 11, color: C.navy, bold: true });
+  c.label(4.95, 2.32, 4.05, 0.28, "CI-V commands of the scope (group 27)", { size: 10.5, bold: true, color: C.navy, align: "left" });
+  const cmds = [["27 00", "sweep data, radio to app"], ["27 10", "scope on or off"], ["27 11", "send sweeps over CI-V"],
+                ["27 14", "centre or fixed mode"], ["27 15", "span"], ["27 19", "reference level"], ["27 1A", "sweep speed"]];
+  cmds.forEach(([code, t], i) => {
+    const y = 2.65 + i * 0.22;
+    c.box(4.95, y, 0.62, 0.18, code, { fill: i === 0 ? C.amber : C.mist, color: i === 0 ? C.white : C.ink, size: 9, bold: true,
+          font: "Courier New", round: false, margin: 0 });
+    c.label(5.65, y, 3.35, 0.18, t, { size: 9.5, align: "left" });
+  });
 }
 
 // 8. Software layers
@@ -245,8 +269,8 @@ function figLayers(c) {
   const layers = [
     ["GUI", C.purple, "ContentView, panels, KeyMap, AudioPlayer, MicrophoneCapture, RadioStore", "actions ↓   RigState ↑"],
     ["Radio control", C.green, "RadioController, CommandQueue, RigState, RigProfile, ScopeAssembler", "commands ↓   messages ↑"],
-    ["CI-V codec", C.amber, "CIVCodec, RadioCommand, RadioMessage, CIVFrame, BCD", "bytes ↓↑   (RadioLink)"],
-    ["Transport", C.teal, "IcomNetworkLink, IcomUDPStream, packet builder and parser, passcode", "UDP ↓↑   Wi-Fi"],
+    ["CI-V codec", C.amber, "CIVCodec, RadioCommand, RadioMessage, CIVFrame, BCD", "CI-V bytes ↓↑\n(RadioLink)"],
+    ["Transport", C.teal, "IcomNetworkLink, IcomUDPStream, RS-BA1 packet builder and parser, passcode", "RS-BA1 over UDP ↓↑\n(Network framework)"],
   ];
   layers.forEach(([n, col, mods, iface], i) => {
     const y = i * 0.95;
@@ -267,7 +291,7 @@ function figCommand(c) {
     if (i < 3) c.arrow(x + 2.02, 0.4, x + 2.28, 0.4);
   });
   c.arrow(7.9, 0.82, 7.9, 1.18);
-  const row2 = [["IC-705", "via Wi-Fi"], ["IcomNetworkLink", "CI-V stream, sequence numbers"], ["CIVCodec.encode", "FE FE A4 E0 05 … FD"]];
+  const row2 = [["IC-705", "UDP over Wi-Fi"], ["IcomNetworkLink", "CI-V stream"], ["CIVCodec.encode", "FE FE A4 E0 05 … FD"]];
   row2.forEach(([t, s], i) => {
     const x = 2.3 + i * 2.3;
     c.box(x, 1.2, 2.0, 0.8, t + "\n" + s, { fill: i === 0 ? C.navy : i === 1 ? C.teal : C.amber, color: C.white, size: 11 });
@@ -287,10 +311,10 @@ function figCommand(c) {
 
 // 10. Audio paths
 function figAudio(c) {
-  const rx = [["IC-705", "AF out"], ["UDP audio", "8 kHz, 16-bit"], ["Jitter buffer", "0.15 to 0.5 s"],
+  const rx = [["IC-705", "AF out"], ["Audio stream", "UDP 50003"], ["Jitter buffer", "0.15 to 0.5 s"],
               ["AVAudioEngine", "volume, mute"], ["Speaker", ""]];
   const tx = [["Microphone", "44.1 or 48 kHz"], ["Converter", "8 kHz mono, limiter"], ["Paced packets", "every 20 ms"],
-              ["UDP audio", "50 packets/s"], ["IC-705", "MOD input WLAN"]];
+              ["Audio stream", "UDP 50003"], ["IC-705", "MOD input WLAN"]];
   c.label(0, 0.05, 1.0, 0.8, "Receive", { size: 13, bold: true, color: C.teal, align: "left" });
   c.label(0, 2.05, 1.0, 0.8, "Transmit", { size: 13, bold: true, color: C.red, align: "left" });
   [[rx, 0, C.teal], [tx, 2.0, C.red]].forEach(([lane, y, col]) => {

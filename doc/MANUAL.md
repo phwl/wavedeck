@@ -10,15 +10,100 @@ Philip VK2APL, [philip.vk2apl@gmail.com](mailto:philip.vk2apl@gmail.com)
 
 ## Abstract
 
-WaveDeck is an application for the Apple iPad and the Apple Mac that controls an Icom IC-705 transceiver over a wireless local area network. A band scope and waterfall are displayed, and the operating frequency, mode, filter, receiver levels, scope settings and transmitter can all be adjusted from the application. Received audio is reproduced on the host device, and microphone audio can be transmitted under a push-to-talk regime with several safeguards. Packets of 1200-baud AX.25 can be decoded from the received audio and transmitted by a built-in software TNC, APRS reports are listed and shown on a map, position beacons can be sent, and the received audio can be recorded for later study. In this manual the theory on which the application rests is set out, the two protocols through which the radio is reached are described, and the structure of the software and the procedures for installation and operation are explained. Particular attention is given to the network protocol, which is undocumented by the manufacturer and has been reconstructed from open-source implementations.
+WaveDeck is an application for the Apple iPad and the Apple Mac that controls an Icom IC-705 transceiver over a wireless local area network. A band scope and waterfall are displayed, and the operating frequency, mode, filter, receiver levels, scope settings and transmitter can all be adjusted from the application. Received audio is reproduced on the host device, and microphone audio can be transmitted under a push-to-talk regime with several safeguards. Packets of the 1200-baud Amateur X.25 (AX.25) protocol can be decoded from the received audio and transmitted by a built-in software terminal node controller (TNC), Automatic Packet Reporting System (APRS) reports are listed and shown on a map, position beacons and messages can be sent, and the received audio can be recorded for later study. In this manual the theory on which the application rests is set out, the two protocols through which the radio is reached are described, and the structure of the software and the procedures for installation and operation are explained. Particular attention is given to the network protocol, which is undocumented by the manufacturer and has been reconstructed from open-source implementations.
+
+---
+
+## Abbreviations
+
+The abbreviations used in this manual are listed below. Each is also expanded where it first appears in the text, except for the labels of controls and the names of meters, which are expanded only here.
+
+| Abbreviation | Meaning |
+|---|---|
+| AF | Audio frequency |
+| AGC | Automatic gain control |
+| AI | Artificial intelligence |
+| ALC | Automatic level control of the transmitter |
+| AM | Amplitude modulation |
+| APRS | Automatic Packet Reporting System |
+| APRS-IS | APRS Internet Service |
+| ASCII | American Standard Code for Information Interchange |
+| ATT | Attenuator |
+| AX.25 | Amateur X.25, the link-layer protocol of packet radio |
+| BCD | Binary coded decimal |
+| CI-V | Icom Communications Interface V |
+| CLR | Clear |
+| COMP | Speech compressor |
+| CSMA | Carrier sense multiple access |
+| CSQL | Digital code squelch of D-STAR |
+| CTCSS | Continuous tone coded squelch system |
+| CW | Continuous wave (Morse telegraphy) |
+| CW-R | CW received on the opposite sideband |
+| D-STAR | Digital Smart Technologies for Amateur Radio |
+| DD | Digital data, the high-speed data mode of D-STAR |
+| DTCS | Digital tone coded squelch |
+| DUP | Duplex (repeater offset) |
+| DV | Digital voice (D-STAR) |
+| FIL | Filter, as in FIL1 to FIL3 |
+| FM | Frequency modulation |
+| FTTH | Fibre to the home (a remote connection setting of the radio) |
+| GNU | GNU's Not Unix, named in the GNU General Public License |
+| GPS | Global Positioning System |
+| GUI | Graphical user interface |
+| GUID | Globally unique identifier |
+| HDLC | High-Level Data Link Control |
+| HF | High frequency, 3 to 30 MHz |
+| IARU | International Amateur Radio Union |
+| ID | Identifier |
+| IP | Internet Protocol |
+| KISS | Keep it simple, stupid, the host protocol of TNCs |
+| LAN | Local area network |
+| LSB | Lower sideband |
+| MAC | Media access control (hardware address) |
+| MB | Megabyte |
+| MIC | Microphone |
+| MIT | Massachusetts Institute of Technology, named in the MIT License |
+| MOD | Modulation input |
+| NB | Noise blanker |
+| NMEA | National Marine Electronics Association |
+| NR | Noise reduction |
+| NRZI | Non-return-to-zero inverted |
+| P.AMP | Preamplifier |
+| PBT | Passband tuning |
+| PCM | Pulse code modulation |
+| PSK | Phase-shift keying |
+| PTT | Push to talk |
+| PWR | Transmit power |
+| RF | Radio frequency |
+| RIT | Receiver incremental tuning |
+| RTTY | Radioteletype |
+| RTTY-R | RTTY received on the opposite sideband |
+| SQL | Squelch |
+| SSID | Secondary station identifier |
+| SWR | Standing wave ratio |
+| TCP | Transmission Control Protocol |
+| TNC | Terminal node controller |
+| TSQL | Tone squelch |
+| TX | Transmit |
+| UDP | User Datagram Protocol |
+| UHF | Ultra high frequency, 300 MHz to 3 GHz |
+| USB | Upper sideband, or Universal Serial Bus when a cable connection is meant |
+| USB-D | USB in the data mode, and likewise LSB-D and FM-D |
+| VFO | Variable frequency oscillator |
+| VHF | Very high frequency, 30 to 300 MHz |
+| VOX | Voice-operated transmit switch |
+| VPN | Virtual private network |
+| WAV | Waveform Audio File Format |
+| WFM | Wideband FM |
+| WLAN | Wireless local area network |
 
 ---
 
 ## 1. Introduction
 
-The IC-705 is a portable all-mode transceiver covering the HF, 50 MHz, 144 MHz and 430 MHz amateur bands. Remote operation is supported by the radio through a wireless network interface, and a proprietary Icom client known as RS-BA1 is offered for that purpose on the Windows platform. No equivalent client is offered by the manufacturer for iPadOS or macOS. WaveDeck was written to fill that gap, initially as a waterfall display and subsequently as a two-way control surface.
+The IC-705 is a portable all-mode transceiver covering the high frequency (HF), 50 MHz, 144 MHz and 430 MHz amateur bands. Remote operation is supported by the radio through a wireless network interface, and a proprietary Icom client known as RS-BA1 is offered for that purpose on the Windows platform. No equivalent client is offered by the manufacturer for iPadOS or macOS. WaveDeck was written to fill that gap, initially as a waterfall display and subsequently as a two-way control surface.
 
-Two protocols are involved. The radio is commanded by means of the Icom Communications Interface V, abbreviated CI-V, which is documented by Icom in a reference guide for the IC-705 [1]. Over the network, however, CI-V messages are carried inside a further protocol of UDP packets which handles authentication, session management, loss recovery and audio. That protocol is not published. Its structure is known from two open-source clients, kappanhang [4] and wfview [3], and the implementation in WaveDeck draws on both. The relation between the application, the wireless link and the radio is illustrated in Figure 1.
+Two protocols are involved. The radio is commanded by means of the Icom Communications Interface V (CI-V), which is documented by Icom in a reference guide for the IC-705 [1]. Over the network, however, CI-V messages are carried inside a further protocol of User Datagram Protocol (UDP) packets which handles authentication, session management, loss recovery and audio. That protocol is not published. Its structure is known from two open-source clients, kappanhang [4] and wfview [3], and the implementation in WaveDeck draws on both. The relation between the application, the wireless link and the radio is illustrated in Figure 1.
 
 At present only the IC-705 is supported. The application has been tested with that radio on an iPad running iPadOS and on a Mac running macOS, in both station and access point modes. The same network protocol is, however, served by every Icom transceiver in which the RS-BA1 server is built, and such radios are expected to work once a profile describing each of them has been added, as discussed in Section 10. The IC-705 alone has a built-in wireless interface. The server is also found in the IC-7610, the IC-9700, the IC-7850 and the IC-7851, and in the IC-7800 and the IC-7700 from firmware versions 3.00 and 2.00 respectively [12]. It is offered too by the IC-7760 [13] and, with suitable firmware, by the IC-905 [14]. Those radios are joined to a network by Ethernet, and they can therefore be reached over Wi-Fi through any access point on the same network.
 
@@ -36,7 +121,7 @@ The figures of this manual are also provided as editable PowerPoint drawings in 
 
 ### 2.1 The IC-705 transceiver
 
-The receiver of the IC-705 is a software defined design. Below 25 MHz the radio frequency signal is converted directly to digital form by the analogue to digital converter, an arrangement described by Icom as RF direct sampling [2]. Above that frequency a down-conversion stage precedes the converter. Because the received spectrum exists inside the radio as a stream of digital samples, a real-time spectrum and waterfall can be computed within the radio itself, and the results are made available to external software through CI-V.
+The receiver of the IC-705 is a software defined design. Below 25 MHz the radio frequency (RF) signal is converted directly to digital form by the analogue to digital converter, an arrangement described by Icom as RF direct sampling [2]. Above that frequency a down-conversion stage precedes the converter. Because the received spectrum exists inside the radio as a stream of digital samples, a real-time spectrum and waterfall can be computed within the radio itself, and the results are made available to external software through CI-V.
 
 The radio is addressed on CI-V by a single byte. The default address of the IC-705 is A4 in hexadecimal, and a controlling computer conventionally uses E0 [1]. Both values are adopted by WaveDeck.
 
@@ -54,7 +139,7 @@ The mapping from amplitude to colour largely determines how useful a waterfall i
 
 ### 2.3 Signal strength and the S-meter
 
-Received signal strength is conventionally reported in S-units. The calibration in common use is that of IARU Region 1 Technical Recommendation R.1, agreed in 1981 [6]. Under that recommendation S9 on the HF bands corresponds to a receiver input of minus 73 dBm, which is 50 microvolts across 50 ohms, and each S-unit corresponds to 6 dB. Signals stronger than S9 are reported as decibels above S9, so that minus 63 dBm is reported as S9 plus 10 dB. On the VHF and UHF bands S9 is defined as minus 93 dBm [6][7].
+Received signal strength is conventionally reported in S-units. The calibration in common use is that of International Amateur Radio Union (IARU) Region 1 Technical Recommendation R.1, agreed in 1981 [6]. Under that recommendation S9 on the HF bands corresponds to a receiver input of minus 73 dBm, which is 50 microvolts across 50 ohms, and each S-unit corresponds to 6 dB. Signals stronger than S9 are reported as decibels above S9, so that minus 63 dBm is reported as S9 plus 10 dB. On the very high frequency (VHF) and ultra high frequency (UHF) bands S9 is defined as minus 93 dBm [6][7].
 
 The IC-705 reports its meter reading over CI-V as a number between 0 and 255 rather than in decibels. The relation between that number and S-units is not linear and is not stated in the reference guide. In WaveDeck the reading is converted by piecewise linear interpolation between calibration points taken from wfview [3]. A raw value of 0 is treated as S0, 120 as S9 and 241 as S9 plus 60 dB, with intermediate points at S1, S3, S5 and S7. The resulting labels should be regarded as indicative, since the accuracy of any S-meter is limited by the calibration of the receiver concerned.
 
@@ -64,15 +149,15 @@ Audio is carried from the radio as a sequence of UDP datagrams. UDP provides nei
 
 The usual remedy is a jitter buffer, in which a short reserve of audio is accumulated before playback begins and is drawn down while late packets are awaited. The concept is described in connection with the Real-time Transport Protocol, where interarrival jitter is defined and its estimation is specified [9]. A longer buffer tolerates more jitter but adds latency. In WaveDeck playback is started once 0.15 s of audio has been accumulated. If more than 0.5 s is queued, as can occur after a network stall, newly arriving audio is discarded until the backlog has been reduced, so that the reproduced audio remains close to real time.
 
-Received audio is requested from the radio as signed 16-bit linear PCM at a sampling rate of 8 kHz in a single channel. By the Nyquist criterion that rate represents audio up to 4 kHz, which is adequate for single sideband speech and for Morse. The data rate of 128 kbit/s is modest enough to be sustained over a weak wireless link. The sampling rate can be raised to 16 kHz in the source code if higher fidelity is wanted.
+Received audio is requested from the radio as signed 16-bit linear pulse code modulation (PCM) at a sampling rate of 8 kHz in a single channel. By the Nyquist criterion that rate represents audio up to 4 kHz, which is adequate for single sideband speech and for Morse. The data rate of 128 kbit/s is modest enough to be sustained over a weak wireless link. The sampling rate can be raised to 16 kHz in the source code if higher fidelity is wanted.
 
 ---
 
 ### 2.5 Packet radio, AX.25 and APRS
 
-Packet radio carries digital frames over ordinary voice transceivers. On the VHF bands the usual method transmits 1200 bits per second by audio frequency-shift keying, in which a tone of 1200 Hz, called mark, and a tone of 2200 Hz, called space, are applied to the microphone input of an FM transmitter, following the Bell 202 modem standard. The data are coded by NRZI, so that a change of tone represents a binary zero and the absence of a change represents a one. Since the tones pass through the pre-emphasis of the transmitter and the de-emphasis of the receiver, they seldom arrive at equal amplitude, and a demodulator must tolerate a difference of several decibels between them, a difference that is known as twist.
+Packet radio carries digital frames over ordinary voice transceivers. On the VHF bands the usual method transmits 1200 bits per second by audio frequency-shift keying, in which a tone of 1200 Hz, called mark, and a tone of 2200 Hz, called space, are applied to the microphone input of a frequency modulation (FM) transmitter, following the Bell 202 modem standard. The data are coded by non-return-to-zero inverted (NRZI) coding, so that a change of tone represents a binary zero and the absence of a change represents a one. Since the tones pass through the pre-emphasis of the transmitter and the de-emphasis of the receiver, they seldom arrive at equal amplitude, and a demodulator must tolerate a difference of several decibels between them, a difference that is known as twist.
 
-The frames follow the AX.25 link-layer protocol, which is derived from HDLC [15]. Each frame is delimited by the flag 01111110, a zero is inserted after any five consecutive ones within the frame so that the flag cannot occur there, and the frame is closed by a 16-bit frame check sequence computed with the polynomial x^16 + x^12 + x^5 + 1. Bytes are sent with the least significant bit first. The address field holds the call signs of the destination, the source and up to eight digipeaters in seven bytes each, and the information field follows a control byte and a protocol identifier.
+The frames follow the AX.25 link-layer protocol, which is derived from High-Level Data Link Control (HDLC) [15]. Each frame is delimited by the flag 01111110, a zero is inserted after any five consecutive ones within the frame so that the flag cannot occur there, and the frame is closed by a 16-bit frame check sequence computed with the polynomial x^16 + x^12 + x^5 + 1. Bytes are sent with the least significant bit first. The address field holds the call signs of the destination, the source and up to eight digipeaters in seven bytes each, and the information field follows a control byte and a protocol identifier.
 
 The Automatic Packet Reporting System, APRS, uses unnumbered AX.25 frames to broadcast positions, objects, messages and status reports [16]. The kind of report is identified by the first byte of the information field. A position may be written as text in degrees and decimal minutes, compressed into characters of base 91, or encoded by the Mic-E method, in which the latitude is carried in the destination call sign and the longitude, speed and course in the information field. In Australia APRS is operated on 145.175 MHz.
 
@@ -80,7 +165,7 @@ The Automatic Packet Reporting System, APRS, uses unnumbered AX.25 frames to bro
 
 ### 3.1 Frame structure
 
-CI-V is a byte-oriented command and response protocol. It was originally carried over a shared serial bus, and the same frames are carried unchanged over USB and over the network. Every frame begins with two preamble bytes of value FE and ends with a terminator byte of value FD [1]. The preamble is followed by the address of the receiving device and then by the address of the sending device. A command byte follows, and for many commands a subcommand byte and a data area come after it.
+CI-V is a byte-oriented command and response protocol. It was originally carried over a shared serial bus, and the same frames are carried unchanged over the Universal Serial Bus (USB) and over the network. Every frame begins with two preamble bytes of value FE and ends with a terminator byte of value FD [1]. The preamble is followed by the address of the receiving device and then by the address of the sending device. A command byte follows, and for many commands a subcommand byte and a data area come after it.
 
 A frame sent from the controller to the radio therefore takes the form FE FE A4 E0 *Cn Sc data* FD, and the radio replies in the form FE FE E0 A4 *Cn Sc data* FD [1]. A command that sets a value and carries no reply data is acknowledged by the radio with a frame whose command byte is FB, meaning that the command was accepted, or FA, meaning that it was refused [1].
 
@@ -90,13 +175,13 @@ Frames are reassembled from the incoming byte stream by searching for a preamble
 
 ### 3.2 Binary coded decimal encoding
 
-Numerical values in CI-V are encoded in binary coded decimal. Each byte holds two decimal digits, one in each half of the byte, so that the decimal number 47 is sent as the byte 47 in hexadecimal. Frequencies are sent as five such bytes in order of increasing significance, the first byte holding the units and tens of hertz [1]. The frequency 14.074 MHz, which is 14 074 000 Hz, is accordingly sent as 00 40 07 14 00. The layout of a frame and the encoding of a frequency are illustrated in Figure 2.
+Numerical values in CI-V are encoded in binary coded decimal (BCD). Each byte holds two decimal digits, one in each half of the byte, so that the decimal number 47 is sent as the byte 47 in hexadecimal. Frequencies are sent as five such bytes in order of increasing significance, the first byte holding the units and tens of hertz [1]. The frequency 14.074 MHz, which is 14 074 000 Hz, is accordingly sent as 00 40 07 14 00. The layout of a frame and the encoding of a frequency are illustrated in Figure 2.
 
 ![Figure 2](figures/fig06-civ.png)
 
 *Figure 2. Structure of a CI-V frame, with the frame that sets the frequency 14.074 000 MHz.*
 
-Levels such as AF gain, RF gain, squelch and RF power occupy the range 0 to 255 and are sent as two bytes holding four decimal digits with the most significant digit first [1]. A level of 128 is therefore sent as 01 28.
+Levels such as audio frequency (AF) gain, RF gain, squelch and RF power occupy the range 0 to 255 and are sent as two bytes holding four decimal digits with the most significant digit first [1]. A level of 128 is therefore sent as 01 28.
 
 ### 3.3 Commands used by the application
 
@@ -145,7 +230,7 @@ The commands used by WaveDeck are listed in Table 1. The command codes are taken
 | 27 | 19 | Scope reference level |
 | 27 | 1A | Scope sweep speed (fast, mid, slow) |
 
-The operating modes understood by the application are LSB, USB, AM, CW, RTTY, FM, WFM, CW-R, RTTY-R and DV, carrying the CI-V codes 00 to 08 and 17 respectively. A mode code not in that list is displayed in hexadecimal rather than rejected.
+The operating modes understood by the application are lower sideband (LSB), upper sideband (USB), amplitude modulation (AM), continuous wave (CW), radioteletype (RTTY), FM, wideband FM (WFM), reversed CW (CW-R), reversed RTTY (RTTY-R) and digital voice (DV), carrying the CI-V codes 00 to 08 and 17 respectively. A mode code not in that list is displayed in hexadecimal rather than rejected.
 
 ### 3.4 Band scope data
 
@@ -163,7 +248,7 @@ The scope span is set in centre mode as a half-span in hertz, encoded as one byt
 
 ### 3.5 Overview of the command set
 
-The commands used by the application form only part of the command set of the IC-705, which is summarised in Table 2. The groups are distinguished by the first byte of the command, and within most groups a second byte selects a particular item. Together the CI-V reference guide [1] and the IC-705 definition file of wfview [3] describe about 140 commands. The simplest read or set a single value, such as the frequency through 03 and 05. The larger groups behave as tables, so that 14 holds nineteen continuously variable levels, 15 holds ten meters, 16 holds nineteen switched functions, and 27 holds sixteen scope settings together with the waveform data. The group 1A is the most varied. It gives access to memory contents, band stacking registers and filter widths, and its subcommand 05 reaches almost every item of the set mode menu by number, which is the means by which the MOD input is set to WLAN. Commands 00 and 01 are sent by the radio without a request whenever the frequency or mode changes, and FB and FA confirm or refuse a setting. Commands for D-STAR and GPS data are not included in the table.
+The commands used by the application form only part of the command set of the IC-705, which is summarised in Table 2. The groups are distinguished by the first byte of the command, and within most groups a second byte selects a particular item. Together the CI-V reference guide [1] and the IC-705 definition file of wfview [3] describe about 140 commands. The simplest read or set a single value, such as the frequency through 03 and 05. The larger groups behave as tables, so that 14 holds nineteen continuously variable levels, 15 holds ten meters, 16 holds nineteen switched functions, and 27 holds sixteen scope settings together with the waveform data. The group 1A is the most varied. It gives access to memory contents, band stacking registers and filter widths, and its subcommand 05 reaches almost every item of the set mode menu by number, which is the means by which the modulation (MOD) input is set to wireless local area network (WLAN). Commands 00 and 01 are sent by the radio without a request whenever the frequency or mode changes, and FB and FA confirm or refuse a setting. Commands for D-STAR, the digital voice system of the Japan Amateur Radio League, and for Global Positioning System (GPS) data are not included in the table.
 
 *Table 2. Groups of CI-V commands of the IC-705, with those used by WaveDeck marked.*
 
@@ -192,7 +277,7 @@ The commands used by the application form only part of the command set of the IC
 
 When the IC-705 is controlled over a network, CI-V frames are not sent as bare datagrams. They are carried inside a session protocol developed by Icom for its RS-BA1 remote control software. No specification of that protocol has been published by Icom. Its structure has been determined by independent developers, and two open-source implementations are of particular relevance, both of which were consulted for WaveDeck. The kappanhang client, written in Go, implements the protocol for the IC-705 and related radios and opens a virtual serial port and audio channels on Linux [4]. The wfview project, written in C++, implements it for a range of Icom transceivers [3]. The packet layouts, field offsets and connection sequence used in WaveDeck were checked against the source of wfview, and the encoding of the password, together with the advice on the settings of the radio and of the wireless network, is taken from kappanhang.
 
-The purpose of kappanhang differs from that of WaveDeck. No display is provided by it, and it acts instead as a bridge between the radio and other software. A virtual sound card is created through PulseAudio, a built-in rigctld server allows the radio to be controlled by Hamlib clients such as WSJT-X, and the CI-V stream is offered both as a virtual serial port and on TCP port 4531 [4]. Besides the IC-705, the IC-9700, the IC-7610 and the IC-785x are reported as compatible, as is the RS-BA1 server software run on a computer [4]. WaveDeck, by contrast, is a self-contained application in which the spectrum display, the controls and the audio are combined, and no further software is required on the iPad or the Mac.
+The purpose of kappanhang differs from that of WaveDeck. No display is provided by it, and it acts instead as a bridge between the radio and other software. A virtual sound card is created through PulseAudio, a built-in rigctld server allows the radio to be controlled by Hamlib clients such as WSJT-X, and the CI-V stream is offered both as a virtual serial port and on Transmission Control Protocol (TCP) port 4531 [4]. Besides the IC-705, the IC-9700, the IC-7610 and the IC-785x are reported as compatible, as is the RS-BA1 server software run on a computer [4]. WaveDeck, by contrast, is a self-contained application in which the spectrum display, the controls and the audio are combined, and no further software is required on the iPad or the Mac.
 
 The description given here is therefore a description of observed behaviour. It is believed to be accurate for the firmware tested, but it carries no authority from the manufacturer and may change with future firmware.
 
@@ -222,7 +307,7 @@ The packet types are 00 for data and idle packets, 01 for retransmission request
 
 *Figure 5. The common header and the packet types.*
 
-Each stream is identified by a 32-bit number chosen by its originator. In WaveDeck the identifier is formed, as in wfview, from the local port number and the low bytes of the local IP address. The identifier of the radio is learned from its first reply and is placed in the receiving identifier field of every subsequent packet.
+Each stream is identified by a 32-bit number chosen by its originator. In WaveDeck the identifier is formed, as in wfview, from the local port number and the low bytes of the local Internet Protocol (IP) address. The identifier of the radio is learned from its first reply and is placed in the receiving identifier field of every subsequent packet.
 
 ### 4.3 Establishment of a stream
 
@@ -252,13 +337,13 @@ The user name and password are not sent in clear. Each character is replaced thr
 
 The radio answers with a login reply of 96 bytes. The request identifier in the reply must match that of the login, and replies to earlier attempts are ignored. An error field holding FEFFFFFF in hexadecimal indicates that the credentials were refused. Otherwise a 32-bit token issued by the radio is found in the reply and is used in all later control packets.
 
-Login replies are occasionally lost on a wireless link, and the radio may ignore a login for a short period after a previous session has ended without a proper disconnection. For these reasons the same login packet is sent again every 1.5 s while a reply is awaited. If no reply has arrived after 6 s, the attempt is abandoned and a fresh attempt is made 2 s later with a new request identifier, up to a total of three attempts. Credentials longer than sixteen characters, or containing characters outside printable ASCII, are reported to the operator before any attempt is made, and leading and trailing spaces are removed.
+Login replies are occasionally lost on a wireless link, and the radio may ignore a login for a short period after a previous session has ended without a proper disconnection. For these reasons the same login packet is sent again every 1.5 s while a reply is awaited. If no reply has arrived after 6 s, the attempt is abandoned and a fresh attempt is made 2 s later with a new request identifier, up to a total of three attempts. Credentials longer than sixteen characters, or containing characters outside the printable range of the American Standard Code for Information Interchange (ASCII), are reported to the operator before any attempt is made, and leading and trailing spaces are removed.
 
 ### 4.6 Token, capabilities, connection information and stream request
 
 After a successful login a token packet of 64 bytes is sent to confirm the token. A field at offset 24, set to the big-endian value 0798 as in wfview, accompanies the request [3]. The token is renewed every 60 s for as long as the session lasts.
 
-The radio then sends a capabilities packet. It consists of a header of 66 bytes followed by one record of 102 bytes for each radio served, and each record holds a GUID, a capability field, a MAC address, the radio name and its CI-V address. Where the capability field holds 8010 in hexadecimal, the radio is identified in later packets by its MAC address rather than by its GUID [3].
+The radio then sends a capabilities packet. It consists of a header of 66 bytes followed by one record of 102 bytes for each radio served, and each record holds a globally unique identifier (GUID), a capability field, a media access control (MAC) address, the radio name and its CI-V address. Where the capability field holds 8010 in hexadecimal, the radio is identified in later packets by its MAC address rather than by its GUID [3].
 
 Connection information packets of 144 bytes are exchanged next. The radio uses them to report whether it is already in use by another client. When the radio is reported to be free, or after 2 s if no report arrives, the client sends a connection information packet of its own as a stream request. That packet carries the encoded user name, flags enabling receive and transmit audio, the codec and sampling rate for each direction, the local ports on which the client will listen for CI-V and audio, and a transmit buffer length in milliseconds. The local ports are chosen at random for each session, from 50100 to 54999 for CI-V and from 55000 to 59999 for audio, so that stale packets addressed to a previous session are not mistaken for current traffic.
 
@@ -328,7 +413,7 @@ Two rules govern the interaction between interface controls and the radio, and b
 
 ### 5.5 Implementation
 
-The application is written entirely in Swift, with the interface in SwiftUI, and it depends on no third-party packages. The network protocol is built on the Network framework of Apple, audio on AVFoundation, and the keychain is reached through the Security framework. The source comprises about 7,850 lines in 61 files, of which about 6,100 are code and the remainder comments and blank lines, and it defines some 145 types. The graphical layer is the largest at about 3,000 lines of code, followed by the transport layer at about 1,200, the radio control layer at about 800, the codec layer at about 550 and the packet layer at about 550. The graphical layer is the largest because it holds the views, the keyboard map and the handling of audio, whereas the codec layer consists only of pure functions that translate between commands and bytes. A single multiplatform target builds the application for iPadOS 17 and macOS 14 or later, and the same files can be compiled in Swift Playgrounds. Thirty-two unit tests accompany the source, as described in Section 8.
+The application is written entirely in Swift, with the interface in SwiftUI, and it depends on no third-party packages. The network protocol is built on the Network framework of Apple, audio on AVFoundation, and the keychain is reached through the Security framework. The source comprises about 8,400 lines in 64 files, of which about 6,500 are code and the remainder comments and blank lines, and it defines some 155 types. The graphical layer is the largest at about 3,350 lines of code, followed by the transport layer at about 1,200, the radio control layer at about 800, the packet layer at about 600 and the codec layer at about 550. The graphical layer is the largest because it holds the views, the keyboard map and the handling of audio, whereas the codec layer consists only of pure functions that translate between commands and bytes. A single multiplatform target builds the application for iPadOS 17 and macOS 14 or later, and the same files can be compiled in Swift Playgrounds. Fifty-nine unit tests accompany the source, as described in Section 8.
 
 ### 5.6 The software TNC
 
@@ -336,9 +421,9 @@ A terminal node controller, or TNC, is the modem and framing device that connect
 
 The receiver operates at any audio rate from 8 kHz upward. A modulator of the same design is included, so that test signals can be generated, and the chain has been exercised with such signals to which noise and twist were added. At 8 kHz every frame was decoded at a signal-to-noise ratio of 10 dB measured across the whole audio band, and about half at 6 dB, while at 16 kHz every frame was decoded at 6 dB. Differences of up to one per cent in the bit rate of the transmitting station were tolerated. The receiver follows the published specifications [15], [16], and no code was taken from other packet software.
 
-The transmitting half reverses the chain. A frame is given its frame check sequence, stuffed with zeros, preceded by a run of flags and followed by three more, coded by NRZI and converted into tones of continuous phase. The opening flags, whose duration is set by the TX delay of 300 ms by default, give the radio time to key up and give other receivers time to open their squelch and lock to the bit timing. The audio is handed to the transport layer as a single clip, which is paced out at 20 ms per packet like speech but is never shortened, whereas old live audio may be discarded to keep the delay short. The transmitter is keyed before the clip is sent and released once the clip has been played, allowing for the reserve of the pacer and the transmit buffer of the radio, and every safeguard of Section 7.7 remains in force throughout.
+The transmitting half reverses the chain. A frame is given its frame check sequence, stuffed with zeros, preceded by a run of flags and followed by three more, coded by NRZI and converted into tones of continuous phase. The opening flags, whose duration is set by the transmit (TX) delay of 300 ms by default, give the radio time to key up and give other receivers time to open their squelch and lock to the bit timing. The audio is handed to the transport layer as a single clip, which is paced out at 20 ms per packet like speech but is never shortened, whereas old live audio may be discarded to keep the delay short. The transmitter is keyed before the clip is sent and released once the clip has been played, allowing for the reserve of the pacer and the transmit buffer of the radio, and every safeguard of Section 7.7 remains in force throughout.
 
-Access to the channel follows the p-persistent CSMA rule of packet radio. A frame is held while a packet is being heard, and when the channel is clear it is sent with a probability of 0.63 in each slot of 100 ms, so that stations waiting for the same packet to end do not all transmit at once. Whether a packet is being heard is judged by the receiver from the flags it detects. Three flags within 120 bits mark the start of a packet, and the channel is then regarded as busy until that frame ends or is aborted. In simulation the channel was found busy throughout every packet, from shortly after its opening flags, and never in silence, while noise from an open squelch was taken for a packet in about five per cent of intervals of 20 ms, which delays a transmission by no more than a slot. A frame that cannot be sent within 15 s is abandoned.
+Access to the channel follows the p-persistent carrier sense multiple access (CSMA) rule of packet radio. A frame is held while a packet is being heard, and when the channel is clear it is sent with a probability of 0.63 in each slot of 100 ms, so that stations waiting for the same packet to end do not all transmit at once. Whether a packet is being heard is judged by the receiver from the flags it detects. Three flags within 120 bits mark the start of a packet, and the channel is then regarded as busy until that frame ends or is aborted. In simulation the channel was found busy throughout every packet, from shortly after its opening flags, and never in silence, while noise from an open squelch was taken for a packet in about five per cent of intervals of 20 ms, which delays a transmission by no more than a slot. A frame that cannot be sent within 15 s is abandoned.
 
 ## 6. Installation
 
@@ -360,7 +445,7 @@ WaveDeck is distributed under the MIT License, the same licence as kappanhang [4
 | app/WaveDeck/Packet | Software TNC and APRS encoding and decoding |
 | app/WaveDeck.xcodeproj | Xcode project with a single multiplatform target |
 | app/Info.plist | Texts of the permission requests |
-| app/WaveDeckTests | Unit tests, 56 in all |
+| app/WaveDeckTests | Unit tests, 58 in all |
 | README.md | Overview, quick start and acknowledgements |
 | doc/MANUAL.md | This manual |
 | doc/WaveDeck-overview.pptx | Overview presentation |
@@ -417,7 +502,7 @@ The main window of the application is shown in Figure 12 as it appears on the Ma
 
 | Number | Region | Section |
 |---|---|---|
-| 1 | Connection bar with the address, user identifier and password | 7.1 |
+| 1 | Connection bar with the connection button, labelled Connected or Disconnected, whose arrow opens the address, user identifier and password | 7.1 |
 | 2 | Frequency display, with the marker that shows the tuning step | 7.2 |
 | 3 | RIT offset and its controls | 7.4 |
 | 4 | Repeater shift and the DATA switch | 7.4 |
@@ -433,7 +518,7 @@ The main window of the application is shown in Figure 12 as it appears on the Ma
 
 ### 7.1 Connection
 
-The IP address of the radio, the network user ID and the password are entered in the connection bar at the top of the screen, and the Connect button is pressed. The progress of the login and of stream negotiation is reported in the status text beside the button. When the option Remember is selected, the password is stored in the system keychain against the address and user ID of the radio. When Auto-connect is also selected, a connection is attempted with the stored details each time the application is launched. The password itself is never written to the diagnostic log, although its length is recorded so that stray characters can be detected.
+A connection is made with the connection button at the left of the connection bar. The label of the button shows the state of the link, which is Disconnected, Connecting, Connected or Reconnecting, and the button is shown in red until the radio is connected and in green once it is. A connection is opened by pressing the button while it reads Disconnected and is closed, or a pending reconnection cancelled, by pressing it again. The IP address of the radio, the network user ID and the password are entered in a panel that is opened with the arrow beside the button, and that panel opens by itself when the application is first launched or when the button is pressed before the details are complete. The panel holds its own Connect or Disconnect button. Return in the password field makes the connection and closes the panel. The progress of the login and of stream negotiation is reported in the status text at the right of the bar and in the panel. When the option Remember password is selected, the password is stored in the system keychain against the address and user ID of the radio. When Connect automatically at launch is also selected, a connection is attempted with the stored details each time the application is launched. The password itself is never written to the diagnostic log, although its length is recorded so that stray characters can be detected.
 
 If a connection that has previously succeeded is lost, it is re-established automatically after delays of 2, 4, 8 and 16 s, and every 30 s thereafter. Automatic reconnection is not attempted after a refused login, so that the radio is not repeatedly presented with incorrect credentials. On the iPad the connection is released when the application is moved to the background, and it is restored when the application returns to the foreground.
 
@@ -537,9 +622,11 @@ The Packet screen is opened with the button marked by radio waves in the connect
 
 For APRS in Australia the radio is tuned to 145.175 MHz in FM. The squelch should be opened fully, since a squelch that opens only when a signal appears cuts off the start of each packet, and the flags at the start are needed by the receiver to lock to the bit timing.
 
-The received audio can be recorded with Record audio, so that signals can be collected for testing and for the improvement of the decoder. Each recording is written as a 16-bit mono WAV file at the audio rate of the radio, and its name records the date, time, frequency and mode, as in WaveDeck-20261214-091500-145.175MHz-FM.wav. A recording ends when it is stopped, when the connection is closed or after one hour, and at 8 kHz it occupies about 1 MB per minute. Recordings are listed under Recordings, where each can be decoded again, shared or deleted. On the iPad they are also visible in the Files application, in the folder Recordings under On My iPad and WaveDeck.
+The received audio can be recorded with Record audio, so that signals can be collected for testing and for the improvement of the decoder. Each recording is written as a 16-bit mono Waveform Audio File Format (WAV) file at the audio rate of the radio, and its name records the date, time, frequency and mode, as in WaveDeck-20261214-091500-145.175MHz-FM.wav. A recording ends when it is stopped, when the connection is closed or after one hour, and at 8 kHz it occupies about 1 MB per minute. Recordings are listed under Recordings, where each can be decoded again, shared or deleted. On the iPad they are also visible in the Files application, in the folder Recordings under On My iPad and WaveDeck.
 
-Position reports are sent from the Beacon view. The call sign of the station is entered, with an SSID if one is wanted, together with a symbol, a comment and a digipeater path, which is WIDE1-1,WIDE2-1 by default. The position is taken from the location services of the iPad or Mac, for which permission is requested when it is first needed, or a fixed position may be entered in decimal degrees, with south and west negative. Each report is sent as an uncompressed position without a timestamp, addressed to the destination APZWDK, the prefix APZ being reserved in APRS for experimental software. A beacon is sent once with Send beacon now, or repeatedly at an interval of between 10 and 60 minutes. Repeated beacons are switched off whenever the application is started. Packets are transmitted only while TX is switched on in the main window, the frequency and mode are not changed by the application, and a frame that has been sent is shown in the monitor with the mark sent. The deviation of the transmitted tones is governed by WLAN MOD Level on the radio and should be about 3 kHz.
+Position reports are sent from the Beacon view. The call sign of the station is entered, with a secondary station identifier (SSID) if one is wanted, together with a symbol, a comment and a digipeater path, which is WIDE1-1,WIDE2-1 by default. The position is taken from the location services of the iPad or Mac, for which permission is requested when it is first needed, or a fixed position may be entered in decimal degrees, with south and west negative. Each report is sent as an uncompressed position without a timestamp, addressed to the destination APZWDK, the prefix APZ being reserved in APRS for experimental software. A beacon is sent once with Send beacon now, or repeatedly at an interval of between 30 s and one hour. Intervals shorter than 10 minutes are intended for testing, since on a shared APRS channel they take airtime from other stations, and a reminder to that effect is shown when one is chosen. Repeated beacons are switched off whenever the application is started. Packets are transmitted only while TX is switched on in the main window, the frequency and mode are not changed by the application, and a frame that has been sent is shown in the monitor with the mark sent. The deviation of the transmitted tones is governed by WLAN MOD Level on the radio and should be about 3 kHz.
+
+APRS messages are exchanged in the Messages view, in which conversations are listed on the left and the selected conversation is shown on the right. A message addressed to the call sign entered in the Beacon view is placed in the conversation with its sender, and a count of unread messages is shown on the Packet button of the connection bar and on the Messages tab. A message that carries a number is acknowledged at once, as the protocol requires [16]. Since the sender repeats such a message until an acknowledgement is heard, each repeat is acknowledged again, in case the earlier acknowledgement was lost, but is not shown a second time. A message is written by choosing a conversation, or by entering a call sign for a new one, and is limited to 67 characters. Each outgoing message is given a number and is sent through the same queue as the beacons, and it is sent again after 30, 60, 120 and 240 s until an acknowledgement or a rejection is received. Its state is shown beneath it as sending, delivered, rejected or not acknowledged, and a message that was not acknowledged after five attempts can be sent again. Position beacons are sent with the data type that marks a station able to receive messages. Messages are kept between launches, but messages found in recordings are never acknowledged.
 
 ---
 
@@ -547,7 +634,7 @@ Position reports are sent from the Beacon view. The call sign of the station is 
 
 The application has been tested with an IC-705 on an iPad running iPadOS and on a Mac running macOS, with the radio both joined to an existing wireless network and operated as an access point. Reception, the scope and waterfall, tuning, the receiver controls and transmission were exercised with the radio.
 
-A unit test target, WaveDeckTests, is included and is run in Xcode with the Test command of the Product menu. No radio is needed. The tests examine the CI-V codec, including the encoding of frequencies, levels and scope settings and the decoding of replies. They examine the packet builders and parsers of the transport layer, using packets captured from a real IC-705 where possible, and they examine the encoding of passwords against known values. Further tests cover the snapping of frequencies to the tuning step, the stepping through lists of modes and settings, the conversion of meter readings, the choice of axis labels and the handling of key assignments. The pacing of transmit audio described in Section 7.7 is tested with a simulated clock, so that the reserve, the steady rate, the recovery from a delayed timer and the discarding of an old backlog are each checked without a radio, as is the conversion between samples and 16-bit PCM. The packet layer is tested with signals generated by its own modulator, to which twist and noise are added, and the frame check sequence, bit stuffing, AX.25 addresses and the decoding of each kind of APRS report are compared with values from the specifications [15], [16]. The reading and writing of WAV files are tested as well, as are the encoding of positions for transmission, the number of flags in the TX delay, the detection of a busy channel and the pacing of a clip without loss.
+A unit test target, WaveDeckTests, is included and is run in Xcode with the Test command of the Product menu. No radio is needed. The tests examine the CI-V codec, including the encoding of frequencies, levels and scope settings and the decoding of replies. They examine the packet builders and parsers of the transport layer, using packets captured from a real IC-705 where possible, and they examine the encoding of passwords against known values. Further tests cover the snapping of frequencies to the tuning step, the stepping through lists of modes and settings, the conversion of meter readings, the choice of axis labels and the handling of key assignments. The pacing of transmit audio described in Section 7.7 is tested with a simulated clock, so that the reserve, the steady rate, the recovery from a delayed timer and the discarding of an old backlog are each checked without a radio, as is the conversion between samples and 16-bit PCM. The packet layer is tested with signals generated by its own modulator, to which twist and noise are added, and the frame check sequence, bit stuffing, AX.25 addresses and the decoding of each kind of APRS report are compared with values from the specifications [15], [16]. The reading and writing of WAV files are tested as well, as are the encoding of positions for transmission, the number of flags in the TX delay, the detection of a busy channel and the pacing of a clip without loss. The handling of messages is tested by simulating a conversation, in which acknowledgement, the suppression of repeats and the confirmation of delivery are checked.
 
 Two scripts allow the source to be checked without Xcode. The script app/scripts/check-brackets.py reports unbalanced brackets in any Swift file, and the script app/scripts/check-layers.sh reports any violation of the layer boundaries described in Section 5.1.
 
@@ -575,7 +662,7 @@ If the application stops responding, it can be paused from the debug bar in Xcod
 
 ## 10. Limitations and further work
 
-The network protocol has been reconstructed from open-source implementations rather than from a specification, and it may be altered by future firmware from Icom. The S-meter calibration is approximate, as discussed in Section 2.3. Audio is limited by default to a bandwidth of 4 kHz. The interface has been designed for the screen of an iPad or a Mac, and the iPhone is not supported. Control of the second VFO, split operation and the memory channels of the radio has not yet been implemented and is planned for a later version. The obfuscation of credentials described in Section 4.5 offers no protection against an observer on the same wireless network, and that weakness is inherent in the protocol rather than in the application. The NMEA data stream of the internal GPS receiver is not carried by the network protocol and is therefore unavailable to the application [4].
+The network protocol has been reconstructed from open-source implementations rather than from a specification, and it may be altered by future firmware from Icom. The S-meter calibration is approximate, as discussed in Section 2.3. Audio is limited by default to a bandwidth of 4 kHz. The interface has been designed for the screen of an iPad or a Mac, and the iPhone is not supported. Control of the second VFO, split operation and the memory channels of the radio has not yet been implemented and is planned for a later version. The obfuscation of credentials described in Section 4.5 offers no protection against an observer on the same wireless network, and that weakness is inherent in the protocol rather than in the application. The National Marine Electronics Association (NMEA) data stream of the internal GPS receiver is not carried by the network protocol and is therefore unavailable to the application [4].
 
 Interfaces for other software, of the kind provided by kappanhang, could usefully be added in the Mac version. A rigctld server would allow logging and digital-mode programs such as WSJT-X to share control of the radio through Hamlib, and the received audio could be offered to such programs as an audio device. Support for the other radios listed in Section 1 is the most substantial extension in prospect. The network layer described in Section 4 is common to every Icom radio in which the RS-BA1 server is built, and it would be expected to serve those radios without change [3][4]. The CI-V layer is a different matter, and the differences that would have to be accommodated are summarised in Table 8. They would be gathered into one profile for each radio, held in the type RigProfile, and the profile would be chosen when the session is established, from the name and CI-V address that the radio reports in its capabilities packet.
 
@@ -592,15 +679,15 @@ Interfaces for other software, of the kind provided by kappanhang, could usefull
 | Server on a computer | A computer running the RS-BA1 server may report several radios in one capabilities packet, whereas a single radio is assumed at present. |
 | Older models | The IC-7800 and IC-7700 may not provide scope data over CI-V, in which case control and audio alone would be offered. |
 
-Each profile would be written from the CI-V reference guide of the radio concerned, with the rig files of wfview used only as a cross-check, since those files are distributed under the GNU General Public License. Each profile would finally have to be tested by an owner of the radio, with console logs supplied in the way that the support for the IC-705 was developed. The IC-7610 and the IC-9700 would be the natural first candidates, being common and well documented.
+Each profile would be written from the CI-V reference guide of the radio concerned, with the rig files of wfview used only as a cross-check, since those files are distributed under the GNU General Public License. Each profile would finally have to be tested by an owner of the radio, with console logs supplied in the way that the support for the IC-705 was developed. The IC-7610 and the IC-9700 would be the natural first candidates, being common and well documented. A comparison of those two radios with the IC-705, prepared in advance of that work, is given in Appendix A.
 
-The software TNC now receives and transmits, and position beacons are sent, but APRS messages are not yet sent or acknowledged. A gateway to the APRS-IS network, smart beaconing that adapts the interval to speed and course, and a KISS server through which other devices could use the iPad and radio as a TNC remain to be added.
+The software TNC now receives and transmits, and position beacons and messages are sent. Bulletins and messages to groups are not yet handled. A gateway to the APRS Internet Service (APRS-IS) network, smart beaconing that adapts the interval to speed and course, and a server for the KISS host protocol of TNCs through which other devices could use the iPad and radio as a TNC remain to be added.
 
 ---
 
 ## 11. Development of the software
 
-The application, its unit tests, the README, this manual, its figures and the accompanying presentation were written by Claude, the AI model developed by Anthropic, working as Claude Opus 5.5 at the direction of the author. The author set the requirements and chose among the options that were proposed. The author also built every version in Xcode, tested it on an IC-705, and returned the console logs, stack traces and screenshots from which faults were diagnosed. The wfview source and the presentation template were likewise supplied by the author. Claude had no Swift compiler and no access to the radio, so its own checks were confined to Python models of the arithmetic, the scripts described in Section 8, and comparison with the open-source implementations [3][4]. Every build and every test on the air was therefore carried out by the author.
+The application, its unit tests, the README, this manual, its figures and the accompanying presentation were written by Claude, the artificial intelligence (AI) model developed by Anthropic, working as Claude Opus 5.5 at the direction of the author. The author set the requirements and chose among the options that were proposed. The author also built every version in Xcode, tested it on an IC-705, and returned the console logs, stack traces and screenshots from which faults were diagnosed. The wfview source and the presentation template were likewise supplied by the author. Claude had no Swift compiler and no access to the radio, so its own checks were confined to Python models of the arithmetic, the scripts described in Section 8, and comparison with the open-source implementations [3][4]. Every build and every test on the air was therefore carried out by the author.
 
 The work took place on a single day, 13 December 2026, from the first request at about 9.55 am to the completion of the documentation at about 9.25 pm, Sydney time. The first source files were written at about midday. The login and connection faults were removed during the afternoon, and transmission was working by about 7.35 pm, after an investigation that showed the fault to lie partly in a setting of the radio. The receiver functions, duplex operation, access point mode and the documentation followed in the evening. The elapsed time of about eleven and a half hours includes the building and testing carried out by the author and the intervals between requests, and so it overstates the time spent writing the code.
 
@@ -639,3 +726,53 @@ Questions, corrections and reports of faults may be sent to Philip VK2APL at phi
 [15] W. A. Beech, D. T. Nielsen and J. Taylor, *AX.25 Link Access Protocol for Amateur Packet Radio*, version 2.2. Tucson, Arizona, Tucson Amateur Packet Radio Corporation, 1998.
 
 [16] APRS Working Group, *APRS Protocol Reference*, version 1.0.1, ed. I. Wade. Tucson, Arizona, Tucson Amateur Packet Radio Corporation, 2000.
+
+[17] Icom Inc., *IC-9700 CI-V Reference Guide*, VHF/UHF all mode transceiver. Osaka, Japan, Icom Inc. Available from the Icom support website.
+
+[18] Icom Inc., *IC-7610 CI-V Reference Guide*, HF/50 MHz transceiver. Osaka, Japan, Icom Inc. Available from the Icom support website.
+
+---
+
+## Appendix A. Profiles for the IC-9700 and the IC-7610
+
+Support for radios other than the IC-705 has not yet been implemented, and nothing described in this appendix is present in the current version of WaveDeck. The appendix records a survey of what profiles for the IC-9700 and the IC-7610 would require, so that the work can be taken up once a radio is available for testing.
+
+### A.1 Sources
+
+The CI-V commands of both radios are published by Icom in a reference guide for each model [17][18], in the same form as the guide for the IC-705 [1]. The network protocol is common to all three radios [3][4]. kappanhang lists the IC-9700, the IC-7610 and the IC-785x as compatible, but the only setting in it that is particular to a radio is the CI-V address, which is given on the command line. The commands it sends are taken from the IC-705 guide, its band table is that of the IC-705, and its audio is fixed at 48 kHz [4]. It therefore confirms that the network protocol is shared, while offering nothing about the differences in the command set. wfview, by contrast, holds a definition file for each radio in which the address, the number of receivers, the geometry of the scope data, the bands, the modes, the audio inputs and every command are recorded [3]. The comparison in Table A1 was made from the files for the IC-705, the IC-9700 and the IC-7610. Since wfview is distributed under the GNU General Public License, the values are to be taken from the Icom guides when a profile is written, and wfview is to serve only as a cross-check, as was done for the IC-705.
+
+*Table A1. Comparison of the IC-705 with the IC-9700 and the IC-7610, from the definition files of wfview [3].*
+
+| Item | IC-705 | IC-9700 | IC-7610 |
+|---|---|---|---|
+| CI-V address (hexadecimal) | A4 | A2 | 98 |
+| Receivers and VFOs | 1 and 2 | 2 and 2 | 2 and 1 |
+| Network connection | Wi-Fi | Ethernet | Ethernet |
+| Scope sequences, amplitude limit and points | 11, 160 and 475 | 11, 160 and 475 | 15, 200 and 689 |
+| Receiver selector prefix 29 | Not used | Not used | Used by about 25 commands |
+| Commands 25 and 26 for either VFO | Present | Present | Absent |
+| AGC command | 16 12 | 16 12 | 1A 04 |
+| LAN MOD level (1A 05 item) | 0117 | 0114 | 0090 |
+| DATA OFF MOD (1A 05 item) | 0118 | 0115 | 0091 |
+| DATA1 MOD (1A 05 item) | 0119 | 0116 | 0092 |
+| Value selecting network audio | WLAN, 3 | LAN, 5 | LAN, 5 |
+| Bands | HF, 6 m, 2 m, 70 cm, air and WFM | 2 m, 70 cm and 23 cm | HF and 6 m, with 60 m, 630 m and 2200 m |
+| Modes beyond those of the IC-705 | None | DD | PSK and PSK-R, without DV and WFM |
+| Status in WaveDeck | Supported and tested | Not yet implemented | Not yet implemented |
+
+### A.2 The IC-9700
+
+The IC-9700 is close to the IC-705 in its command set. The commands used by WaveDeck for frequency, mode, filters, levels, functions, meters, scope data and transmission are the same, and the commands 25 and 26 that reach either VFO are present. The differences lie in the CI-V address, in the menu items of group 1A 05, whose numbers are lower than those of the IC-705 by three for the items concerned with transmit audio, and in the value 5 by which the LAN input is selected. The bands are 2 m, 70 cm and 23 cm, the DD data mode is added, and the preamplifier setting distinguishes internal and external preamplifiers. Satellite operation and the selection of main and sub bands are provided by the radio as well, but they could be left aside in a first profile. A profile for the IC-9700 would therefore consist largely of the address, three menu numbers, the input value and a band list, and only a modest amount of work is expected.
+
+### A.3 The IC-7610
+
+The IC-7610 requires changes to the radio layer itself. About 25 commands concerned with the receiver, among them the AF and RF gains, squelch, noise reduction, noise blanker, passband tuning, preamplifier, attenuator, filter width, S-meter and tones, may be preceded by the prefix 29 and a byte that selects the main or the sub receiver. The commands 25 and 26 are not listed for the radio, so that frequency and mode would be handled through the older commands 05 and 06 together with the command that reports the receive frequency. The time constant of the AGC is set by 1A 04 rather than by 16 12. The items of group 1A 05 concerned with transmit audio lie between 0089 and 0092, and further inputs for DATA2 and DATA3 are provided. The scope data are sent in up to 15 sequences of up to 689 points with amplitudes up to 200, whereas the present decoder assumes the 11 sequences, 475 points and amplitude limit of 160 of the IC-705. The radio covers only the HF bands and 6 m, its modes include PSK and omit DV and WFM, and the repeater panel described in Section 7.4 would therefore not be offered. A selector for the main and sub receivers would also be needed in the interface.
+
+### A.4 The network layer
+
+No change to the network protocol is expected. The capabilities record sent by each radio indicates whether it is to be identified by its GUID or by its MAC address, a distinction that WaveDeck already observes, and it also lists the audio sample rates that the radio supports [3]. The model name is carried in plain text in the connection information packet [4], so that the profile could be chosen automatically at login. The rates could likewise be read from the capabilities record rather than assumed.
+
+### A.5 Work required
+
+The work for each radio would proceed in four stages. The model name and CI-V address would first be read at login and used to select a profile. The values of Table A1 would then be checked against the Icom guide for the radio and entered in the profile. For the IC-7610 the receiver prefix, the alternative frequency and mode commands and a scope decoder of variable size would next be added to the radio layer. Each profile would finally be tested by an owner of the radio, with console logs, before being declared supported.
+

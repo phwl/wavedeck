@@ -13,6 +13,10 @@ The full user and technical manual, with figures, protocol descriptions and refe
 
 ## Using it
 
+- **Connecting:** the button at the left of the top bar reads **Disconnected** (red) or
+  **Connected** (green), and pressing it connects or disconnects. The **▾** arrow beside it opens the radio's IP
+  address, network user ID and password (it opens by itself on first launch); Return in
+  the password field connects. Status shows at the right of the bar.
 - **Bands:** tap a band button. The app returns to the frequency and mode you last used
   on that band (remembered between launches), or a sensible default the first time.
 - **Tuning, Icom style:** tap a digit of the frequency to make it the tuning step; a
@@ -78,10 +82,16 @@ The full user and technical manual, with figures, protocol descriptions and refe
 - **APRS beacon (transmit):** on the **Beacon** tab enter your call sign (e.g. `VK2APL-7`),
   symbol, comment and path (default `WIDE1-1,WIDE2-1`). Position comes from the iPad's (or
   Mac's) location, or a fixed position in decimal degrees. **Send beacon now** sends one;
-  **Beacon every N min** (10 to 60) repeats, and is always off at launch. Packets go out
+  **Beacon every …** (30 s to 1 h; under 10 min is for testing) repeats, and is always off at launch. Packets go out
   only with **TX** on, after waiting for a clear channel (p-persistent CSMA, decoding must
   be on to hear other stations), with a 300 ms TX delay of flags. Sent frames show in the
   Monitor marked *sent*. Set WLAN MOD Level for about 3 kHz deviation.
+- **APRS messages:** the **Messages** tab lists conversations; unread counts show on the
+  Packet button. Messages to your call sign (from the Beacon tab) are acknowledged
+  automatically (repeats are acked again but shown once). Type a call sign and **Open** to
+  start a conversation; messages (up to 67 characters) are numbered and resent after 30,
+  60, 120 and 240 s until acknowledged, and show *sending*, *delivered ✓*, *rejected* or
+  *not acknowledged* (with **Send again**). Messages are kept between launches.
 - **Audio recording:** **Record audio** on the Packet screen saves the received audio as
   16-bit mono WAV (`WaveDeck-20261214-091500-145.175MHz-FM.wav`, about 1 MB a minute at
   8 kHz, up to an hour). Under **Recordings** each file can be decoded again, shared, or
@@ -200,7 +210,7 @@ Paths are relative to `app/WaveDeck`.
 | `HDLC.swift` | Flags, bit stuffing, FCS (CRC-16/X-25); decoder (with busy-channel detection) and encoder |
 | `AX25Frame.swift` | Addresses, control, PID, information; monitor text |
 | `AFSKModulator.swift` | Frame to AFSK audio for transmit (and test signals); TX delay flags |
-| `APRS.swift` | APRS decoding (plain, compressed and Mic-E positions, objects, items, messages, status) and position encoding |
+| `APRS.swift` | APRS decoding (plain, compressed and Mic-E positions, objects, items, messages, status) and encoding (positions, messages, acknowledgements) |
 
 **GUI/**
 | File | Contents |
@@ -218,6 +228,7 @@ Paths are relative to `app/WaveDeck`.
 | `FrequencyScale.swift`, `FrequencyTicks.swift` | Frequency axis labels and grid lines |
 | `PacketModel.swift`, `PacketView.swift` | Packet decoding, heard frames and stations, CSMA send queue, APRS beacon; the Packet screen |
 | `LocationProvider.swift` | This device's position for beacons (Core Location) |
+| `MessageCenter.swift`, `MessagesView.swift` | APRS messaging: acknowledgements, retries, conversations; the Messages tab and unread badge |
 | `AudioRecorder.swift` | Records received audio to WAV; `WAVFile` reader and writer |
 | `RadioChoice.swift` | Picker bindings for radio settings (never nil, only real changes sent) |
 
@@ -272,8 +283,8 @@ options); timing at the top of `IcomUDPStream`; polling and reply timeout in `Ri
 **Login tips:** the user ID and password are at most 16 plain ASCII characters, and
 leading/trailing spaces are ignored. If the radio refuses or ignores a login (it can do
 this briefly after a session ended uncleanly, e.g. when the app is stopped from Xcode),
-the app retries up to 3 times. With *Remember* on, the password is kept in the Keychain
-for that radio address and user ID, and with *Auto-connect* on (the default) the app
+the app retries up to 3 times. With *Remember password* on, the password is kept in the Keychain
+for that radio address and user ID, and with *Connect automatically at launch* on (the default) the app
 connects at launch with the last address, user ID and password. The console shows the length of what was sent
 (never the password itself), which reveals stray characters.
 
