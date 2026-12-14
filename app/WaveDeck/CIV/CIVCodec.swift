@@ -47,6 +47,16 @@ enum CIVCodec {
         case .setRITOffset(let hz):
             let size = min(abs(hz), 9999)
             return CIVCode.ritOffset + [BCD.intToByte(size % 100), BCD.intToByte(size / 100), hz < 0 ? 0x01 : 0x00]
+        case .readTransceiverID:
+            return CIVCode.transceiverID
+        case .selectMainBand:
+            return CIVCode.selectMainBand
+        case .readBandSelection:
+            return CIVCode.bandSelection
+        case .readSatelliteMode:
+            return CIVCode.satelliteMode
+        case .selectMainScope:
+            return CIVCode.scopeReceiver + main
         case .readDataMode:
             return CIVCode.dataMode
         case .setDataMode(let on, let filter):
@@ -65,10 +75,10 @@ enum CIVCodec {
         case .setToneFrequency(let tenths):
             let t = max(0, min(tenths, 9999))
             return CIVCode.toneFrequency + [0x00, BCD.intToByte(t / 100), BCD.intToByte(t % 100)]
-        case .readModInput(let dataMode):
-            return dataMode ? CIVCode.dataModInput : CIVCode.dataOffModInput
-        case .setModInput(let dataMode, let source):
-            return (dataMode ? CIVCode.dataModInput : CIVCode.dataOffModInput) + [source.rawValue]
+        case .readMenu(let item):
+            return CIVCode.menuSetting + item.bytes
+        case .setMenu(let item, let value):
+            return CIVCode.menuSetting + item.bytes + [value]
         case .scope(let on):
             return CIVCode.scopeOnOff + [on ? 0x01 : 0x00]
         case .scopeDataOutput(let on):
@@ -155,15 +165,23 @@ enum CIVCodec {
                 return .function(function, value: value)
             }
         }
-        for (code, dataMode) in [(CIVCode.dataOffModInput, false), (CIVCode.dataModInput, true)]
-            where frame.matches(code) {
-            let d = frame.data(after: code)
-            if let b = d.first, let source = ModSource(rawValue: UInt8(BCD.byteToInt(b))) {
-                return .modInput(dataMode: dataMode, source)
+        if frame.matches(CIVCode.menuSetting) {
+            let d = frame.data(after: CIVCode.menuSetting)
+            if d.count == 3 {                       // item (2 bytes) and a one-byte value
+                return .menuSetting(MenuItem(d[0], d[1]), value: UInt8(BCD.byteToInt(d[2])))
             }
         }
         if let message = decodeScopeSetting(frame) {
             return message
+        }
+        if frame.matches(CIVCode.transceiverID), let id = frame.data(after: CIVCode.transceiverID).first {
+            return .transceiverID(id)
+        }
+        if frame.matches(CIVCode.bandSelection), let b = frame.data(after: CIVCode.bandSelection).first {
+            return .bandSelection(sub: b == 0x01)
+        }
+        if frame.matches(CIVCode.satelliteMode), let b = frame.data(after: CIVCode.satelliteMode).first {
+            return .satelliteMode(b == 0x01)
         }
         if frame.matches(CIVCode.ok) { return .ok }
         if frame.matches(CIVCode.notGood) { return .notGood }
@@ -218,7 +236,7 @@ enum CIVCodec {
         let rest = Array(d[3...])
 
         guard part == 1 else {
-            return ScopeWavePart(part: part, parts: parts, header: nil, pixels: rest)
+            return ScopeWavePart(part: part, parts: parts, header: nil, pixels: rest, receiver: d[0])
         }
         guard rest.count >= 12 else { return nil }
 
@@ -230,6 +248,6 @@ enum CIVCodec {
             lowerEdgeHz: mode == .center ? f1 - f2 : f1,
             upperEdgeHz: mode == .center ? f1 + f2 : f2,
             outOfRange: rest[11] != 0)
-        return ScopeWavePart(part: 1, parts: parts, header: header, pixels: Array(rest[12...]))
+        return ScopeWavePart(part: 1, parts: parts, header: header, pixels: Array(rest[12...]), receiver: d[0])
     }
 }

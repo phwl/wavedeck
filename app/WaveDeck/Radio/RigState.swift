@@ -27,6 +27,12 @@ struct RigState: Equatable, Sendable {
 
     var connection: Connection = .disconnected(error: nil)
     var radioName = ""
+    var profileName = ""               // model of the profile in use, set at login
+    var profileMatched = true           // false: the radio is a model with no profile
+    var detectedModel = ""             // model identified at login ("IC-705"), or "ID xx" if unknown
+    var subBandSelected = false         // IC-9700: the sub band is selected, so what is shown is not
+                                        // the band that transmits
+    var satelliteMode = false           // IC-9700: satellite mode, in which WaveDeck cannot work
     var frequencyHz: Int?
     var band: Band?                     // the band frequencyHz is in, if any
     var mode: OperatingMode?

@@ -273,7 +273,7 @@ struct PacketView: View {
             } header: {
                 Text("Sending")
             } footer: {
-                Text("Packets are sent only while TX is switched on in the main window, and only when no packet is being heard (decoding must be on for that). TX delay is the run of flags sent before each packet: time for the radio to key up and for other receivers to lock on. Set WLAN MOD Level on the radio for about 3 kHz deviation.")
+                Text("Packets are sent only while TX is switched on in the main window, and only when no packet is being heard (decoding must be on for that). TX delay is the run of flags sent before each packet: time for the radio to key up and for other receivers to lock on. Set \(store.profile.networkAudioName) MOD Level on the radio for about 3 kHz deviation.")
             }
         }
     }

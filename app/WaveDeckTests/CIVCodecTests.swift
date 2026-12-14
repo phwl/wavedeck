@@ -88,17 +88,59 @@ final class CIVCodecTests: XCTestCase {
         XCTAssertEqual(filter, 1)
     }
 
-    func testModInputEncodeAndDecode() {
-        XCTAssertEqual(CIVCodec.encode(.setModInput(dataMode: false, .wlan), to: 0xA4, from: 0xE0),
-                       [0xFE, 0xFE, 0xA4, 0xE0, 0x1A, 0x05, 0x01, 0x18, 0x03, 0xFD])
-        XCTAssertEqual(CIVCodec.encode(.readModInput(dataMode: true), to: 0xA4, from: 0xE0),
-                       [0xFE, 0xFE, 0xA4, 0xE0, 0x1A, 0x05, 0x01, 0x19, 0xFD])
-        guard case .modInput(let dataMode, let source) =
-                CIVCodec.decode(frame([0xFE, 0xFE, 0xE0, 0xA4, 0x1A, 0x05, 0x01, 0x18, 0x00, 0xFD])) else {
-            return XCTFail("expected a MOD input reply")
+    func testTransceiverIDEncodeAndDecode() {
+        XCTAssertEqual(CIVCodec.encode(.readTransceiverID, to: 0xA4, from: 0xE0),
+                       [0xFE, 0xFE, 0xA4, 0xE0, 0x19, 0x00, 0xFD])
+        guard case .transceiverID(let id) =
+                CIVCodec.decode(frame([0xFE, 0xFE, 0xE0, 0xA2, 0x19, 0x00, 0xA2, 0xFD])) else {
+            return XCTFail("expected a transceiver ID")
         }
-        XCTAssertFalse(dataMode)
-        XCTAssertEqual(source, .mic)
+        XCTAssertEqual(id, 0xA2)
+    }
+
+    /// IC-9700: main band and main scope selected, band selection and satellite mode read,
+    /// and sweeps of the sub scope told apart from the main one (IC-9700 CI-V Reference Guide).
+    func testMainAndSubBandCommands() {
+        XCTAssertEqual(CIVCodec.encode(.selectMainBand, to: 0xA2, from: 0xE0),
+                       [0xFE, 0xFE, 0xA2, 0xE0, 0x07, 0xD0, 0xFD])
+        XCTAssertEqual(CIVCodec.encode(.selectMainScope, to: 0xA2, from: 0xE0),
+                       [0xFE, 0xFE, 0xA2, 0xE0, 0x27, 0x12, 0x00, 0xFD])
+        XCTAssertEqual(CIVCodec.encode(.readBandSelection, to: 0xA2, from: 0xE0),
+                       [0xFE, 0xFE, 0xA2, 0xE0, 0x07, 0xD2, 0xFD])
+        XCTAssertEqual(CIVCodec.encode(.readSatelliteMode, to: 0xA2, from: 0xE0),
+                       [0xFE, 0xFE, 0xA2, 0xE0, 0x16, 0x5A, 0xFD])
+        XCTAssertEqual(RadioCommand.selectMainBand.reply, .acknowledgement)
+        guard case .bandSelection(let sub) =
+                CIVCodec.decode(frame([0xFE, 0xFE, 0xE0, 0xA2, 0x07, 0xD2, 0x01, 0xFD])) else {
+            return XCTFail("expected the band selection")
+        }
+        XCTAssertTrue(sub)
+        guard case .satelliteMode(let on) =
+                CIVCodec.decode(frame([0xFE, 0xFE, 0xE0, 0xA2, 0x16, 0x5A, 0x00, 0xFD])) else {
+            return XCTFail("expected satellite mode")
+        }
+        XCTAssertFalse(on)
+        // A later part of a sweep: main or sub, part, parts, pixels.
+        XCTAssertEqual(CIVCodec.decodeScope([0x01, 0x02, 0x02, 0x10, 0x20])?.isMainReceiver, false)
+        XCTAssertEqual(CIVCodec.decodeScope([0x00, 0x02, 0x02, 0x10, 0x20])?.isMainReceiver, true)
+    }
+
+    /// MOD Input is a menu setting; the IC-705's items 0118 and 0119 come from its profile.
+    func testMenuSettingEncodeAndDecode() {
+        let p = RigProfile.ic705
+        XCTAssertEqual(CIVCodec.encode(.setMenu(p.voiceModInputItem, value: p.networkModSource.value),
+                                       to: 0xA4, from: 0xE0),
+                       [0xFE, 0xFE, 0xA4, 0xE0, 0x1A, 0x05, 0x01, 0x18, 0x03, 0xFD])
+        XCTAssertEqual(CIVCodec.encode(.readMenu(p.dataModInputItem), to: 0xA4, from: 0xE0),
+                       [0xFE, 0xFE, 0xA4, 0xE0, 0x1A, 0x05, 0x01, 0x19, 0xFD])
+        guard case .menuSetting(let item, let value) =
+                CIVCodec.decode(frame([0xFE, 0xFE, 0xE0, 0xA4, 0x1A, 0x05, 0x01, 0x18, 0x00, 0xFD])) else {
+            return XCTFail("expected a menu setting reply")
+        }
+        XCTAssertEqual(item, p.voiceModInputItem)
+        XCTAssertEqual(value, 0)
+        XCTAssertEqual(p.modSourceName(ModSource(value: value)), "MIC")
+        XCTAssertEqual(p.networkAudioName, "WLAN")
     }
 
     func testEncodeReadFrequency() {

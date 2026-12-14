@@ -64,9 +64,9 @@ struct TransmitPanel: View {
                     .font(.caption)
                     .foregroundStyle(.orange)
                     .lineLimit(2)
-                Button("Use WLAN audio") { store.useWLANAudio() }
+                Button("Use \(store.profile.networkAudioName) audio") { store.useNetworkAudio() }
                     .controlSize(.small)
-                    .help("Set the radio's MOD Input (DATA OFF MOD and DATA MOD) to WLAN")
+                    .help("Set the radio's MOD Input (DATA OFF MOD and DATA MOD) to \(store.profile.networkAudioName)")
             }
         } else if let text = store.transmitMessage {
             Text(text)
@@ -79,11 +79,16 @@ struct TransmitPanel: View {
     /// Shown when the radio would ignore audio sent from this app.
     private var modInputWarning: String? {
         guard store.rig.isConnected else { return nil }
+        let profile = store.profile, network = profile.networkModSource
         var parts: [String] = []
-        if let voice = store.rig.voiceModSource, voice != .wlan { parts.append("voice from \(voice.name)") }
-        if let data = store.rig.dataModSource, data != .wlan { parts.append("data from \(data.name)") }
+        if let voice = store.rig.voiceModSource, voice != network {
+            parts.append("voice from \(profile.modSourceName(voice))")
+        }
+        if let data = store.rig.dataModSource, data != network {
+            parts.append("data from \(profile.modSourceName(data))")
+        }
         guard !parts.isEmpty else { return nil }
-        return "Radio takes transmit audio " + parts.joined(separator: ", ") + ", not WLAN."
+        return "Radio takes transmit audio " + parts.joined(separator: ", ") + ", not \(profile.networkAudioName)."
     }
 
     private func meterText(_ title: String, _ value: String?, warn: Bool = false) -> some View {

@@ -35,7 +35,8 @@ final class ScopeModel: ObservableObject {
     /// The radio, audio and tap-to-tune carry on as normal.
     @Published var paused = false
 
-    let maxAmplitude: Int
+    /// Full scale of the radio's scope values (from the radio profile; 160 on the IC-705).
+    var maxAmplitude: Int
     private let renderer: WaterfallRenderer
 
     init(maxAmplitude: Int, waterfallRows: Int = 300) {

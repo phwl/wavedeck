@@ -24,7 +24,8 @@ final class RadioStore: ObservableObject {
     /// "Reconnecting in 4 s…" while an automatic reconnect is pending.
     @Published private(set) var reconnectMessage: String?
     let scope: ScopeModel
-    let profile: RigProfile
+    /// The radio's profile: the IC-705's at start, then the one matching the radio at login.
+    @Published private(set) var profile: RigProfile
     /// Packet radio (TNC) receive and APRS, fed with the received audio.
     let packet = PacketModel()
     /// Recording of the received audio to WAV files.
@@ -347,6 +348,7 @@ final class RadioStore: ObservableObject {
     // Receiver functions
     func toggleFunction(_ function: RadioFunction) { send { $0.toggleFunction(function) } }
     func cyclePreamp() { send { $0.cyclePreamp() } }
+    func selectMainBand() { send { $0.selectMainBand() } }
     func cycleAGC() { send { $0.cycleAGC() } }
     func adjustRIT(steps: Int) { send { $0.adjustRIT(steps: steps) } }
     func clearRIT() { send { $0.setRITOffset(0) } }
@@ -359,8 +361,9 @@ final class RadioStore: ObservableObject {
     func setToneFrequency(tenths: Int) { send { $0.setToneFrequency(tenths: tenths) } }
     func refreshRepeater() { send { $0.refreshRepeater() } }
 
-    /// Sets the radio's MOD Input (voice and data) to WLAN so audio from this app is transmitted.
-    func useWLANAudio() { send { $0.useWLANAudio() } }
+    /// Sets the radio's MOD Input (voice and data) to the network (WLAN on the IC-705) so audio
+    /// from this app is transmitted.
+    func useNetworkAudio() { send { $0.useNetworkAudio() } }
 
     // MARK: Scope settings
 
@@ -480,6 +483,10 @@ final class RadioStore: ObservableObject {
         let justConnected = state.isConnected && !rig.isConnected
         let wasTransmitting = rig.transmitting
         rig = state
+        if controller.profile.modelName != profile.modelName {
+            profile = controller.profile
+            scope.maxAmplitude = profile.scopeMaxAmplitude
+        }
         if justConnected {
             reconnectAttempt = 0
             hasConnectedOnce = true

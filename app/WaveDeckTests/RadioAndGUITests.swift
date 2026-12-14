@@ -62,6 +62,63 @@ final class RadioAndGUITests: XCTestCase {
         XCTAssertEqual(SpectrumView.height(1.2, floor: 0.2), 1, accuracy: 1e-9)
     }
 
+    /// The profile is chosen from the name the radio gives at login.
+    func testProfileMatchesRadioName() {
+        XCTAssertEqual(RigProfile.matching(radioName: "IC-705")?.modelName, "IC-705")
+        XCTAssertEqual(RigProfile.matching(radioName: "ic705")?.modelName, "IC-705")
+        XCTAssertEqual(RigProfile.matching(radioName: "IC-9700")?.modelName, "IC-9700")
+        XCTAssertNil(RigProfile.matching(radioName: "IC-7610"))     // no profile yet
+        XCTAssertNil(RigProfile.matching(radioName: ""))
+    }
+
+    /// The IC-9700 profile carries its own CI-V address, menu items and single preamp.
+    func testIC9700Profile() {
+        let p = RigProfile.ic9700
+        XCTAssertEqual(p.defaultCIVAddress, 0xA2)
+        XCTAssertEqual(p.voiceModInputItem, MenuItem(0x01, 0x15))
+        XCTAssertEqual(p.dataModInputItem, MenuItem(0x01, 0x16))
+        XCTAssertEqual(p.networkAudioName, "LAN")
+        XCTAssertEqual(p.preampLevels(atHz: 145_000_000), [0, 1])
+        XCTAssertEqual(p.band(containing: 1_296_200_000)?.name, "23cm")
+        XCTAssertNil(p.band(containing: 14_074_000))
+        XCTAssertTrue(p.modes.contains(.dd))
+        XCTAssertFalse(p.modes.contains(.wfm))
+        // Each radio is found from its transceiver ID (its default CI-V address).
+        XCTAssertEqual(RigProfile.all.first { $0.defaultCIVAddress == 0xA2 }?.modelName, "IC-9700")
+        XCTAssertEqual(RigProfile.all.first { $0.defaultCIVAddress == 0xA4 }?.modelName, "IC-705")
+    }
+
+    /// The IC-9700's Po meter reads a percentage of the band's maximum: 100, 75 and 10 W.
+    func testPowerInWattsDependsOnBand() {
+        let p = RigProfile.ic9700
+        XCTAssertEqual(p.powerWatts(raw: 213, atHz: 145_000_000), 100, accuracy: 0.01)
+        XCTAssertEqual(p.powerWatts(raw: 143, atHz: 145_000_000), 50, accuracy: 0.01)
+        XCTAssertEqual(p.powerWatts(raw: 213, atHz: 435_000_000), 75, accuracy: 0.01)
+        XCTAssertEqual(p.powerWatts(raw: 213, atHz: 1_296_200_000), 10, accuracy: 0.01)
+        // The IC-705's meter is calibrated in watts on every band.
+        XCTAssertEqual(RigProfile.ic705.powerWatts(raw: 213, atHz: 7_100_000), 10, accuracy: 0.01)
+        XCTAssertEqual(RigProfile.ic705.powerWatts(raw: 213, atHz: 435_000_000), 10, accuracy: 0.01)
+        XCTAssertTrue(p.hasSubBand && p.hasSatelliteMode)
+        XCTAssertFalse(RigProfile.ic705.hasSubBand || RigProfile.ic705.hasSatelliteMode)
+    }
+
+    /// The IC-9700's internal preamp is stepped and an external one (value bit 02) kept.
+    func testPreampStepsAndNames() {
+        let p = RigProfile.ic9700, f = 145_000_000
+        XCTAssertEqual(p.nextPreamp(after: 0, atHz: f), 1)
+        XCTAssertEqual(p.nextPreamp(after: 1, atHz: f), 0)
+        XCTAssertEqual(p.nextPreamp(after: 2, atHz: f), 3)
+        XCTAssertEqual(p.nextPreamp(after: 3, atHz: f), 2)
+        XCTAssertEqual([0, 1, 2, 3].map { p.preampTitle(UInt8($0), atHz: f) }, ["P.AMP", "P.AMP", "EXT", "P.AMP+EXT"])
+        XCTAssertEqual(p.attenuatorDB, 10)
+        let q = RigProfile.ic705
+        XCTAssertEqual(q.nextPreamp(after: 2, atHz: 14_074_000), 0)
+        XCTAssertEqual(q.nextPreamp(after: 1, atHz: 145_175_000), 0)
+        XCTAssertEqual(q.preampTitle(2, atHz: 14_074_000), "P.AMP2")
+        XCTAssertEqual(q.preampTitle(1, atHz: 145_175_000), "P.AMP")
+        XCTAssertEqual(q.attenuatorDB, 20)
+    }
+
     /// The IC-705 has P.AMP1 and P.AMP2 on HF and 6 m but a single preamp on 2 m and 70 cm.
     func testPreampLevelsDependOnBand() {
         let p = RigProfile.ic705

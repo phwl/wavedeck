@@ -9,6 +9,8 @@ struct Band: Hashable, Sendable {
     let upperHz: Int
     let defaultHz: Int                 // used the first time the band is chosen
     let defaultMode: OperatingMode
+    /// Maximum output on this band, where the power meter reads a percentage of it (IC-9700).
+    var maxPowerW: Double? = nil
 
     func contains(_ hz: Int) -> Bool {
         hz >= lowerHz && hz <= upperHz
@@ -31,6 +33,16 @@ extension Band {
         Band(name: "6m", lowerHz: 50_000_000, upperHz: 54_000_000, defaultHz: 50_150_000, defaultMode: .usb),
         Band(name: "2m", lowerHz: 144_000_000, upperHz: 148_000_000, defaultHz: 146_500_000, defaultMode: .fm),
         Band(name: "70cm", lowerHz: 420_000_000, upperHz: 450_000_000, defaultHz: 439_000_000, defaultMode: .fm)
+    ]
+
+    /// The IC-9700's bands (2 m, 70 cm, 23 cm), with its maximum power on each (100, 75, 10 W).
+    static let ic9700: [Band] = [
+        Band(name: "2m", lowerHz: 144_000_000, upperHz: 148_000_000, defaultHz: 146_500_000, defaultMode: .fm,
+             maxPowerW: 100),
+        Band(name: "70cm", lowerHz: 420_000_000, upperHz: 450_000_000, defaultHz: 439_000_000, defaultMode: .fm,
+             maxPowerW: 75),
+        Band(name: "23cm", lowerHz: 1_240_000_000, upperHz: 1_300_000_000, defaultHz: 1_296_200_000, defaultMode: .usb,
+             maxPowerW: 10)
     ]
 }
 

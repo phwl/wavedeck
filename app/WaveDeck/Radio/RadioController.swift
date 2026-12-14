@@ -32,7 +32,9 @@ final class RadioController {
         didSet { if state != oldValue { onStateChange?(state) } }
     }
 
-    let profile: RigProfile
+    /// The radio's profile: the one given at start, replaced at login by the profile whose model
+    /// name matches the name the radio reports, if there is one.
+    private(set) var profile: RigProfile
 
     /// Sample rate that transmit audio (sendTransmitAudio) must use.
     var transmitSampleRate: Double { link.transmitSampleRate }
@@ -44,7 +46,7 @@ final class RadioController {
     private let parser = CIVFrameParser()
     private let scopeAssembler = ScopeAssembler()
     private let queue: CommandQueue
-    private let bandMemory: BandMemory
+    private var bandMemory: BandMemory
 
     private var pollTask: Task<Void, Never>?
     private var meterTask: Task<Void, Never>?
@@ -257,8 +259,7 @@ final class RadioController {
     /// OFF -> P.AMP1 -> P.AMP2 -> OFF on HF and 6 m; OFF -> on -> OFF on 2 m and 70 cm, where the
     /// radio has one preamp (asking it for P.AMP2 there left the display out of step).
     func cyclePreamp() {
-        let levels = profile.preampLevels(atHz: state.frequencyHz)
-        if let level = levels.cycled(after: state.functions[.preamp] ?? 0) {
+        if let level = profile.nextPreamp(after: state.functions[.preamp] ?? 0, atHz: state.frequencyHz) {
             setFunction(.preamp, value: level)
         }
     }
@@ -314,15 +315,83 @@ final class RadioController {
 
     /// Reads radio settings that matter for transmitting from the app.
     func refreshTransmitSettings() {
-        queue.enqueue(.readModInput(dataMode: false))
-        queue.enqueue(.readModInput(dataMode: true))
+        queue.enqueue(.readMenu(profile.voiceModInputItem))
+        queue.enqueue(.readMenu(profile.dataModInputItem))
     }
 
-    /// Makes the radio take transmit audio from Wi-Fi in both voice and data modes.
-    func useWLANAudio() {
-        queue.enqueue(.setModInput(dataMode: false, .wlan))
-        queue.enqueue(.setModInput(dataMode: true, .wlan))
+    /// Makes the radio take transmit audio from the network (WLAN on the IC-705) in both voice
+    /// and data modes.
+    func useNetworkAudio() {
+        let value = profile.networkModSource.value
+        queue.enqueue(.setMenu(profile.voiceModInputItem, value: value))
+        queue.enqueue(.setMenu(profile.dataModInputItem, value: value))
         refreshTransmitSettings()
+    }
+
+    /// First guess at login, from the name the radio reports (which the owner may have changed)
+    /// or else its CI-V address. The transceiver ID read next settles it.
+    private func selectProfile(forRadioName name: String, address: UInt8) {
+        let match = RigProfile.matching(radioName: name)
+            ?? RigProfile.all.first { address != 0 && $0.defaultCIVAddress == address }
+        if let match {
+            use(match)
+        } else {
+            state.profileMatched = false
+            state.detectedModel = ""
+        }
+        state.profileName = profile.modelName
+    }
+
+    /// The radio's transceiver ID (CI-V 19 00) names its model whatever its settings are.
+    private func selectProfile(forTransceiverID id: UInt8) {
+        if let match = RigProfile.all.first(where: { $0.defaultCIVAddress == id }) {
+            use(match)
+        } else {
+            state.profileMatched = false
+            state.detectedModel = String(format: "ID %02X", id)
+            print("[Radio] No profile for transceiver ID \(String(format: "%02X", id)): "
+                  + "using the \(profile.modelName) profile, untested")
+        }
+        state.profileName = profile.modelName
+    }
+
+    private func use(_ match: RigProfile) {
+        if match.modelName != profile.modelName {
+            print("[Radio] Detected \(match.modelName)")
+            profile = match
+            bandMemory = BandMemory(model: match.modelName)
+            state.band = state.frequencyHz.flatMap { profile.band(containing: $0) }
+            refreshTransmitSettings()                       // the MOD Input items differ by model
+            if state.isConnected { prepareBands() }
+        }
+        state.profileMatched = true
+        state.detectedModel = match.modelName
+    }
+
+    // MARK: Main and sub bands (IC-9700)
+
+    /// The IC-9700 transmits only on its main band, and the commands WaveDeck uses act on the
+    /// selected band, so the main band and its scope are selected at login.
+    private func prepareBands() {
+        guard profile.hasSubBand else { return }
+        queue.enqueue(.selectMainBand)
+        queue.enqueue(.selectMainScope)
+        readBandState()
+    }
+
+    /// Which band is selected, and whether satellite mode is on.
+    private func readBandState() {
+        if profile.hasSubBand { queue.enqueue(.readBandSelection) }
+        if profile.hasSatelliteMode { queue.enqueue(.readSatelliteMode) }
+    }
+
+    /// Selects the main band again after the sub band was chosen on the radio.
+    func selectMainBand() {
+        guard profile.hasSubBand else { return }
+        queue.enqueue(.selectMainBand)
+        queue.enqueue(.selectMainScope)
+        queue.enqueue(.readBandSelection)
+        refresh()
     }
 
     func refreshScopeSettings() {
@@ -493,9 +562,12 @@ final class RadioController {
         case .connecting(let step):
             state.connection = .connecting(step: step)
         case .connected(let name, let address):
+            selectProfile(forRadioName: name, address: address)
             radioAddress = address != 0 ? address : profile.defaultCIVAddress
+            queue.enqueue(.readTransceiverID)                 // the firmest identification
             state.radioName = name.isEmpty ? profile.modelName : name
             state.connection = .connected
+            prepareBands()
             refresh()
             refreshReceiverFunctions()
             refreshTransmitSettings()
@@ -507,7 +579,10 @@ final class RadioController {
     private func poll() {
         refresh()
         pollCount += 1
-        if pollCount % 2 == 0 { refreshReceiverFunctions() }
+        if pollCount % 2 == 0 {
+            refreshReceiverFunctions()
+            readBandState()
+        }
         if pollCount % 3 == 0 && state.usesRepeater { refreshRepeater() }
         if pollCount % scopeSettingsEveryNthPoll == 0 {
             refreshScopeSettings()
@@ -580,8 +655,9 @@ final class RadioController {
             if !recentlyChanged(.repeater) { state.duplexOffsetHz = hz }
         case .toneFrequency(let tenths):
             if !recentlyChanged(.repeater) { state.toneTenths = tenths }
-        case .modInput(let dataMode, let source):
-            if dataMode { state.dataModSource = source } else { state.voiceModSource = source }
+        case .menuSetting(let item, let value):
+            if item == profile.voiceModInputItem { state.voiceModSource = ModSource(value: value) }
+            if item == profile.dataModInputItem { state.dataModSource = ModSource(value: value) }
         case .scopeMode(let mode):
             if !recentlyChanged(.scope) { state.scope.mode = mode }
         case .scopeSpan(let halfSpanHz):
@@ -591,10 +667,21 @@ final class RadioController {
         case .scopeSpeed(let speed):
             if !recentlyChanged(.scope) { state.scope.speed = speed }
         case .scopeWave(let part):
+            guard part.isMainReceiver else { break }     // the IC-9700's sub scope is not shown
             if let sweep = scopeAssembler.add(part) {
                 lastSweep = Date()
                 onScopeSweep?(sweep)
             }
+        case .transceiverID(let id):
+            selectProfile(forTransceiverID: id)
+        case .bandSelection(let sub):
+            if sub != state.subBandSelected {
+                print("[Radio] \(sub ? "Sub" : "Main") band selected on the radio")
+            }
+            state.subBandSelected = sub
+        case .satelliteMode(let on):
+            if on != state.satelliteMode { print("[Radio] Satellite mode \(on ? "on" : "off")") }
+            state.satelliteMode = on
         case .ok, .notGood, .other:
             break                                   // the queue already used acknowledgements
         }
@@ -603,7 +690,7 @@ final class RadioController {
     private func apply(meter: Meter, raw: Int) {
         switch meter {
         case .s: state.sMeter = SMeter(raw: raw, scale: profile.sMeterScale)
-        case .power: state.transmitMeters.powerWatts = profile.powerScale.value(forRaw: raw)
+        case .power: state.transmitMeters.powerWatts = profile.powerWatts(raw: raw, atHz: state.frequencyHz)
         case .swr: state.transmitMeters.swr = profile.swrScale.value(forRaw: raw)
         case .alc:
             state.transmitMeters.alc = profile.alcScale.value(forRaw: raw)

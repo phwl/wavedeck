@@ -22,6 +22,10 @@ enum RadioCommand: Equatable, Sendable {
     case readRITOffset
     case setRITOffset(hz: Int)               // -9999...+9999
     case readDataMode
+    case readTransceiverID                   // 19 00: which model the radio is
+    case selectMainBand                      // 07 D0 (IC-9700: the band that transmits)
+    case readBandSelection                   // 07 D2: main or sub selected
+    case readSatelliteMode                   // 16 5A
     case setDataMode(on: Bool, filter: Int)  // DATA (USB-D etc.) with its filter 1...3
 
     // Repeater (FM / DV)
@@ -35,12 +39,13 @@ enum RadioCommand: Equatable, Sendable {
     // Transmit
     case readTransmit
     case setTransmit(Bool)
-    case readModInput(dataMode: Bool)        // false: voice modes, true: data modes
-    case setModInput(dataMode: Bool, ModSource)
+    case readMenu(MenuItem)                  // 1A 05: a menu setting, e.g. MOD Input
+    case setMenu(MenuItem, value: UInt8)
 
     // Band scope
     case scope(on: Bool)
     case scopeDataOutput(on: Bool)
+    case selectMainScope                     // 27 12 00 (IC-9700: main or sub scope)
     case readScopeMode
     case setScopeMode(ScopeMode)
     case readScopeSpan
@@ -70,17 +75,21 @@ enum RadioCommand: Equatable, Sendable {
         case .readFunction(let function): return .data(code: function.code)
         case .readRITOffset: return .data(code: CIVCode.ritOffset)
         case .readDataMode: return .data(code: CIVCode.dataMode)
+        case .readTransceiverID: return .data(code: CIVCode.transceiverID)
+        case .readBandSelection: return .data(code: CIVCode.bandSelection)
+        case .readSatelliteMode: return .data(code: CIVCode.satelliteMode)
         case .readDuplex: return .data(code: CIVCode.duplex)
         case .readDuplexOffset: return .data(code: CIVCode.readDuplexOffset)
         case .readToneFrequency: return .data(code: CIVCode.toneFrequency)
-        case .readModInput(let dataMode):
-            return .data(code: dataMode ? CIVCode.dataModInput : CIVCode.dataOffModInput)
+        case .readMenu(let item):
+            return .data(code: CIVCode.menuSetting + item.bytes)
         case .readScopeMode: return .data(code: CIVCode.scopeMode)
         case .readScopeSpan: return .data(code: CIVCode.scopeSpan)
         case .readScopeRef: return .data(code: CIVCode.scopeRef)
         case .readScopeSpeed: return .data(code: CIVCode.scopeSpeed)
-        case .setFrequency, .setMode, .setLevel, .setTransmit, .setModInput,
+        case .setFrequency, .setMode, .setLevel, .setTransmit, .setMenu,
              .setFunction, .setRITOffset, .setDataMode, .setDuplex, .setDuplexOffset, .setToneFrequency,
+             .selectMainBand, .selectMainScope,
              .scope, .scopeDataOutput, .setScopeMode, .setScopeSpan, .setScopeRef, .setScopeSpeed:
             return .acknowledgement
         case .raw:
@@ -101,7 +110,7 @@ enum RadioCommand: Equatable, Sendable {
              (.setScopeMode, .setScopeMode), (.setScopeSpan, .setScopeSpan),
              (.setScopeRef, .setScopeRef), (.setScopeSpeed, .setScopeSpeed):
             return true
-        case (.setModInput(let a, _), .setModInput(let b, _)):
+        case (.setMenu(let a, _), .setMenu(let b, _)):
             return a == b
         case (.setFunction(let a, _), .setFunction(let b, _)):
             return a == b

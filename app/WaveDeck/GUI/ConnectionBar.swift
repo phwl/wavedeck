@@ -137,9 +137,34 @@ struct ConnectionBar: View {
                         .background(Color.red, in: RoundedRectangle(cornerRadius: 4))
                         .accessibilityLabel("Transmitting")
                 }
-                if !store.rig.radioName.isEmpty {
-                    Text(store.rig.radioName).font(.headline)
+                if !radioTitle.isEmpty {
+                    Text(radioTitle)
+                        .font(.headline)
+                        .help("Radio model, identified at login from its transceiver ID")
                 }
+            }
+            if let ownName = radioOwnName {
+                Text("named \(ownName)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            if store.rig.isConnected && !store.rig.profileMatched {
+                Text("No profile for this radio: \(store.profile.modelName) settings used, untested")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if store.rig.isConnected && store.rig.satelliteMode {
+                Text("Satellite mode is on: not supported, turn it off on the radio")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if store.rig.isConnected && store.rig.subBandSelected {
+                Button("Sub band selected: use main band") { store.selectMainBand() }
+                    .font(.caption)
+                    .buttonStyle(.borderless)
+                    .foregroundStyle(.orange)
+                    .help("The radio transmits only on its main band, which WaveDeck controls")
             }
             Text(store.statusText)
                 .font(.caption)
@@ -147,6 +172,19 @@ struct ConnectionBar: View {
                 .lineLimit(3)
                 .multilineTextAlignment(.trailing)
         }
+    }
+
+    /// The detected model ("IC-9700"), or the name the radio gave if it is not yet identified.
+    private var radioTitle: String {
+        store.rig.detectedModel.isEmpty ? store.rig.radioName : store.rig.detectedModel
+    }
+
+    /// The radio's own name when its owner has changed it from the model name.
+    private var radioOwnName: String? {
+        let name = store.rig.radioName, model = store.rig.detectedModel
+        guard !name.isEmpty, !model.isEmpty else { return nil }
+        let plain = { (s: String) in s.uppercased().filter { $0.isLetter || $0.isNumber } }
+        return plain(name) == plain(model) ? nil : name
     }
 
     /// Label of the bar button, which shows the state of the link.

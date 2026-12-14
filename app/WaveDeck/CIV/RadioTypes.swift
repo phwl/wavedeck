@@ -18,8 +18,9 @@ struct OperatingMode: Hashable, Sendable {
     static let cwReverse = OperatingMode(code: 0x07, name: "CW-R")
     static let rttyReverse = OperatingMode(code: 0x08, name: "RTTY-R")
     static let dv = OperatingMode(code: 0x17, name: "DV")
+    static let dd = OperatingMode(code: 0x22, name: "DD")      // IC-9700, 1.2 GHz digital data
 
-    static let known: [OperatingMode] = [.lsb, .usb, .am, .cw, .rtty, .fm, .wfm, .cwReverse, .rttyReverse, .dv]
+    static let known: [OperatingMode] = [.lsb, .usb, .am, .cw, .rtty, .fm, .wfm, .cwReverse, .rttyReverse, .dv, .dd]
 
     /// The mode for a CI-V code; unknown codes get a hex name rather than failing.
     static func from(code: UInt8) -> OperatingMode {
@@ -103,19 +104,24 @@ enum AGCSpeed: UInt8, Hashable, Sendable, CaseIterable {
     }
 }
 
-/// Where the radio takes its transmit audio from (SET > Connectors > MOD Input).
-/// Audio sent over Wi-Fi is only used when this is WLAN.
-enum ModSource: UInt8, Hashable, Sendable, CaseIterable {
-    case mic = 0, usb = 1, micAndUSB = 2, wlan = 3
+/// A menu item reached with CI-V 1A 05: its two-byte number (BCD, e.g. 01 18 for item 0118).
+struct MenuItem: Hashable, Sendable {
+    let high: UInt8
+    let low: UInt8
 
-    var name: String {
-        switch self {
-        case .mic: return "MIC"
-        case .usb: return "USB"
-        case .micAndUSB: return "MIC,USB"
-        case .wlan: return "WLAN"
-        }
+    init(_ high: UInt8, _ low: UInt8) {
+        self.high = high
+        self.low = low
     }
+
+    var bytes: [UInt8] { [high, low] }
+}
+
+/// Where the radio takes its transmit audio from (MOD Input), as the value of its menu item.
+/// The values and their names differ from radio to radio (on the IC-705 3 is WLAN, on the
+/// IC-9700 and IC-7610 5 is LAN), so the radio profile names them.
+struct ModSource: Hashable, Sendable {
+    let value: UInt8
 }
 
 enum ScopeSpeed: UInt8, Hashable, Sendable, CaseIterable {
@@ -139,4 +145,7 @@ struct ScopeWavePart: Sendable {
     let parts: Int
     let header: Header?      // only in part 1
     let pixels: [UInt8]      // amplitudes; empty in a USB part 1
+    var receiver: UInt8 = 0  // 00 main, 01 sub (the IC-9700 can send either)
+
+    var isMainReceiver: Bool { receiver == 0 }
 }

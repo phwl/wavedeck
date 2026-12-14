@@ -442,7 +442,7 @@ from pptx.enum.chart import XL_CHART_TYPE, XL_LABEL_POSITION
 sw = slides[13]
 prepare_content(sw, "Software", "Implementation in Swift",
                 "The application is written entirely in Swift and SwiftUI, and no third-party packages are used.")
-stats = [("6,900", "lines of Swift code"), ("67", "source files in five layers"), ("74", "unit tests, run without a radio")]
+stats = [("7,200", "lines of Swift code"), ("68", "source files in five layers"), ("80", "unit tests, run without a radio")]
 for i, (num, label) in enumerate(stats):
     y = 1.42 + i * 0.86
     card = sw.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(0.61), Inches(y), Inches(2.75), Inches(0.76))
@@ -452,7 +452,7 @@ for i, (num, label) in enumerate(stats):
     textbox(sw, 1.85, y + 0.04, 1.48, 0.68, label, size=10.5, name=f"Stat {i + 1} label")
 cd = CategoryChartData()
 cd.categories = ["Graphical interface", "Transport", "Radio control", "CI-V codec", "Packet (TNC)"]
-cd.add_series("Lines of code", (3556, 1275, 810, 549, 663))
+cd.add_series("Lines of code", (3630, 1285, 989, 587, 663))
 gf = sw.shapes.add_chart(XL_CHART_TYPE.BAR_CLUSTERED, Inches(3.6), Inches(1.36), Inches(5.79), Inches(2.6), cd)
 gf.name = "Code per layer"
 ch = gf.chart
@@ -488,14 +488,14 @@ textbox(sw, 3.6, 4.36, 5.79, 0.26,
 set_notes(sw, "WaveDeck is written entirely in Swift, with the user interface in SwiftUI, and it depends on no "
     "third-party packages. The RS-BA1 protocol is built on Apple's Network framework, audio on AVFoundation, and the "
     "password is held in the system keychain through the Security framework, the APRS map is drawn with MapKit, and the position for APRS beacons is taken from Core Location. The source "
-    "amounts to about 9,050 lines in 67 files, of which about 6,900 are code and the remainder comments and blank lines, and "
-    "it defines some 155 types. The chart gives the code in each of the four layers and in the packet layer, which stands "
+    "amounts to about 9,350 lines in 68 files, of which about 7,200 are code and the remainder comments and blank lines, and "
+    "it defines some 165 types. The chart gives the code in each of the four layers and in the packet layer, which stands "
     "beside them. The graphical interface is the largest, since it holds the views, "
     "the keyboard map and the audio playback and capture, while the codec layer is the smallest because it consists only "
     "of pure functions that translate between commands and bytes. All radio state and all interface updates are confined "
     "to the main actor, network input is handled on a background queue, and the code compiles under the strict concurrency "
     "checking of Swift 6 as well as under Swift 5. A single multiplatform target builds the application for the iPad and "
-    "for the Mac, and the same files can be opened in Swift Playgrounds. Seventy-four unit tests cover the codec, the packet "
+    "for the Mac, and the same files can be opened in Swift Playgrounds. Eighty unit tests cover the codec, the packet "
     "formats, the tuning logic, the software TNC, APRS and messaging, several of them using packets captured from a real IC-705, and none of them requires a "
     "radio.")
 
@@ -549,7 +549,7 @@ groups = [
                      ("app/WaveDeck/GUI", "SwiftUI views, audio, keys"),
                      ("app/WaveDeck/Packet", "software TNC and APRS")]),
     ("Project and tests", [("app/WaveDeck.xcodeproj", "Xcode project, one target"), ("app/Info.plist", "permission texts"),
-                           ("app/WaveDeckTests", "74 unit tests")]),
+                           ("app/WaveDeckTests", "80 unit tests")]),
     ("Documentation", [("README.md", "overview and quick start"), ("doc/MANUAL.md", "user and technical manual"),
                        ("doc/WaveDeck-overview.pptx", "this presentation"), ("doc/figures", "figures and their source")]),
     ("Tools and licences", [("app/scripts/check-layers.sh", "layer check"),
@@ -712,15 +712,15 @@ card(sr, 3.5, 1.38, 5.89, 2.45, "Expected card")
 lines_box(sr, 3.62, 1.46, 5.6, 0.6, [("Same protocol, expected to work with a radio profile", 11, True, RGBColor(0, 0, 0), None),
                                      ("Built-in RS-BA1 server on Ethernet, reached over Wi-Fi through the router", 9.5, False, GREY_TXT, None)],
           "Expected heading")
-others = ["IC-7610", "IC-9700", "IC-7760", "IC-905 *", "IC-7850", "IC-7851", "IC-7800 *", "IC-7700 *"]
+others = ["IC-7610", "IC-9700 †", "IC-7760", "IC-905 *", "IC-7850", "IC-7851", "IC-7800 *", "IC-7700 *"]
 cw2, ch2, g2 = 1.28, 0.55, 0.1
 for i, name in enumerate(others):
     cx = 3.7 + (i % 4) * (cw2 + g2); cy = 2.05 + (i // 4) * (ch2 + 0.12)
     chip(sr, cx, cy, cw2, ch2, name, DARK, WHITE, size=12, name=f"Radio chip {i + 1}")
-lines_box(sr, 3.62, 3.3, 5.6, 0.45, [("* with suitable firmware: IC-905 recent versions, IC-7800 3.00 or later, IC-7700 2.00 or later",
+lines_box(sr, 3.62, 3.3, 5.6, 0.45, [("† profile written from Icom's guide, not yet tested.  * with suitable firmware: IC-905 recent, IC-7800 3.00+, IC-7700 2.00+",
                                       9, False, GREY_TXT, None)], "Firmware note")
 lines_box(sr, 0.61, 3.93, 8.78, 0.3, [("Needed for each further radio", 10.5, True, RGBColor(0, 0, 0), None)], "Needs heading")
-needs = ["CI-V address,\nor read at login", "Menu commands\n(1A 05) per model", "Scope width, parts,\nmain or sub", "Bands, modes,\nlevels, power",
+needs = ["Model identified\nat login (19 00)", "Menu commands\n(1A 05) per model", "Scope width, parts,\nmain or sub", "Bands, modes,\nlevels, power",
          "Testing by an owner,\nwith logs"]
 nw, ng = 1.68, 0.095
 for i, t in enumerate(needs):
@@ -742,7 +742,12 @@ set_notes(sr, "At present WaveDeck supports only the IC-705, which is the radio 
     "sweep into several parts and report main and sub receivers separately. The bands, modes, attenuator and preamplifier "
     "steps, power range and meter calibration differ too, and frequencies above 10 GHz on the IC-905 need a longer "
     "frequency field. Each profile would finally need to be tested by an owner of the radio, with console logs, in the "
-    "way that the IC-705 support was developed. Reports from owners of these radios would be welcome.")
+    "way that the IC-705 support was developed. Reports from owners of these radios would be welcome. Two steps have "
+    "since been taken. The model is now identified at login from the transceiver ID returned by the command 19 00 and "
+    "shown at the right of the connection bar, and the menu items and other values that differ between radios are held "
+    "in the profile. A profile for the IC-9700 has been written from Icom's reference guide, marked with a dagger on the "
+    "slide. It selects the main band, on which alone the IC-9700 transmits, reports satellite mode, and converts the "
+    "power meter with the maximum power of each band, but it has not yet been tested with a radio.")
 
 
 # ---- Packet radio and APRS (built on the third extra slide, moved after Transmit Safeguards)

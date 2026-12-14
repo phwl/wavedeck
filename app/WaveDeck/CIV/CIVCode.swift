@@ -7,6 +7,7 @@ enum CIVCode {
 
     // Replies
     static let ok: [UInt8] = [0xFB]
+    static let transceiverID: [UInt8] = [0x19, 0x00]       // reply: the model's own ID (A4 = IC-705)
     static let notGood: [UInt8] = [0xFA]
 
     // Sent by the radio, unasked, when the frequency or mode changes ("CI-V transceive")
@@ -55,8 +56,9 @@ enum CIVCode {
     // Where the radio takes transmit audio from (SET > Connectors > MOD Input), IC-705
     // menu numbers from the CI-V reference guide / wfview rigs/IC-705.rig.
     // data: 00 MIC, 01 USB, 02 MIC+USB, 03 WLAN
-    static let dataOffModInput: [UInt8] = [0x1A, 0x05, 0x01, 0x18]   // voice modes (DATA OFF MOD)
-    static let dataModInput: [UInt8] = [0x1A, 0x05, 0x01, 0x19]      // data modes (DATA MOD)
+    /// Menu settings: 1A 05 followed by the two-byte item number (which differs from radio to
+    /// radio, so the items themselves are in the radio profile) and the value.
+    static let menuSetting: [UInt8] = [0x1A, 0x05]
 
     // Band scope. Settings take a main/sub byte (00 = main) before their data.
     static let scopeWaveData: [UInt8] = [0x27, 0x00]   // radio -> app: one sweep (or part of one)
@@ -66,7 +68,14 @@ enum CIVCode {
     static let scopeSpan: [UInt8] = [0x27, 0x15]       // data: 00, half-span as 5 BCD bytes (Hz)
     static let scopeRef: [UInt8] = [0x27, 0x19]        // data: 00, |dB|×10 as 2 BCD bytes, sign (01 = minus)
     static let scopeSpeed: [UInt8] = [0x27, 0x1A]      // data: 00, speed (00 fast, 01 mid, 02 slow)
+    static let scopeReceiver: [UInt8] = [0x27, 0x12]   // data: 00 main scope, 01 sub (IC-9700)
     static let mainReceiver: UInt8 = 0x00
+
+    // Radios with main and sub bands (IC-9700 CI-V Reference Guide). Only the main band
+    // transmits, and 25 / 26 reach only the main band.
+    static let selectMainBand: [UInt8] = [0x07, 0xD0]
+    static let bandSelection: [UInt8] = [0x07, 0xD2]       // reply data: 00 main, 01 sub selected
+    static let satelliteMode: [UInt8] = [0x16, 0x5A]       // 00 off, 01 on
 }
 
 /// Icom's packed-BCD number formats.

@@ -2,7 +2,8 @@
 //
 // Filter selector drawn as passbands: each segment shows the filter's shape, as wide as its
 // passband relative to the widest filter of the mode, so FIL1 to FIL3 read as wide to narrow
-// at a glance. The name and width are in the tooltip and for VoiceOver.
+// at a glance, with the name written across the middle. The width is in the tooltip and for
+// VoiceOver.
 
 import SwiftUI
 
@@ -21,10 +22,16 @@ struct FilterWidthPicker: View {
                 let selected = filter == selection
                 Button { onSelect(filter) } label: {
                     PassbandShape(fraction: fraction(index))
-                        .fill(selected ? Color.white : Color.primary.opacity(0.75))
-                        .frame(width: 38, height: 12)
+                        .fill(selected ? Color.white.opacity(0.4) : Color.primary.opacity(0.28))
+                        .frame(width: 38, height: 15)
+                        .overlay {
+                            Text("FIL\(filter)")
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundStyle(selected ? Color.white : Color.primary)
+                                .fixedSize()
+                        }
                         .padding(.horizontal, 9)
-                        .padding(.vertical, 6)
+                        .padding(.vertical, 5)
                         .background(selected ? Color.accentColor : Color.primary.opacity(0.12))
                         .contentShape(Rectangle())
                 }

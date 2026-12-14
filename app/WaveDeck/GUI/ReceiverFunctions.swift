@@ -33,11 +33,10 @@ struct ReceiverFunctionsRow: View {
     var body: some View {
         let rig = store.rig
         HStack(spacing: 6) {
-            FunctionChip(title: preampTitle, isOn: rig.isOn(.preamp),
-                         help: singlePreamp ? "Preamp: OFF or ON (one preamp on this band)"
-                                            : "Preamp: OFF, P.AMP1, P.AMP2") { store.cyclePreamp() }
+            FunctionChip(title: store.profile.preampTitle(rig.functions[.preamp] ?? 0, atHz: rig.frequencyHz),
+                         isOn: rig.isOn(.preamp), help: preampHelp) { store.cyclePreamp() }
             FunctionChip(title: "ATT", isOn: rig.isOn(.attenuator),
-                         help: "Attenuator (20 dB)") { store.toggleFunction(.attenuator) }
+                         help: "Attenuator (\(store.profile.attenuatorDB) dB)") { store.toggleFunction(.attenuator) }
             FunctionChip(title: "AGC-\(rig.agc.map { String($0.name.prefix(1)) } ?? "–")", isOn: rig.agc != nil,
                          help: "AGC speed: FAST, MID, SLOW") { store.cycleAGC() }
             FunctionChip(title: "NB", isOn: rig.isOn(.noiseBlanker),
@@ -53,13 +52,10 @@ struct ReceiverFunctionsRow: View {
         store.profile.preampLevels(atHz: store.rig.frequencyHz).count <= 2
     }
 
-    private var preampTitle: String {
-        if singlePreamp { return "P.AMP" }
-        switch store.rig.functions[.preamp] ?? 0 {
-        case 1: return "P.AMP1"
-        case 2: return "P.AMP2"
-        default: return "P.AMP"
-        }
+    private var preampHelp: String {
+        let steps = singlePreamp ? "Preamp: OFF or ON (one preamp on this band)" : "Preamp: OFF, P.AMP1, P.AMP2"
+        return store.profile.externalPreampFlag != 0
+            ? steps + ". An external preamp (EXT) is switched on the radio and left as it is." : steps
     }
 }
 

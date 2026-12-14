@@ -13,10 +13,13 @@ enum RadioMessage: Sendable {
     case function(RadioFunction, value: UInt8)
     case ritOffset(hz: Int)
     case dataMode(on: Bool, filter: Int)
+    case transceiverID(UInt8)                     // 19 00: the model's ID, its default CI-V address
+    case bandSelection(sub: Bool)                 // 07 D2: the sub band is selected (IC-9700)
+    case satelliteMode(Bool)                      // 16 5A (IC-9700)
     case duplex(Duplex)
     case duplexOffset(hz: Int)
     case toneFrequency(tenths: Int)
-    case modInput(dataMode: Bool, ModSource)
+    case menuSetting(MenuItem, value: UInt8)       // 1A 05 item, one-byte value
     case scopeMode(ScopeMode)
     case scopeSpan(halfSpanHz: Int)
     case scopeRef(dB: Double)

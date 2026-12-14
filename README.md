@@ -48,8 +48,8 @@ The full user and technical manual, with figures, protocol descriptions and refe
   a 300 kHz span), with matching faint grid lines on the spectrum.
 - **Receiver:** the S-meter updates four times a second (green to S9, red above). The
   AF, RF and SQL sliders set audio gain, RF gain and squelch; FIL1–FIL3 choose the
-  filter for the current mode, each drawn as its passband (widest to narrowest; hover for
-  the width, e.g. FM 15 / 10 / 7 kHz). Turning the knobs on the radio updates the sliders.
+  filter for the current mode, each drawn as its passband with its name across it (widest to
+  narrowest; hover for the width, e.g. FM 15 / 10 / 7 kHz). Turning the knobs on the radio updates the sliders.
   **P.AMP** cycles OFF / P.AMP1 / P.AMP2 on HF and 6 m (on 2 m and 70 cm, where the radio
   has one preamp, it just switches it on or off), **ATT** switches the 20 dB attenuator, **AGC**
   cycles FAST / MID / SLOW, and **NB** / **NR** switch the noise blanker and noise
@@ -210,7 +210,7 @@ Paths are relative to `app/WaveDeck`.
 | `RadioController.swift` | Connect, tune, modes, levels, scope settings, transmit with safeguards |
 | `CommandQueue.swift` | One command at a time; waits for each reply |
 | `RigState.swift` | What we know about the radio |
-| `RigProfile.swift` | Facts about the IC-705 (address, modes, bands, scope size, timing) |
+| `RigProfile.swift` | Facts about each radio (address, modes, bands, filters, scope, MOD Input items, timing); chosen at login by model name |
 | `Band.swift` | Band list and per-band memory of frequency and mode |
 | `SMeter.swift` | Meter calibration (`MeterScale`) and S-meter labels |
 | `AudioBlock.swift` | Audio blocks passed between the GUI and the controller |
@@ -266,8 +266,17 @@ Paths are relative to `app/WaveDeck`.
 Replies the codec does not decode yet are ignored; set `logPackets` in
 `IcomNetworkLink.Settings` to see what the radio sends.
 
-**Another Icom radio:** add a `RigProfile` (CI-V address, modes, scope size) and pass it
-to `RadioStore(profile:)`.
+**Another Icom radio:** add a `RigProfile` (CI-V address, modes, bands, filter widths,
+preamps, scope size, the MOD Input menu items and the value that selects network audio)
+and list it in `RigProfile.all`. At login the profile is chosen from the radio's
+transceiver ID (CI-V `19 00`, which names the model whatever the owner has renamed it to),
+with the reported name or CI-V address as a first guess. The detected model is shown at
+the top right; a radio without a profile gets the IC-705 profile and an orange warning
+there. An **IC-9700** profile exists (from Icom's CI-V guide) but has not been tested with
+a radio yet. For it WaveDeck selects the main band (the one that transmits) and its scope at
+login, offers a "use main band" button if the sub band is chosen on the radio, warns about
+satellite mode, converts Po to watts with each band's maximum (100 / 75 / 10 W), and leaves
+an external preamp as it is.
 
 **Change the look:** colours in `WaterfallPalette`, layout in `ContentView`, default
 tuning step in `RigProfile.defaultTuningStep`.
