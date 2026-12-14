@@ -168,6 +168,9 @@ title = textbox(t, win_x + 1.0, win_y, win_w - 2.0, bar_h, "WaveDeck", size=9,
 pic = t.shapes.add_picture("ui.png", Inches(win_x), Inches(win_y + bar_h), Inches(win_w), Inches(pic_h))
 pic.name = "App screenshot"
 t._element.set("showMasterSp", "0")             # no slide number on the title slide
+band = t.shapes.add_shape(MSO_SHAPE.RECTANGLE, 0, 0, prs.slide_width, Inches(0.3))
+band.name = "Top band"; band.shadow.inherit = False
+band.fill.solid(); band.fill.fore_color.rgb = OCHRE; band.line.fill.background()
 pic.crop_right = 1 - crop_w
 pic.crop_bottom = 1 - crop_h
 set_notes(t, "This presentation describes WaveDeck, an application for the iPad and the Mac that provides Wi-Fi control "
@@ -832,6 +835,48 @@ set_notes(rw, "Since Icom has not published the RS-BA1 protocol, its structure i
     "WaveDeck differs from both in being a self-contained application for a tablet. A rigctld server of the kind that "
     "kappanhang offers, and profiles for the other radios that share the protocol, are natural extensions.")
 
+# ---- Installing on the iPad with Xcode (extra slide, moved after Installation from GitHub)
+ip = slides[28]
+prepare_content(ip, "Installation", "Installing on the iPad",
+                "The application is installed from Xcode on a Mac, with a few steps needed only once.")
+IPAD_STEPS = [
+    ("iPad", "Connect", ["iPad joined to the Mac by cable", "and unlocked", "Trust This Computer accepted"]),
+    ("iPad", "Developer Mode", ["Settings ▸ Privacy & Security", "▸ Developer Mode on", "the iPad then restarts"]),
+    ("Mac", "Signing", ["WaveDeck target ▸ Signing", "& Capabilities ▸ Team", "(free Apple account)"]),
+    ("Mac", "Run destination", ["the iPad by name, under iOS Devices", "not My Mac, Designed for iPad", "or a simulator"]),
+    ("Mac", "Build and run", ["Product ▸ Run (⌘R)", "first build takes some minutes", "iOS platform in Settings ▸ Components"]),
+    ("iPad", "Trust the developer", ["Settings ▸ General ▸ VPN &", "Device Management ▸ Trust", "(needs internet, not the radio AP)"]),
+]
+cw_, gap_ = (8.78 - 2 * 0.15) / 3, 0.15
+for i, (where, title, lines) in enumerate(IPAD_STEPS):
+    x = 0.61 + (i % 3) * (cw_ + gap_)
+    y = 1.38 + (i // 3) * 1.38
+    colour = OCHRE if where == "iPad" else RGBColor(0x1A, 0x34, 0x5E)
+    chip(ip, x, y, cw_, 0.36, f"{i + 1}  {title}  ({where})", colour, WHITE, size=11, name=f"Step {i + 1} title")
+    card(ip, x, y + 0.4, cw_, 0.82, f"Step {i + 1} card")
+    lines_box(ip, x + 0.08, y + 0.42, cw_ - 0.16, 0.78,
+              [(t, 9.5, False, GREY_TXT, None) for t in lines], f"Step {i + 1} text")
+    ip.shapes[-1].text_frame.vertical_anchor = MSO_ANCHOR.MIDDLE
+    for para in ip.shapes[-1].text_frame.paragraphs:
+        para.alignment = PP_ALIGN.CENTER
+textbox(ip, 0.61, 4.25, 8.78, 0.3,
+        "A free Apple account gives 7 days before reinstalling, a paid one a year. Later builds can be sent over Wi-Fi.",
+        size=10, color=RGBColor(0x59, 0x59, 0x59), name="Validity note")
+set_notes(ip, "The application is installed on an iPad from Xcode on a Mac. The steps shown in orange are carried out on the "
+    "iPad and those in navy in Xcode, and steps 1, 2 and 6 are needed only once. The iPad is joined to the Mac by cable, "
+    "unlocked, and the computer is trusted when the iPad asks. Developer Mode is then enabled on the iPad under Settings, "
+    "Privacy and Security, after which the iPad restarts. In Xcode a development team is chosen for the WaveDeck target "
+    "under Signing and Capabilities, and a free Apple account is enough. The iPad itself is chosen as the run destination "
+    "under iOS Devices, since My Mac, My Mac (Designed for iPad) or a simulator would run the application on the Mac "
+    "instead. If the iPad is not listed, the iOS platform may first have to be installed under Xcode, Settings, Components. "
+    "The first build for a device takes several minutes. When the application is first opened, iPadOS may report an "
+    "untrusted developer, and the Apple account is then trusted under Settings, General, VPN and Device Management. That "
+    "step needs internet access, so it cannot be done while the iPad is joined to the access point of the radio. Once "
+    "installed, the application runs without the Mac. With a free account it must be reinstalled from Xcode after seven "
+    "days, and with a paid membership of the Apple Developer Program after a year. Later builds can be sent over Wi-Fi once "
+    "Connect via network has been selected for the iPad under Window, Devices and Simulators. Section 6.3 of the manual "
+    "gives the same steps in full.")
+
 # ---- Abbreviations: each slide's notes end with the meaning of every abbreviation on the slide or in its notes.
 ABBR = {
     "AEDT": "Australian Eastern Daylight Time", "AF": "audio frequency", "AFSK": "audio frequency-shift keying",
@@ -925,6 +970,7 @@ def delete_slide(index):
 
 
 delete_slide(21)    # the Installation section divider
+move_slide(27, 23)  # installing on the iPad after installation from GitHub
 
 prs.save(OUT)
 print("saved", OUT)
