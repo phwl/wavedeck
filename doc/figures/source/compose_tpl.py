@@ -443,7 +443,7 @@ for i, (num, label) in enumerate(stats):
     textbox(sw, 1.85, y + 0.04, 1.48, 0.68, label, size=10.5, name=f"Stat {i + 1} label")
 cd = CategoryChartData()
 cd.categories = ["Graphical interface", "Transport", "Radio control", "CI-V codec", "Packet (TNC)"]
-cd.add_series("Lines of code", (3355, 1190, 801, 549, 577))
+cd.add_series("Lines of code", (3362, 1190, 801, 549, 577))
 gf = sw.shapes.add_chart(XL_CHART_TYPE.BAR_CLUSTERED, Inches(3.6), Inches(1.36), Inches(5.79), Inches(2.6), cd)
 gf.name = "Code per layer"
 ch = gf.chart
@@ -460,7 +460,7 @@ cat = ch.category_axis; cat.reverse_order = True; cat.tick_labels.font.size = Pt
 cat.format.line.color.rgb = RGBColor(0xBF, 0xBF, 0xBF); cat.has_major_gridlines = False
 val = ch.value_axis; val.visible = False; val.has_major_gridlines = False; val.maximum_scale = 3900
 # Frameworks and platforms
-chips = ["SwiftUI", "Network", "AVFoundation", "Security", "MapKit", "Foundation"]
+chips = ["SwiftUI", "Network", "AVFoundation", "Security", "MapKit", "CoreLocation"]
 textbox(sw, 3.6, 4.04, 1.1, 0.26, "Frameworks", size=10, bold=True, color=RGBColor(0x59, 0x59, 0x59), name="Frameworks label")
 x = 4.72
 for c in chips:
@@ -478,7 +478,7 @@ textbox(sw, 3.6, 4.36, 5.79, 0.26,
         size=10, color=RGBColor(0x59, 0x59, 0x59), name="Platforms")
 set_notes(sw, "WaveDeck is written entirely in Swift, with the user interface in SwiftUI, and it depends on no "
     "third-party packages. The RS-BA1 protocol is built on Apple's Network framework, audio on AVFoundation, and the "
-    "password is held in the system keychain through the Security framework, and the APRS map is drawn with MapKit. The source "
+    "password is held in the system keychain through the Security framework, the APRS map is drawn with MapKit, and the position for APRS beacons is taken from Core Location. The source "
     "amounts to about 8,400 lines in 64 files, of which about 6,500 are code and the remainder comments and blank lines, and "
     "it defines some 155 types. The chart gives the code in each of the four layers and in the packet layer, which stands "
     "beside them. The graphical interface is the largest, since it holds the views, "
