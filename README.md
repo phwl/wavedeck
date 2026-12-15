@@ -53,10 +53,23 @@ The full user and technical manual, with figures, protocol descriptions and refe
   **P.AMP** cycles OFF / P.AMP1 / P.AMP2 on HF and 6 m (on 2 m and 70 cm, where the radio
   has one preamp, it just switches it on or off), **ATT** switches the 20 dB attenuator, **AGC**
   cycles FAST / MID / SLOW, and **NB** / **NR** switch the noise blanker and noise
-  reduction; lit buttons are on.
+  reduction; **AN** / **MN** switch the auto and manual notch; lit buttons are on.
+- **Receiver DSP:** **DSP** opens Twin PBT (PBT1 and PBT2, shown as offsets from centre;
+  move together to shift the passband, apart to narrow it; **Centre** resets both), the manual
+  notch position and width (WIDE / MID / NAR), and the NR and NB levels. Double-tap a value
+  to centre it. The button reads **DSP\*** while the passband is shifted or narrowed.
 - **RIT and DATA:** beside the frequency, **RIT** switches receive offset tuning, with
   − / + (10 Hz, hold to repeat) and **CLR**; the offset is shown in kHz as on the radio.
   **DATA** (next to the mode) selects USB-D, LSB-D etc. for FT8 and other digital modes.
+- **VFO and split:** the **VFO** button in the tuning row opens **A** / **B**, **A=B**,
+  **A↔B**, **SPLIT** and **UP 1** / **UP 5** (other VFO 1 or 5 kHz up, split on), and shows the
+  other VFO's frequency. Its label reads `VFO A`, `SPLIT 14.205` or `MEM 12`. The radio can't
+  say which VFO is selected, so A or B lights only once chosen here.
+- **Memories and band stacking:** **MEM** (band bar) reads a group's 100 channels from the radio
+  (**Read**, a few seconds), lists them with frequency, mode and name, recalls one with a tap
+  (memory mode; **Back to VFO** returns), and **Store VFO** writes the VFO into a channel (asks
+  before replacing one). **BSR** shows the radio's three band stacking registers for the
+  current band; tap one to go there.
 - **Repeaters (FM and DV):** a button beside DATA shows the duplex, offset and tone
   (e.g. `DUP− 0.600  T 91.5`). Click it to choose SIMP / DUP− / DUP+, the offset
   (0.1 to 7.6 MHz presets), TONE or TSQL, and the CTCSS tone (the IC-705's 48 tones).
@@ -71,6 +84,18 @@ The full user and technical manual, with figures, protocol descriptions and refe
   transmitting. Safeguards: transmit stops after 3 minutes, when the app stops being
   the active app, when the connection drops, and before any disconnect; PTT off is
   sent twice in case one is lost. Check that your licence allows remote operation.
+  VOX and CW break-in key the radio by itself, outside these safeguards.
+- **CW keyer:** **CW** opens a text field sent by the radio's keyer (**Send** or Return;
+  **Stop** stops at once), the last six texts as buttons, keying speed (6–48 WPM), pitch
+  (300–900 Hz) and break-in (OFF / SEMI / FULL). Needs TX on, CW or CW-R, and break-in (or
+  PTT); long text goes in 30-character pieces, `^AR` sends a prosign.
+- **Transmit audio:** **AUDIO** opens COMP (with level 0–10), VOX (with gain) and MONI (with
+  level). **Vd** and **Id** beside the meters show supply voltage and current once a second
+  (Vd red below 6.5 V).
+- **Not yet tried on a radio:** the VFO / split, MEM / BSR, DSP, CW, AUDIO, Vd / Id and radio-GPS
+  features above were written from Icom's IC-705 CI-V Reference Guide and are covered by unit
+  tests only. Check a memory store, and the decoded GPS position against the radio's display,
+  before relying on them.
 - **Transmit audio quality:** the bar next to MIC shows the level being sent (green normal,
   yellow loud, red = the limiter is working, so turn MIC down). Audio is sent at a steady
   20 ms per packet from an 80 ms reserve, and peaks are limited smoothly at about -3 dBFS
@@ -88,8 +113,9 @@ The full user and technical manual, with figures, protocol descriptions and refe
   any): received audio is put back in sequence order (waiting up to 240 ms for a re-sent
   packet) and a packet that never comes is replaced by silence, so a loss shows up here rather than silently corrupting a packet.
 - **APRS beacon (transmit):** on the **Beacon** tab enter your call sign (e.g. `VK2APL-7`),
-  symbol, comment and path (default `WIDE1-1,WIDE2-1`). Position comes from the iPad's (or
-  Mac's) location, or a fixed position in decimal degrees. **Send beacon now** sends one;
+  symbol, comment and path (default `WIDE1-1,WIDE2-1`). **Position from** chooses the radio's
+  GPS (CI-V 23 00, read every 10 s; switch on GPS > GPS Set > GPS Select on the radio), the iPad's
+  (or Mac's) location, or a fixed position in decimal degrees. **Send beacon now** sends one;
   **Beacon every …** (30 s to 1 h; under 10 min is for testing) repeats, and is always off at launch. Packets go out
   only with **TX** on, after waiting for a clear channel (p-persistent CSMA, decoding must
   be on to hear other stations), with a 300 ms TX delay of flags. Sent frames show in the
@@ -210,14 +236,14 @@ Paths are relative to `app/WaveDeck`.
 | `CIVCodec.swift` | Encode commands, decode messages, match replies |
 | `RadioCommand.swift` | Everything the app can ask the radio |
 | `RadioMessage.swift` | Everything the app understands from the radio |
-| `RadioTypes.swift` | `OperatingMode`, `ScopeMode`, `ScopeWavePart` |
+| `RadioTypes.swift` | `OperatingMode`, levels, meters, functions, `ScopeWavePart`, VFO, CW text, GPS position, memory and band stack entries |
 | `CIVCode.swift` | Raw command codes; BCD helpers |
 | `CIVFrame.swift` | Frame type and reassembly |
 
 **Radio/**
 | File | Contents |
 |---|---|
-| `RadioController.swift` | Connect, tune, modes, levels, scope settings, transmit with safeguards |
+| `RadioController.swift` | Connect, tune, modes, levels, scope settings, VFOs and split, memories, band stacking, CW, GPS, transmit with safeguards |
 | `CommandQueue.swift` | One command at a time; waits for each reply |
 | `RigState.swift` | What we know about the radio |
 | `RigProfile.swift` | Facts about each radio (address, modes, bands, filters, scope, MOD Input items, timing); chosen at login by model name |
@@ -247,6 +273,7 @@ Paths are relative to `app/WaveDeck`.
 | `ContentView.swift` | Screen layout |
 | `FrequencyDisplay.swift` | Icom-style frequency readout: tap a digit for the step, drag to tune |
 | `ConnectionBar.swift`, `TuningPanel.swift`, `BandBar.swift`, `ReceiverPanel.swift`, `FilterWidthPicker.swift`, `TransmitPanel.swift`, `ScopeControlBar.swift`, `ScopePanel.swift` | Panels (`ScopePanel` handles tap-to-tune) |
+| `RepeaterControl.swift`, `VFOControl.swift`, `ReceiverDSPControl.swift`, `MemoryControl.swift`, `CWControl.swift` | Popovers: repeater, VFO and split, Twin PBT / notch / NR / NB, MEM and BSR, CW keyer and transmit audio |
 | `KeyMap.swift`, `KeyMapView.swift` | Keyboard commands, saved key assignments, and the settings sheet |
 | `MicrophoneCapture.swift` | Microphone to 8 kHz mono while transmitting |
 | `AudioPlayer.swift` | Plays received audio with a short jitter buffer |
@@ -330,7 +357,7 @@ radio's own Access Point mode and join it directly from the iPad or Mac. On your
 router, a 20 MHz channel width and channel 1, 6 or 11 help, and rebooting the radio
 sometimes clears a connection that will not come up (tips from kappanhang). A steady
 count of retransmission requests is normal; audio gaps mean packets were actually lost.
-The radio's GPS data stream is not carried over the network.
+The radio's GPS NMEA stream is not carried over the network; WaveDeck reads the position with CI-V 23 00 instead.
 
 ## Build and run
 

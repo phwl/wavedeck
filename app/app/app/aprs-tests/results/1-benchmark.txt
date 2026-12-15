@@ -1,0 +1,15 @@
+1. Frames decoded. WaveDeck: the app's receiver, with repair of up to 2 tones; no repair: -r 0 0;
+   before: the receiver before 15 December 2026 (2 s duplicate rule, no repair); repair 3: up to 3 tones
+File      WaveDeck  no repair  before  repair 3  Dire Wolf     DW A+ DW A+ -F 1
+t1-cd         1024       1011     991      1027       1005      1015       1031
+t1-16k        1024       1014     994      1026       1002      1015       1032
+t1-8k         1026       1011     991      1028        978      1008       1024
+t2-cd         1021       1006     986      1024        983      1002       1017
+t2-16k        1019       1005     985      1023        980       996       1014
+t2-8k         1015       1005     985      1017        923       986       1004
+t3-cd          100        100     100       100        100       100        100
+t3-16k         100        100     100       100        100       100        100
+t3-8k          100        100     100       100        100       100        100
+t4-cd          110        105     105       110        102       107        111
+t4-16k         110        105     105       110         99       108        111
+t4-8k          110        103     103       110         98       105        110

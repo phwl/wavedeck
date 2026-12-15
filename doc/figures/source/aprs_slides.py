@@ -7,7 +7,8 @@ Updates the notes of "APRS Decoder" (the duplicate rule), removes "APRS Decoder 
 (aprs-tests/results/6-rf-sweep.csv),
 rebuilds "APRS Decoder Benchmark" with the results of 15 December 2026 for Tracks 1 to 4
 (aprs-tests/README.md), lists aprs-tests on "Repository Organisation", and updates the sizes on
-"Implementation in Swift" for the repair of frames, and replaces the screenshot on "APRS Received
+"Implementation in Swift" for the radio controls of December 2026, marks them on "The Main Window" and
+"CI-V Command Groups" and notes VOX and break-in on "Transmit Safeguards", and replaces the screenshot on "APRS Received
 and Sent" with doc/figures/fig16-packet-window.png, and the main window on the title slide and
 "The Main Window" with figures/source/main-window.png. Running it again gives the same deck.
 """
@@ -137,6 +138,28 @@ ABBR = {
     "TNC": "terminal node controller", "UI": "unnumbered information",
 }
 
+
+
+def set_body(slide, text, add_abbreviations=()):
+    """Replaces the first paragraph of the notes and keeps the slide's own list of abbreviations,
+    adding any of `add_abbreviations` ("VOX (voice-operated transmit switch)") that it lacks."""
+    paras = slide.notes_slide.notes_text_frame.paragraphs
+    first = paras[0]
+    first.runs[0].text = text
+    for r in first.runs[1:]:
+        r._r.getparent().remove(r._r)
+    last = paras[-1]
+    if len(paras) < 2 or not last.text.startswith("The abbreviation"):
+        return
+    items = re.findall(r"[^,]+? \([^)]*\)", re.sub(r"^The abbreviations? used (?:is|are) ", "", last.text.rstrip(".")))
+    items = [i.strip().removeprefix("and ").strip() for i in items]
+    for extra in add_abbreviations:
+        if not any(i.startswith(extra.split(" (")[0] + " (") for i in items):
+            items.append(extra)
+    joined = items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
+    last.runs[0].text = ("The abbreviation used is " if len(items) == 1 else "The abbreviations used are ") + joined + "."
+    for r in last.runs[1:]:
+        r._r.getparent().remove(r._r)
 
 def set_notes(slide, text):
     """Notes, followed (as on every slide of the deck) by the meaning of each abbreviation used."""
@@ -342,21 +365,54 @@ if "aprs-tests" not in notes:
               "Wolf, among them a copy of the receiver in C, together with their results.")
     set_notes(repo, notes)
 
-# ---- Implementation in Swift: sizes after repair was added (packet layer 769 lines of code; still 80 tests)
+# ---- Implementation in Swift: sizes after the radio controls of December 2026 were added
+# (8,400 lines of code in 72 files, 89 tests; lines of code by layer, comments and blank lines left out)
 _, im = find("Implementation in Swift")
 for sh in im.shapes:
-    if sh.name == "Stat 1 value": set_text(sh, "7,300")
+    if sh.name == "Stat 1 value": set_text(sh, "8,400")
+    if sh.name == "Stat 2 value": set_text(sh, "72")
+    if sh.name == "Stat 3 value": set_text(sh, "89")
     if sh.name == "Code per layer":
         old = sh.chart.plots[0]
         labels = [str(c) for c in old.categories]
-        vals = list(old.series[0].values); vals[labels.index("Packet (TNC)")] = 769
+        sizes = {"Graphical interface": 4273, "Transport": 1285, "Radio control": 1147, "CI-V codec": 863,
+                 "Packet (TNC)": 773}
+        vals = [sizes.get(label, v) for label, v in zip(labels, old.series[0].values)]
         cd = CategoryChartData(); cd.categories = labels
         cd.add_series(old.series[0].name, vals); sh.chart.replace_data(cd)
 para = im.notes_slide.notes_text_frame.paragraphs[0]
 notes = para.text
-for a, b in (("about 9,350 lines", "about 9,500 lines"), ("about 7,200 are code", "about 7,300 are code")):
+for a, b in (("about 9,350 lines", "about 10,900 lines"), ("about 9,500 lines", "about 10,900 lines"),
+             ("in 68 files", "in 72 files"),
+             ("about 7,200 are code", "about 8,400 are code"), ("about 7,300 are code", "about 8,400 are code"),
+             ("some 165 types", "some 185 types"),
+             ("while the codec layer is the smallest because it consists only of pure functions",
+              "while the codec layer, though larger than the packet layer, consists only of pure functions"),
+             ("Eighty unit tests cover the codec,", "Eighty-nine unit tests cover the codec,")):
     notes = notes.replace(a, b)
 set_notes(im, notes)
+
+# ---- Radio controls added in December 2026: VFO and split, memories and band stacking, receiver DSP,
+# CW keyer, transmit audio, supply meters and the radio's GPS for beacons.
+_, cg = find("CI-V Command Groups")
+for sh in cg.shapes:
+    if sh.name in ("Group 2 codes", "Group 3 codes", "Group 4 codes"):
+        sh.fill.solid(); sh.fill.fore_color.rgb = OCHRE
+para = cg.notes_slide.notes_text_frame.paragraphs[0]
+notes = para.text
+notes = notes.replace("Further commands for D-STAR and GPS data are documented in the reference guide but are omitted "
+                      "here.",
+                      "Of the GPS commands, 23 00 is used to read the position of the radio for APRS beacons. Further "
+                      "commands for D-STAR and GPS are documented in the reference guide but are omitted here.")
+set_body(cg, notes)
+
+_, ts = find("Transmit Safeguards")
+para = ts.notes_slide.notes_text_frame.paragraphs[0]
+notes = para.text
+if "VOX or break-in" not in notes:
+    notes += (" The safeguards cover transmission keyed by the application. With VOX or break-in switched on, the "
+              "radio keys itself, and those transmissions are not limited by the application.")
+set_body(ts, notes, ("VOX (voice-operated transmit switch)",))
 
 # ---- APRS Received and Sent: the screenshot of 15 December 2026 (doc/figures/fig16-packet-window.png)
 FIG16 = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "fig16-packet-window.png")
@@ -445,6 +501,22 @@ notes = notes.replace(old, "In the example, the repeater on 146.825 MHz is recei
     "line. In a narrower window the mode buttons are replaced by a menu and the transmit meters move to a row of their "
     "own, as here.")
 set_notes(mw, notes)
+
+# The Main Window: the buttons added in December 2026, after the screenshot was taken.
+_, mw = find("The Main Window")
+for sh in mw.shapes:
+    new_key = {"Key 4": "VFO, repeater and DATA", "Key 6": "Bands, BSR, MEM, volume",
+               "Key 8": "Filters, receiver functions, DSP", "Key 10": "Transmit, CW, AUDIO, meters"}.get(sh.name)
+    if new_key: set_text(sh, new_key)
+para = mw.notes_slide.notes_text_frame.paragraphs[0]
+notes = para.text
+ADDED = (" The screenshot was taken before the buttons for the VFOs and split, the memories (MEM), the band "
+         "stacking registers (BSR), the receiver DSP, the CW keyer and the transmit audio settings were added to "
+         "regions 4, 6, 8 and 10, together with the supply voltage and current beside the transmit meters.")
+if "band stacking registers (BSR)" not in notes:
+    notes += ADDED
+set_body(mw, notes, ("VFO (variable frequency oscillator)", "MEM (memory channels)", "BSR (band stacking register)",
+                     "DSP (digital signal processing)", "CW (continuous wave)"))
 
 # Shapes added with python-pptx carry a theme style that adds a shadow; the template uses none.
 for sl in prs.slides:

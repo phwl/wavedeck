@@ -25,12 +25,14 @@ The abbreviations used in this manual are listed below. Each is also expanded wh
 | AI | Artificial intelligence |
 | ALC | Automatic level control of the transmitter |
 | AM | Amplitude modulation |
+| AN | Automatic notch filter |
 | APRS | Automatic Packet Reporting System |
 | APRS-IS | APRS Internet Service |
 | ASCII | American Standard Code for Information Interchange |
 | ATT | Attenuator |
 | AX.25 | Amateur X.25, the link-layer protocol of packet radio |
 | BCD | Binary coded decimal |
+| BSR | Band stacking register |
 | CI-V | Icom Communications Interface V |
 | CLR | Clear |
 | COMP | Speech compressor |
@@ -41,6 +43,7 @@ The abbreviations used in this manual are listed below. Each is also expanded wh
 | CW-R | CW received on the opposite sideband |
 | D-STAR | Digital Smart Technologies for Amateur Radio |
 | DD | Digital data, the high-speed data mode of D-STAR |
+| DSP | Digital signal processing |
 | DTCS | Digital tone coded squelch |
 | DUP | Duplex (repeater offset) |
 | DV | Digital voice (D-STAR) |
@@ -55,14 +58,18 @@ The abbreviations used in this manual are listed below. Each is also expanded wh
 | HF | High frequency, 3 to 30 MHz |
 | IARU | International Amateur Radio Union |
 | ID | Identifier |
+| Id | Drain current of the transmitter, read as the supply current |
 | IP | Internet Protocol |
 | KISS | Keep it simple, stupid, the host protocol of TNCs |
 | LAN | Local area network |
 | LSB | Lower sideband |
 | MAC | Media access control (hardware address) |
 | MB | Megabyte |
+| MEM | Memory channels |
 | MIC | Microphone |
 | MIT | Massachusetts Institute of Technology, named in the MIT License |
+| MN | Manual notch filter |
+| MONI | Monitor of the transmitted signal |
 | MOD | Modulation input |
 | NB | Noise blanker |
 | NMEA | National Marine Electronics Association |
@@ -89,6 +96,7 @@ The abbreviations used in this manual are listed below. Each is also expanded wh
 | UHF | Ultra high frequency, 300 MHz to 3 GHz |
 | USB | Upper sideband, or Universal Serial Bus when a cable connection is meant |
 | USB-D | USB in the data mode, and likewise LSB-D and FM-D |
+| Vd | Supply voltage |
 | VFO | Variable frequency oscillator |
 | VHF | Very high frequency, 30 to 300 MHz |
 | VOX | Voice-operated transmit switch |
@@ -96,6 +104,7 @@ The abbreviations used in this manual are listed below. Each is also expanded wh
 | WAV | Waveform Audio File Format |
 | WFM | Wideband FM |
 | WLAN | Wireless local area network |
+| WPM | Words per minute, the speed of Morse code |
 
 ---
 
@@ -196,32 +205,62 @@ The commands used by WaveDeck are listed in Table 1. The command codes are taken
 | 03 | none | Read operating frequency |
 | 0C | none | Read repeater offset (three BCD bytes) |
 | 0D | none | Set repeater offset (three BCD bytes) |
-| 0F | none | Duplex (10 simplex, 11 DUP minus, 12 DUP plus) |
+| 0F | none | Split (00 off, 01 on) and duplex (10 simplex, 11 DUP minus, 12 DUP plus) |
 | 04 | none | Read operating mode and filter |
 | 05 | none | Set operating frequency (5 BCD bytes) |
 | 06 | none | Set operating mode and filter |
+| 07 | none | VFO mode, leaving memory mode |
+| 07 | 00, 01 | Select VFO A or VFO B |
+| 07 | A0 | Copy the selected VFO to the other (A=B) |
+| 07 | B0 | Exchange the two VFOs |
+| 08 | none | Select a memory channel (two BCD bytes), entering memory mode |
+| 08 | A0 | Select a memory group (two BCD bytes) |
+| 09 | none | Write the VFO to the selected memory channel |
 | 11 | none | Attenuator (00 off, 20 for 20 dB) |
 | 14 | 01 | AF gain (0 to 255) |
 | 14 | 02 | RF gain (0 to 255) |
 | 14 | 03 | Squelch level (0 to 255) |
+| 14 | 06 | Noise reduction level |
+| 14 | 07, 08 | Twin PBT inner and outer (128 at the centre) |
+| 14 | 09 | CW pitch (0 for 300 Hz, 128 for 600 Hz, 255 for 900 Hz) |
 | 14 | 0A | RF output power (0 to 255) |
+| 14 | 0C | CW keying speed (0 for 6 WPM to 255 for 48 WPM) |
+| 14 | 0D | Manual notch position (128 at the centre) |
+| 14 | 0E | Speech compressor level (0 to 255 for COMP 0 to 10) |
+| 14 | 12 | Noise blanker level |
+| 14 | 15 | Monitor level |
+| 14 | 16 | VOX gain |
 | 15 | 02 | S-meter reading |
 | 15 | 11 | Output power meter |
 | 15 | 12 | SWR meter |
 | 15 | 13 | ALC meter |
+| 15 | 15 | Supply voltage, Vd (75 for 5 V, 241 for 16 V) |
+| 15 | 16 | Supply current, Id (121 for 2 A, 241 for 4 A) |
 | 16 | 02 | Preamplifier (00 off, 01 P.AMP1, 02 P.AMP2) |
 | 16 | 12 | AGC time constant (01 fast, 02 mid, 03 slow) |
 | 16 | 22 | Noise blanker (00 off, 01 on) |
 | 16 | 40 | Noise reduction (00 off, 01 on) |
+| 16 | 41 | Automatic notch (00 off, 01 on) |
 | 16 | 42 | Repeater tone (00 off, 01 on) |
 | 16 | 43 | Tone squelch (00 off, 01 on) |
+| 16 | 44 | Speech compressor (00 off, 01 on) |
+| 16 | 45 | Monitor (00 off, 01 on) |
+| 16 | 46 | VOX (00 off, 01 on) |
+| 16 | 47 | CW break-in (00 off, 01 semi, 02 full) |
+| 16 | 48 | Manual notch (00 off, 01 on) |
+| 16 | 57 | Manual notch width (00 wide, 01 mid, 02 narrow) |
+| 17 | none | Send CW text (up to 30 characters; FF stops sending) |
 | 1B | 00 | CTCSS tone frequency (tenths of a hertz in BCD) |
+| 1A | 00 | Contents of a memory channel |
+| 1A | 01 | Contents of a band stacking register |
 | 1A | 06 | DATA mode with filter (00 off, 01 on) |
 | 1A | 05 01 18 | Transmit audio source in voice modes (DATA OFF MOD) |
 | 1A | 05 01 19 | Transmit audio source in data modes (DATA MOD) |
 | 1C | 00 | Transmit state (00 receive, 01 transmit) |
 | 21 | 00 | RIT offset (two BCD bytes and a sign byte) |
 | 21 | 01 | RIT on or off |
+| 23 | 00 | Position from the GPS receiver of the radio |
+| 25 | 01 | Frequency of the unselected VFO (the transmit frequency in split) |
 | 27 | 00 | Scope waveform data |
 | 27 | 10 | Scope on or off |
 | 27 | 11 | Scope data output over CI-V on or off |
@@ -248,16 +287,16 @@ The scope span is set in centre mode as a half-span in hertz, encoded as one byt
 
 ### 3.5 Overview of the command set
 
-The commands used by the application form only part of the command set of the IC-705, which is summarised in Table 2. The groups are distinguished by the first byte of the command, and within most groups a second byte selects a particular item. Together the CI-V reference guide [1] and the IC-705 definition file of wfview [3] describe about 140 commands. The simplest read or set a single value, such as the frequency through 03 and 05. The larger groups behave as tables, so that 14 holds nineteen continuously variable levels, 15 holds ten meters, 16 holds nineteen switched functions, and 27 holds sixteen scope settings together with the waveform data. The group 1A is the most varied. It gives access to memory contents, band stacking registers and filter widths, and its subcommand 05 reaches almost every item of the set mode menu by number, which is the means by which the modulation (MOD) input is set to wireless local area network (WLAN). Commands 00 and 01 are sent by the radio without a request whenever the frequency or mode changes, and FB and FA confirm or refuse a setting. Commands for D-STAR, the digital voice system of the Japan Amateur Radio League, and for Global Positioning System (GPS) data are not included in the table.
+The commands used by the application form only part of the command set of the IC-705, which is summarised in Table 2. The groups are distinguished by the first byte of the command, and within most groups a second byte selects a particular item. Together the CI-V reference guide [1] and the IC-705 definition file of wfview [3] describe about 140 commands. The simplest read or set a single value, such as the frequency through 03 and 05. The larger groups behave as tables, so that 14 holds nineteen continuously variable levels, 15 holds ten meters, 16 holds nineteen switched functions, and 27 holds sixteen scope settings together with the waveform data. The group 1A is the most varied. It gives access to memory contents, band stacking registers and filter widths, and its subcommand 05 reaches almost every item of the set mode menu by number, which is the means by which the modulation (MOD) input is set to wireless local area network (WLAN). Commands 00 and 01 are sent by the radio without a request whenever the frequency or mode changes, and FB and FA confirm or refuse a setting. Commands for D-STAR, the digital voice system of the Japan Amateur Radio League, are not included in the table. Of the Global Positioning System (GPS) commands of group 23, only the reading of the position of the radio is used.
 
 *Table 2. Groups of CI-V commands of the IC-705, with those used by WaveDeck marked.*
 
 | Command bytes | Group | Contents | Used |
 |---|---|---|---|
 | 00 01 03 04 05 06 | Frequency and mode | Reading, setting and reporting of the operating frequency and mode | Yes |
-| 25 26 | Other VFO | Frequency and mode of either VFO without switching | No |
-| 07 08 | VFO and memory selection | VFO A or B, equalisation and exchange of the VFOs, memory mode and group | No |
-| 09 0A 0B | Memory channels | Writing, transfer to the VFO and clearing, with contents read through 1A 00 | No |
+| 25 26 | Other VFO | Frequency and mode of either VFO without switching | Yes |
+| 07 08 | VFO and memory selection | VFO A or B, equalisation and exchange of the VFOs, memory mode and group | Yes |
+| 09 0A 0B | Memory channels | Writing, transfer to the VFO and clearing, with contents read through 1A 00 | Yes |
 | 0D 0F | Duplex and split | Repeater offset, simplex, DUP minus, DUP plus and split | Yes |
 | 0E 10 | Scan and tuning step | Starting and stopping of scans and the dial step | No |
 | 11 21 | Attenuator and RIT | The 20 dB attenuator, the RIT offset and the RIT switch | Yes |
@@ -267,6 +306,7 @@ The commands used by the application form only part of the command set of the IC
 | 1A | Settings | Band stacking registers, filter width, set mode items through 1A 05 and DATA mode through 1A 06 | Yes |
 | 1B | Tones and codes | Tone and TSQL frequencies and the DTCS and CSQL codes | Yes |
 | 1C 17 28 | Transmission | PTT, antenna tuner, transmit frequency, and CW and voice messages | Yes |
+| 23 | GPS | Position, course, speed and time from the GPS receiver, and the GPS settings | Yes |
 | 27 | Scope | Waveform data, mode, span, edges, reference level and speed, sixteen settings in all | Yes |
 | 19 18 13 | Radio | Transceiver identification, read at login, power switching and speech announcement | Yes |
 | FB FA | Replies | Acceptance or refusal of a setting | Yes |
@@ -417,7 +457,7 @@ Two rules govern the interaction between interface controls and the radio, and b
 
 ### 5.5 Implementation
 
-The application is written entirely in Swift, with the interface in SwiftUI, and it depends on no third-party packages. The network protocol is built on the Network framework of Apple, audio on AVFoundation, the keychain is reached through the Security framework, the map of APRS stations is drawn with MapKit, and the position for APRS beacons is taken from Core Location. The source comprises about 9,500 lines in 68 files, of which about 7,300 are code and the remainder comments and blank lines, and it defines some 165 types. The graphical layer is the largest at about 3,650 lines of code, followed by the transport layer at about 1,300, the radio control layer at about 1,000, the packet layer at about 770 and the codec layer at about 600. The graphical layer is the largest because it holds the views, the keyboard map and the handling of audio, whereas the codec layer consists only of pure functions that translate between commands and bytes. A single multiplatform target builds the application for iPadOS 17 and macOS 14 or later, and the same files can be compiled in Swift Playgrounds. Eighty unit tests accompany the source, as described in Section 8.
+The application is written entirely in Swift, with the interface in SwiftUI, and it depends on no third-party packages. The network protocol is built on the Network framework of Apple, audio on AVFoundation, the keychain is reached through the Security framework, the map of APRS stations is drawn with MapKit, and the position for APRS beacons is taken from the GPS of the radio or from Core Location. The source comprises about 10,900 lines in 72 files, of which about 8,400 are code and the remainder comments and blank lines, and it defines some 185 types. The graphical layer is the largest at about 4,300 lines of code, followed by the transport layer at about 1,300, the radio control layer at about 1,150, the codec layer at about 850 and the packet layer at about 770. The graphical layer is the largest because it holds the views, the keyboard map and the handling of audio, whereas the codec layer consists only of pure functions that translate between commands and bytes. A single multiplatform target builds the application for iPadOS 17 and macOS 14 or later, and the same files can be compiled in Swift Playgrounds. Eighty-nine unit tests accompany the source, as described in Section 8.
 
 ### 5.6 The software TNC
 
@@ -556,7 +596,7 @@ WaveDeck is distributed under the MIT License, the same licence as kappanhang [4
 | app/WaveDeck/Packet | Software TNC and APRS encoding and decoding |
 | app/WaveDeck.xcodeproj | Xcode project with a single multiplatform target |
 | app/Info.plist | Texts of the permission requests |
-| app/WaveDeckTests | Unit tests, 80 in all, with a recording of ten APRS packets |
+| app/WaveDeckTests | Unit tests, 89 in all, with a recording of ten APRS packets |
 | README.md | Overview, quick start and acknowledgements |
 | doc/MANUAL.md | This manual |
 | doc/WaveDeck-overview.pptx | Overview presentation |
@@ -604,7 +644,7 @@ Access to devices on the local network is subject to the local network privacy s
 
 ## 7. Operation
 
-The main window of the application is shown in Figure 14 as it appears on the Mac during reception of a two-metre repeater. In a narrower window, as in the figure, the row of mode buttons is replaced by a menu and the transmit meters are moved to a row of their own. The radio settings occupy the upper part of the window, and the spectrum and waterfall occupy the lower part. The numbered regions are listed in Table 9, together with the subsection in which each is described.
+The main window of the application is shown in Figure 14 as it appears on the Mac during reception of a two-metre repeater. In a narrower window, as in the figure, the row of mode buttons is replaced by a menu and the transmit meters are moved to a row of their own. The radio settings occupy the upper part of the window, and the spectrum and waterfall occupy the lower part. The numbered regions are listed in Table 9, together with the subsection in which each is described. The figure was taken before the buttons for the VFOs, the memories, the band stacking registers, the DSP settings, the CW keyer and the transmit audio settings were added. Those buttons are listed in the table with the regions in which they appear.
 
 ![Figure 14](figures/fig14-interface.png)
 
@@ -617,13 +657,13 @@ The main window of the application is shown in Figure 14 as it appears on the Ma
 | 1 | Connection bar with the connection button, labelled Connected or Disconnected, whose arrow opens the connection details, followed by the buttons for the keyboard map and the Packet window | 7.1, 7.8 and 7.9 |
 | 2 | Frequency display, with the marker that shows the tuning step | 7.2 |
 | 3 | RIT offset and its controls | 7.4 |
-| 4 | Repeater shift, here DUP− with an offset of 0.600 MHz, and the DATA switch | 7.4 |
+| 4 | VFO and split button, repeater shift, here DUP− with an offset of 0.600 MHz, and the DATA switch | 7.2 and 7.4 |
 | 5 | Mode buttons, or a menu in a narrower window | 7.2 |
-| 6 | Band buttons and volume | 7.3 and 7.6 |
+| 6 | Band buttons, the BSR and MEM buttons, and volume | 7.3 and 7.6 |
 | 7 | S-meter | 7.4 |
-| 8 | Filter selector and the receiver functions P.AMP, ATT, AGC, NB and NR | 7.4 |
+| 8 | Filter selector, the receiver functions P.AMP, ATT, AGC, NB, NR, AN and MN, and the DSP button | 7.4 |
 | 9 | AF, RF and SQL levels | 7.4 |
-| 10 | Transmit controls and meters | 7.7 |
+| 10 | Transmit controls, the CW and AUDIO buttons, the transmit meters and the supply meters | 7.7 |
 | 11 | Scope mode, span, reference level and sweep speed | 7.5 |
 | 12 | Pause control and waterfall display settings | 7.5 |
 | 13 | Spectrum, waterfall and the line that marks the tuned frequency | 7.5 |
@@ -640,15 +680,23 @@ The operating frequency is shown in megahertz with a single decimal point and a 
 
 The frequency can also be set by tapping the spectrum or waterfall. The tapped position is converted to a frequency from the band edges of the current sweep and is rounded to the tuning step, or to 1 kHz if the step is coarser. A red line marks the frequency to which the radio is tuned.
 
+The VFO button in the same row opens a panel for the two VFOs of the radio. Its label is VFO A or VFO B once a VFO has been chosen in the panel, SPLIT followed by the transmit frequency while split is on, and MEM followed by the channel number in memory mode. The A and B buttons select a VFO. A=B copies the selected VFO to the other, and A↔B exchanges the two VFOs. The frequency of the other VFO is shown in the panel. In split operation the radio receives on the VFO shown in the frequency display and transmits on the other. SPLIT switches split on and off. UP 1 and UP 5 set the other VFO to 1 kHz or 5 kHz above the receive frequency and switch split on, which is the usual arrangement when answering a station that listens above its own frequency. The radio provides no command that reports which VFO is selected, so neither A nor B is lit until one has been chosen in the panel. Split and the frequency of the other VFO are read every two seconds.
+
 ### 7.3 Bands
 
 A row of buttons gives access to the amateur bands covered by the IC-705. When a band is selected, the frequency and mode last used on that band are restored, or a default frequency and mode are used if the band has not previously been visited. The band memory is preserved between launches of the application.
+
+The BSR button opens the three band stacking registers of the current band. They hold the frequency, mode, filter and DATA setting of the radio's three most recent visits to the band, register 1 being the most recent, and a register is recalled by tapping it. The radio updates its registers when its own band keys are used, and the band buttons of the application keep their own memory as described above, so the two may differ.
+
+The MEM button opens the memory channels of the radio. The channels of a group are read from the radio with Read, which sends one command for each of the hundred channels and takes a few seconds, and the channels that are not empty are listed with their frequency, mode and name. A channel is recalled by tapping it, which puts the radio into memory mode. Back to VFO returns to the VFO. The frequency and mode of the VFO are written into a channel with Store VFO. A channel known to hold a frequency, or not yet read, is replaced only after confirmation. Storing is refused in memory mode, since the radio writes the contents of the VFO rather than the frequency on the display. To store, the application selects the channel, which puts the radio into memory mode, returns to the VFO and then sends the write command. That sequence follows the CI-V reference guide [1] but has not yet been tried on a radio, and a store should be checked on the radio before the channel is relied on.
 
 ### 7.4 Receiver controls
 
 The S-meter is updated four times a second. The bar is drawn green up to S9 and red above, and the reading is given in S-units or in decibels above S9 as described in Section 2.3. The AF, RF and SQL sliders set the audio gain, the RF gain and the squelch level of the radio, and the filter selector chooses among the three filters FIL1, FIL2 and FIL3 for the current mode. Each filter is drawn as the outline of its passband, scaled by its width relative to the widest filter of the mode, so that FIL1 appears widest and FIL3 narrowest. The name of the filter is written across the middle of its outline, and its width is shown when the pointer rests on it. The widths are taken from the manual of the radio [2]. In FM they are 15, 10 and 7 kHz, and selecting FIL2 or FIL3 also narrows the deviation of the transmitter. The widths of the SSB, CW, RTTY and AM filters are the defaults of the radio, which can be altered on the radio itself. Changes made with the knobs of the radio are reflected in the sliders at the next poll.
 
 A row of small buttons beside the filter selector gives access to the remaining receiver functions, and each button is lit while its function is active. On the HF bands and 50 MHz the P.AMP button steps through the settings OFF, P.AMP1 and P.AMP2. P.AMP1 is a preamplifier of wide dynamic range, most effective on the lower HF bands, and P.AMP2 is a preamplifier of higher gain, most effective on the higher bands [2]. On 144 and 430 MHz the radio has a single preamplifier, and the button then switches it on and off and is labelled P.AMP. Its noise floor at 144 MHz has been measured as 11 dB lower with the preamplifier on [21], so that it is normally left on for weak signals such as APRS. The ATT button switches the 20 dB attenuator. The AGC button steps through the fast, mid and slow time constants, and its label shows the initial letter of the current setting. The NB and NR buttons switch the noise blanker and the noise reduction. These functions are read every two seconds, so changes made at the front panel of the radio are reflected within a few seconds.
+
+The AN button switches the automatic notch, which removes steady tones such as carriers in SSB and AM, and the MN button switches the manual notch. The DSP button opens a panel with the remaining settings of the digital signal processor. The two Twin PBT controls, PBT1 and PBT2, move the edges of the passband of the intermediate-frequency filter. Moved together they shift the passband, and moved apart they narrow it. Each is shown as an offset from its centre position, and Centre returns both to the centre, where the filter has its full width and no shift. The button is labelled DSP* while the passband is shifted or narrowed. The panel also holds the position and width of the manual notch, with the widths WIDE, MID and NAR, and the levels of the noise reduction and the noise blanker. A value can be returned to the centre by tapping it twice. The settings are read when the panel is opened and every five seconds.
 
 Receive incremental tuning is controlled from the row that holds the frequency display. The RIT button switches the offset into use, the minus and plus buttons change it in steps of 10 Hz, and the CLR button returns it to zero. The offset is shown in kilohertz with three decimal places, in the manner of the display of the radio, and is limited to 9.999 kHz either side of the operating frequency. Beside the mode selector, the DATA button selects the data variant of the current mode, such as USB-D, in which the transmit audio is taken from the source named by DATA MOD. That variant is required by most digital mode software.
 
@@ -682,7 +730,13 @@ The microphone gain set by the MIC slider is applied before a limiter, and a cha
 
 The quality of the transmitted audio also depends on settings of the radio. Audio received over the network is scaled by the WLAN MOD Level, found under SET, Connectors, MOD Input, and it is then processed by the speech compressor if COMP is enabled [2]. The MIC slider and the WLAN MOD Level should be adjusted together so that the ALC meter of the radio moves only slightly on voice peaks, since a transmitter driven well into ALC produces distorted and wide signals. A microphone or headset close to the mouth gives much better results than the built-in microphone of an iPad or Mac, which is distant from the speaker and receives the reverberation of the room. The result is best checked by transmitting into a dummy load while listening with the monitor function of the radio, or by recording the transmitted signal on a separate receiver.
 
-Several safeguards are applied, because a remote transmitter that remains keyed through a software or network fault could cause interference and could damage equipment. The transmitter is released automatically after 180 s. It is released whenever the application ceases to be the active application, since the release of a key cannot be detected reliably once focus has been lost. It is released when the connection fails and before any deliberate disconnection. The command that releases the transmitter is sent twice, so that the loss of a single packet does not leave the transmitter keyed. It remains the responsibility of the operator to confirm that remote operation is permitted under the terms of the relevant licence, and initial testing into a dummy load at low power is recommended. The transmit states and the conditions that end transmission are illustrated in Figure 16.
+The CW button opens the CW keyer. Text entered there is sent by the keyer of the radio with Send, or with Return, and Stop ends sending at once, discarding any text not yet passed to the radio. The radio accepts up to 30 characters in one command, so longer text is sent in several commands. The characters accepted are the letters, the digits, the space and ' ( ) + " , - / : = ? @, and others are omitted. A caret joins the two following letters into a prosign without the space between characters, as in ^AR. The six most recent texts are offered as buttons and are sent again with one tap. CW text is sent only while TX is switched on in the main window and in the CW or CW-R mode, and the radio keys the transmitter only while break-in is on or PTT is held. The panel also sets the keying speed, from 6 to 48 WPM, the pitch, from 300 to 900 Hz, and break-in, which is OFF, SEMI or FULL.
+
+The AUDIO button opens the transmit audio settings of the radio. They are the speech compressor (COMP), with its level from 0 to 10, voice-operated transmission (VOX), with its gain, and the monitor (MONI), with its level, through which the transmitted signal can be heard. The button is lit while any of them is on.
+
+The supply voltage (Vd) and the current drawn (Id) are shown beside the transmit meters once a second, during reception as well as transmission, since the voltage of a battery falls under load. A voltage below 6.5 V is shown in red.
+
+Several safeguards are applied, because a remote transmitter that remains keyed through a software or network fault could cause interference and could damage equipment. The transmitter is released automatically after 180 s. It is released whenever the application ceases to be the active application, since the release of a key cannot be detected reliably once focus has been lost. It is released when the connection fails and before any deliberate disconnection. The command that releases the transmitter is sent twice, so that the loss of a single packet does not leave the transmitter keyed. The safeguards apply to transmission keyed by the application. With VOX or break-in on, the radio keys itself, and those transmissions are not limited by the application. It remains the responsibility of the operator to confirm that remote operation is permitted under the terms of the relevant licence, and initial testing into a dummy load at low power is recommended. The transmit states and the conditions that end transmission are illustrated in Figure 16.
 
 ![Figure 16](figures/fig11-transmit.png)
 
@@ -742,7 +796,7 @@ For APRS in Australia the radio is tuned to 145.175 MHz in FM. The squelch shoul
 
 The received audio can be recorded with Record audio, so that signals can be collected for testing and for the improvement of the decoder. Each recording is written as a 16-bit mono Waveform Audio File Format (WAV) file at the audio rate of the radio, and its name records the date, time, frequency and mode, as in WaveDeck-20261214-091500-145.175MHz-FM.wav. A recording ends when it is stopped, when the connection is closed or after one hour, and at 16 kHz it occupies about 2 MB per minute, or half as much at 8 kHz. Recordings are listed under Recordings, where each can be decoded again, shared or deleted. On the iPad they are also visible in the Files application, in the folder Recordings under On My iPad and WaveDeck. On the Mac a recording is shown in the Finder with the folder button beside it. The files are kept in the container of the application, in Library, Containers, the bundle identifier of the application, Data, Documents and Recordings within the home folder of the user, which can also be opened with Go to Folder in the Finder.
 
-Position reports are sent from the Beacon view. The call sign of the station is entered, with a secondary station identifier (SSID) if one is wanted, together with a symbol, a comment and a digipeater path, which is WIDE1-1,WIDE2-1 by default. The position is taken from the location services of the iPad or Mac, for which permission is requested when it is first needed, or a fixed position may be entered in decimal degrees, with south and west negative. Each report is sent as an uncompressed position without a timestamp, addressed to the destination APZWDK, the prefix APZ being reserved in APRS for experimental software. A beacon is sent once with Send beacon now, or repeatedly at an interval of between 30 s and one hour. Intervals shorter than 10 minutes are intended for testing, since on a shared APRS channel they take airtime from other stations, and a reminder to that effect is shown when one is chosen. Repeated beacons are switched off whenever the application is started. Packets are transmitted only while TX is switched on in the main window, the frequency and mode are not changed by the application, and a frame that has been sent is shown in the monitor with the mark sent. The deviation of the transmitted tones is governed by WLAN MOD Level on the radio and should be about 3 kHz.
+Position reports are sent from the Beacon view. The call sign of the station is entered, with a secondary station identifier (SSID) if one is wanted, together with a symbol, a comment and a digipeater path, which is WIDE1-1,WIDE2-1 by default. The position is taken from one of three sources chosen under Position from. Radio GPS takes the position from the GPS receiver of the IC-705, which is read with CI-V command 23 00 every ten seconds and used only if it was read within the last two minutes. The GPS of the radio must be switched on under GPS, GPS Set and GPS Select. This device takes the position from the location services of the iPad or Mac, for which permission is requested when it is first needed. With Fixed, a position is entered in decimal degrees, with south and west negative. The decoding of the position follows the layout given in the CI-V reference guide [1], which describes the hemisphere bytes and the order of the digits only for a position entered by hand. The same arrangement is assumed for the position read from the receiver, and a decoded position should be compared with the display of the radio before beacons are sent from it. Each report is sent as an uncompressed position without a timestamp, addressed to the destination APZWDK, the prefix APZ being reserved in APRS for experimental software. A beacon is sent once with Send beacon now, or repeatedly at an interval of between 30 s and one hour. Intervals shorter than 10 minutes are intended for testing, since on a shared APRS channel they take airtime from other stations, and a reminder to that effect is shown when one is chosen. Repeated beacons are switched off whenever the application is started. Packets are transmitted only while TX is switched on in the main window, the frequency and mode are not changed by the application, and a frame that has been sent is shown in the monitor with the mark sent. The deviation of the transmitted tones is governed by WLAN MOD Level on the radio and should be about 3 kHz.
 
 APRS messages are exchanged in the Messages view, in which conversations are listed on the left and the selected conversation is shown on the right. A message addressed to the call sign entered in the Beacon view is placed in the conversation with its sender, and a count of unread messages is shown on the Packet button of the connection bar and on the Messages tab. A message that carries a number is acknowledged at once, as the protocol requires [16]. Since the sender repeats such a message until an acknowledgement is heard, each repeat is acknowledged again, in case the earlier acknowledgement was lost, but is not shown a second time. A message is written by choosing a conversation, or by entering a call sign for a new one, and is limited to 67 characters. Each outgoing message is given a number and is sent through the same queue as the beacons, and it is sent again after 30, 60, 120 and 240 s until an acknowledgement or a rejection is received. Its state is shown beneath it as sending, delivered, rejected or not acknowledged, and a message that was not acknowledged after five attempts can be sent again. Position beacons are sent with the data type that marks a station able to receive messages. Messages are kept between launches, but messages found in recordings are never acknowledged.
 
@@ -756,7 +810,7 @@ The application has been tested with an IC-705 on an iPad running iPadOS and on 
 
 *Figure 18. Report by aprs.fi of a beacon sent by WaveDeck from VK2APL-5, with the destination APZWDK and the path through VK2AMW-3.*
 
-A unit test target, WaveDeckTests, is included and is run in Xcode with the Test command of the Product menu. No radio is needed. The tests examine the CI-V codec, including the encoding of frequencies, levels and scope settings and the decoding of replies. They examine the packet builders and parsers of the transport layer, using packets captured from a real IC-705 where possible, and they examine the encoding of passwords against known values. Further tests cover the snapping of frequencies to the tuning step, the stepping through lists of modes and settings, the conversion of meter readings, the choice of axis labels and the handling of key assignments. The pacing of transmit audio described in Section 7.7 is tested with a simulated clock, so that the reserve, the steady rate, the recovery from a delayed timer and the discarding of an old backlog are each checked without a radio, as is the conversion between samples and 16-bit PCM. The packet layer is tested with signals generated by its own modulator, to which twist and noise are added, and the frame check sequence, bit stuffing, AX.25 addresses and the decoding of each kind of APRS report are compared with values from the specifications [15], [16]. The reading and writing of WAV files are tested as well, as are the encoding of positions for transmission, the number of flags in the TX delay, the detection of a busy channel and the pacing of a clip without loss. The handling of messages is tested by simulating a conversation, in which acknowledgement, the suppression of repeats and the confirmation of delivery are checked.
+A unit test target, WaveDeckTests, is included and is run in Xcode with the Test command of the Product menu. No radio is needed. The tests examine the CI-V codec, including the encoding of frequencies, levels and scope settings and the decoding of replies. They examine the packet builders and parsers of the transport layer, using packets captured from a real IC-705 where possible, and they examine the encoding of passwords against known values. Further tests cover the snapping of frequencies to the tuning step, the stepping through lists of modes and settings, the conversion of meter readings, the choice of axis labels and the handling of key assignments. The pacing of transmit audio described in Section 7.7 is tested with a simulated clock, so that the reserve, the steady rate, the recovery from a delayed timer and the discarding of an old backlog are each checked without a radio, as is the conversion between samples and 16-bit PCM. The packet layer is tested with signals generated by its own modulator, to which twist and noise are added, and the frame check sequence, bit stuffing, AX.25 addresses and the decoding of each kind of APRS report are compared with values from the specifications [15], [16]. The reading and writing of WAV files are tested as well, as are the encoding of positions for transmission, the number of flags in the TX delay, the detection of a busy channel and the pacing of a clip without loss. The handling of messages is tested by simulating a conversation, in which acknowledgement, the suppression of repeats and the confirmation of delivery are checked. The commands for the receiver DSP, the CW keyer, the transmit audio settings, the supply meters, the VFOs and split, the memories, the band stacking registers and the GPS position are tested against the byte sequences of the CI-V reference guide [1]. The tests also check the decoding of memory contents, band stacking registers and positions, and the scales of keying speed, CW pitch and compressor level. Those features have so far been tested only in that way, and not yet with a radio.
 
 The repair of frames is tested with frames in which one or two tones have been inverted and marked as the least reliable, which must be restored exactly, and with random tones and frames other than APRS frames, which must be rejected. The receiver of the software TNC is also tested on long recordings outside Xcode, with the programs and scripts kept in the folder aprs-tests and described in Section 5.6.4. Their copy of the receiver in C must be changed whenever the Swift receiver is changed, and its count of ten frames from the recording among the unit tests serves as a check that the two agree.
 
@@ -786,7 +840,7 @@ If the application stops responding, it can be paused from the debug bar in Xcod
 
 ## 10. Limitations and further work
 
-The network protocol has been reconstructed from open-source implementations rather than from a specification, and it may be altered by future firmware from Icom. The S-meter calibration is approximate, as discussed in Section 2.3. Audio is limited by default to a bandwidth of 4 kHz. The interface has been designed for the screen of an iPad or a Mac, and the iPhone is not supported. Control of the second VFO, split operation and the memory channels of the radio has not yet been implemented and is planned for a later version. The obfuscation of credentials described in Section 4.5 offers no protection against an observer on the same wireless network, and that weakness is inherent in the protocol rather than in the application. The National Marine Electronics Association (NMEA) data stream of the internal GPS receiver is not carried by the network protocol and is therefore unavailable to the application [4].
+The network protocol has been reconstructed from open-source implementations rather than from a specification, and it may be altered by future firmware from Icom. The S-meter calibration is approximate, as discussed in Section 2.3. Audio is limited by default to a bandwidth of 4 kHz. The interface has been designed for the screen of an iPad or a Mac, and the iPhone is not supported. The VFOs, split operation, the memory channels, the band stacking registers, the CW keyer, the receiver DSP, the transmit audio settings, the supply meters and the reading of the GPS position were added after the tests with a radio and remain to be verified with one. Particular care is needed with the store to a memory channel and with the decoding of the GPS position, for the reasons given in Sections 7.3 and 7.9. Memory channels are read and recalled but cannot yet be named or cleared from the application, and the band stacking registers can be recalled but not written. The obfuscation of credentials described in Section 4.5 offers no protection against an observer on the same wireless network, and that weakness is inherent in the protocol rather than in the application. The National Marine Electronics Association (NMEA) data stream of the internal GPS receiver is not carried by the network protocol [4], so the position is read with CI-V command 23 00 instead, as described in Section 7.9.
 
 Interfaces for other software, of the kind provided by kappanhang, could usefully be added in the Mac version. A rigctld server would allow logging and digital-mode programs such as WSJT-X to share control of the radio through Hamlib, and the received audio could be offered to such programs as an audio device. Support for the other radios listed in Section 1 is the most substantial extension in prospect. The network layer described in Section 4 is common to every Icom radio in which the RS-BA1 server is built, and it would be expected to serve those radios without change [3][4]. The CI-V layer is a different matter, and the differences that would have to be accommodated are summarised in Table 11. They would be gathered into one profile for each radio, held in the type RigProfile, and the profile would be chosen when the session is established, from the name and CI-V address that the radio reports in its capabilities packet.
 

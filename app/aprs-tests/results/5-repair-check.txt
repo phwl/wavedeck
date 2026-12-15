@@ -1,0 +1,31 @@
+5. Frames repaired by WaveDeck (up to 2 tones, UI check) on Tracks 1, 2 and 4 at 16 and 8 kHz, against Dire Wolf
+   A+ -F 1. A frame decoded by Dire Wolf within 0.3 s is confirmed and not listed. Each frame listed is checked
+   for the same source and text decoded elsewhere (by Dire Wolf, or by WaveDeck without repair, in another of
+   the six files) and for a correct NMEA checksum.
+t1-16k    897.55 KD6UZM-15  UNCONFIRMED  |`-).l .v\":g}
+t2-16k     18.71 AE6GR-7     same text decoded by Dire Wolf in another file same text decoded by WaveDeck without repair in another file  |'._|l tv/]"6[}.
+t2-16k    127.81 WA6TK-0     same text decoded by WaveDeck without repair in another file  |@230139z3451.81N/11810.37W_151/000g001t060r000p000
+t2-16k    209.54 KC6YRU-0    same text decoded by WaveDeck without repair in another file  |}KG6OWS-7>APK101,TCPIP,KC6YRU*::K6XTY    : o3{P.
+t2-16k    294.24 KK6T-9      same text decoded by Dire Wolf in another file same text decoded by WaveDeck without repair in another file  |!3356.29N/11813.64W>312/000
+t2-16k    501.65 N6QFD-9    NMEA checksum OK same text decoded by Dire Wolf in another file same text decoded by WaveDeck without repair in another file  |$GPRMC,015044,A,3409.1061,N,11807.3225,W,8.5,86.5,
+t2-16k    679.05 KB6CUS-0    same text decoded by WaveDeck without repair in another file  |:KB6CUR   :O MAMA{1.
+t2-16k    898.79 KD6UZM-15  UNCONFIRMED  |`-).l .v\":g}
+t2-16k   1441.89 KF6KED-0   NMEA checksum OK same text decoded by WaveDeck without repair in another file  |$GPRMC,021602,A,3347.7811,N,11806.5034,W,000.0,273
+t2-16k   1517.60 AE6MP-0     same text decoded by WaveDeck without repair in another file  |`.\'m4(>/"5.}
+t1-8k     208.30 KC6YRU-0    same text decoded by WaveDeck without repair in another file  |}KG6OWS-7>APK101,TCPIP,KC6YRU*::K6XTY    : o3{P.
+t1-8k     718.44 W6AMH-3     same text decoded by Dire Wolf in another file same text decoded by WaveDeck without repair in another file  |=3503.85N/11756.96WrPHG5260 CALCTY.
+t1-8k     749.33 KD6UZM-15   same text decoded by Dire Wolf in another file same text decoded by WaveDeck without repair in another file  |`-).l .v\":o}
+t1-8k     897.55 KD6UZM-15  UNCONFIRMED  |`-).l .v\":g}
+t1-8k    1105.82 N6XQY-12   NMEA checksum OK same text decoded by Dire Wolf in another file  |$GPRMC,020641.12,A,3346.1421,N,11755.4088,W,00.0,0
+t2-8k     127.81 WA6TK-0     same text decoded by WaveDeck without repair in another file  |@230139z3451.81N/11810.37W_151/000g001t060r000p000
+t2-8k     354.00 KF6KED-0   NMEA checksum OK same text decoded by WaveDeck without repair in another file  |$GPRMC,014602,A,3347.6444,N,11805.4981,W,000.0,108
+t2-8k     898.79 KD6UZM-15  UNCONFIRMED  |`-).l .v\":g}
+t2-8k    1230.37 W6SCE-10    same text decoded by Dire Wolf in another file same text decoded by WaveDeck without repair in another file  |!3419.82N111836.06W#PHG6860/W1 on Oat Mtn./A=00374
+t2-8k    1304.19 KD7FNO-5    same text decoded by Dire Wolf in another file same text decoded by WaveDeck without repair in another file  |'/3hl"Ku/]"4j}.
+t2-8k    1315.21 N6XQY-12   NMEA checksum OK same text decoded by Dire Wolf in another file same text decoded by WaveDeck without repair in another file  |$GPRMC,021241.94,A,3346.1438,N,11755.4091,W,00.0,0
+t2-8k    1354.40 K6NE-0      same text decoded by WaveDeck without repair in another file  |=3415.70N/11911.81W_PHG1100/WinAPRS  2.5.1 -CAVENV
+t2-8k    1372.21 KF6KOI-0   NMEA checksum OK same text decoded by WaveDeck without repair in another file  |$GPRMC,021418,A,3347.6433,N,11805.5002,W,000.0,111
+t2-8k    1418.71 WA8LMF-0    same text decoded by WaveDeck without repair in another file  |'._.l"q>/]"72}.
+t2-8k    1435.26 N6CP-1      same text decoded by Dire Wolf in another file same text decoded by WaveDeck without repair in another file  |!3557.11NS12100.09W#PHG4730/Wn,NCAn/Williams Hill,
+t4-8k      85.40 WA8LMF-0   UNCONFIRMED  |'.ZB!4{>/]"5e}.
+repaired frames 207  unconfirmed 5

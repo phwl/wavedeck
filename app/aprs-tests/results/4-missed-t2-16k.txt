@@ -1,0 +1,26 @@
+4. t2-16k: WaveDeck without repair against the frames of Dire Wolf A+ (missed frames aligned with every slicer)
+1005 frames  (first found by: unfiltered 972, band-pass 33)
+  reported, not in Dire Wolf:   18.71 s  38 bytes
+  reported, not in Dire Wolf:   37.98 s  93 bytes
+  reported, not in Dire Wolf:  193.91 s  45 bytes
+  reported, not in Dire Wolf:  291.83 s  59 bytes
+  reported, not in Dire Wolf:  622.66 s  36 bytes
+  reported, not in Dire Wolf:  679.05 s  43 bytes
+  reported, not in Dire Wolf:  809.40 s  36 bytes
+  reported, not in Dire Wolf:  818.16 s  82 bytes
+  reported, not in Dire Wolf:  824.41 s  45 bytes
+  reported, not in Dire Wolf: 1175.37 s  82 bytes
+  reported, not in Dire Wolf: 1180.65 s  52 bytes
+  reported, not in Dire Wolf: 1435.26 s  92 bytes
+  reported, not in Dire Wolf: 1454.66 s  36 bytes
+  reported, not in Dire Wolf: 1517.60 s  36 bytes
+  reported frames not in Dire Wolf's: 14, of them with a reported copy within 3 s: 0
+
+  truth 996 frames, decoded by WaveDeck 991, missed 5 (time offset -0.007 s)
+    58.07 s  83 bytes  best p0 g-1.5:   2 errors (2 substitutions, 0 insertions/deletions)  next slicer 2
+   162.41 s  82 bytes  best p0 g-3.0:   2 errors (2 substitutions, 0 insertions/deletions)  next slicer 2
+   370.23 s  36 bytes  best p1 g-3.0:   2 errors (2 substitutions, 0 insertions/deletions)  next slicer 2
+  1190.67 s  96 bytes  best p1 g+0.0:   6 errors (6 substitutions, 0 insertions/deletions)  next slicer 6
+  1354.40 s  99 bytes  best p1 g+1.5:   2 errors (2 substitutions, 0 insertions/deletions)  next slicer 2
+  missed frames by the best slicer's errors: subs only <=2: 4, 3-6: 1, >6: 0; 1-2 indels with <=4 subs: 0; 1-2 indels, more subs: 0; >2 indels: 0
+

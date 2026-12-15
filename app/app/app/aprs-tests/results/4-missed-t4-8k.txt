@@ -1,0 +1,13 @@
+4. t4-8k: WaveDeck without repair against the frames of Dire Wolf A+ (missed frames aligned with every slicer)
+103 frames  (first found by: unfiltered 95, band-pass 8)
+  reported, not in Dire Wolf:  131.13 s  38 bytes
+  reported, not in Dire Wolf:  242.23 s  38 bytes
+  reported frames not in Dire Wolf's: 2, of them with a reported copy within 3 s: 0
+
+  truth 105 frames, decoded by WaveDeck 101, missed 4 (time offset -0.007 s)
+    74.89 s  38 bytes  best p1 g+0.0:   2 errors (2 substitutions, 0 insertions/deletions)  next slicer 2
+   136.41 s  38 bytes  best p0 g+0.0:   2 errors (2 substitutions, 0 insertions/deletions)  next slicer 2
+   258.04 s  38 bytes  best p0 g-3.0:   2 errors (2 substitutions, 0 insertions/deletions)  next slicer 2
+   390.25 s  38 bytes  best p0 g-3.0:   2 errors (2 substitutions, 0 insertions/deletions)  next slicer 2
+  missed frames by the best slicer's errors: subs only <=2: 4, 3-6: 0, >6: 0; 1-2 indels with <=4 subs: 0; 1-2 indels, more subs: 0; >2 indels: 0
+
