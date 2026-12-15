@@ -104,6 +104,10 @@ final class PacketTests: XCTestCase {
         var lowercase = frame("text").bytes
         lowercase[0] = UInt8(ascii: "a") << 1               // not a call sign character
         XCTAssertFalse(FrameRepair.isPlausible(lowercase))
+        var bogus = frame("text").bytes
+        bogus[bogus.count - 1] = 0xF5                       // not found in APRS information
+        XCTAssertFalse(FrameRepair.isPlausible(bogus))
+        XCTAssertTrue(FrameRepair.isPlausible(frame("`I(Ql!>/]\"4W}\r").bytes + [0x1C]))   // Mic-E bytes
         // Random tones are never turned into a frame.
         var noise = Noise()
         for _ in 0..<50 {
@@ -146,62 +150,49 @@ final class PacketTests: XCTestCase {
         XCTAssertEqual(decode(audio, sampleRate: rate), [first, second])
     }
 
-    /// A real packet, recorded from an IC-705 over the network at 8 kHz (VK2RAG-1 at
-    /// Somersby, via VK2AMW-3). With a one-bit correlator window it failed to decode.
-    func testDecodeRecordedPacketFromIC705() throws {
-        let url = try XCTUnwrap(Bundle(for: PacketTests.self).url(forResource: "aprs-ic705-vk2rag",
+    /// APRS on 145.175 MHz, recorded by WaveDeck from an IC-705 at 16 kHz with the squelch open
+    /// (15 December 2026, ten minutes from 20:51:13 local time), cut to the 25 s around its ten
+    /// frames: 1.5 s before each frame and 0.5 s after (aprs-tests/scripts/segments.py). The ten
+    /// frames, from six stations, are those shown in the Packet window at the time: digipeaters
+    /// near and far, third-party bush fire objects, a weather station and a handheld. Two decode
+    /// only with the repair of a tone (eight without it); Dire Wolf 1.8.2 decodes nine with
+    /// -P A+ and ten with -P A+ -F 1. aprs-tests/c/packet-bench.c decodes the same ten.
+    private static let sessionSources = ["VK2RAG-1", "VK2AMW-3", "VK2APL", "VK2APL", "VK2RHR-1",
+                                         "VK2HFF-5", "VK2HFF-5", "VK2RHR-1", "VK2RZ", "VK2APL"]
+
+    private func sessionAudio() throws -> WAVFile.Audio {
+        let url = try XCTUnwrap(Bundle(for: PacketTests.self).url(forResource: "aprs-ic705-20261215",
                                                                  withExtension: "wav"))
-        let audio = try WAVFile.read(url)
-        XCTAssertEqual(audio.sampleRate, 8_000)
-        let frames = decode(audio.samples, sampleRate: audio.sampleRate)
-        XCTAssertEqual(frames.count, 1)
-        XCTAssertEqual(frames.first?.source.text, "VK2RAG-1")
-        XCTAssertEqual(frames.first.map { String(decoding: $0.info, as: UTF8.self) },
-                       "!3321.67SS15117.46E#PHG4650/W2 Digi   Somersby")
+        return try WAVFile.read(url)
     }
 
-    /// Two weak packets from a distant digipeater (VK2RHR-1, Southern Highlands), recorded from
-    /// the IC-705 at 8 kHz. Only the band-pass decoder in PacketReceiver gets them.
-    func testDecodeWeakRecordedPackets() throws {
-        let url = try XCTUnwrap(Bundle(for: PacketTests.self).url(forResource: "aprs-ic705-vk2rhr-weak",
-                                                                 withExtension: "wav"))
-        let audio = try WAVFile.read(url)
-        let frames = decode(audio.samples, sampleRate: audio.sampleRate)
-        XCTAssertEqual(frames.map(\.source.text), ["VK2RHR-1", "VK2RHR-1"])
-        XCTAssertEqual(frames.map { String(decoding: $0.info, as: UTF8.self) }, [
-            "@090818z3422.24SI15020.13E#Southern Highlands W1 Digi  U=14.0V,T=41.0C",
-            ";146.825  *090819z3422.24S/15020.13ErT091 -060 2mRPT",
-        ])
+    private func checkSession(_ frames: [AX25Frame], _ label: String) {
+        XCTAssertEqual(frames.map(\.source.text), Self.sessionSources, label)
+        let info = frames.map { String(decoding: $0.info, as: UTF8.self) }
+        guard info.count == Self.sessionSources.count else { return }
+        XCTAssertEqual(info[0], "!3321.67SS15117.46E#PHG4650/W2 Digi   Somersby", label)
+        XCTAssertEqual(info[1], ";146.850  *150951z3415.80S/15057.27ErToff -060 VK2RMP", label)
+        XCTAssertTrue(info[2].hasPrefix("`O&Bl"), label)            // Mic-E
+        XCTAssertEqual(info[4], "@101138z3422.24SI15020.13E#Southern Highlands W1 Digi  U=14.0V,T=27.5C", label)
+        XCTAssertTrue(info[5].hasPrefix("}VK2ADG-15>APZKWF,TCPIP,VK2HFF-5*:;RFS690290"), label)
+        XCTAssertEqual(info[7], "T#108,187,006,000,100,000,00000000", label)
+        XCTAssertEqual(info[8], "@150958z3343.73S/15115.87E_195/005g012t071r003p011P011h089b10157VK2RZ Weather Station",
+                       label)
     }
 
-    /// A weak telemetry packet (VK2RHR-1 via VK2AMW-3) with the space tone 5 dB below the mark,
-    /// under open-squelch noise, recorded from the IC-705 at 8 kHz. Neither path decodes it with
-    /// equal tone weights; the slicers at +1.5 to +4.5 dB do.
-    func testDecodeTwistedRecordedPacket() throws {
-        let url = try XCTUnwrap(Bundle(for: PacketTests.self).url(forResource: "aprs-ic705-vk2rhr-twist",
-                                                                 withExtension: "wav"))
-        let audio = try WAVFile.read(url)
-        let frames = decode(audio.samples, sampleRate: audio.sampleRate)
-        XCTAssertEqual(frames.map(\.source.text), ["VK2RHR-1"])
-        XCTAssertEqual(frames.map { String(decoding: $0.info, as: UTF8.self) },
-                       ["T#131,187,003,000,100,000,00000000"])
+    func testDecodeRecordedSession() throws {
+        let audio = try sessionAudio()
+        XCTAssertEqual(audio.sampleRate, 16_000)
+        checkSession(decode(audio.samples, sampleRate: audio.sampleRate), "16 kHz")
     }
 
-    /// The three recordings, doubled to 16 kHz (the default audio rate) by linear interpolation,
-    /// decode as they do at 8 kHz.
-    func testDecodeRecordingsAt16kHz() throws {
-        let expected = ["aprs-ic705-vk2rag": 1, "aprs-ic705-vk2rhr-weak": 2, "aprs-ic705-vk2rhr-twist": 1]
-        for (name, count) in expected {
-            let url = try XCTUnwrap(Bundle(for: PacketTests.self).url(forResource: name, withExtension: "wav"))
-            let audio = try WAVFile.read(url)
-            var doubled: [Float] = []
-            doubled.reserveCapacity(audio.samples.count * 2)
-            for (i, s) in audio.samples.enumerated() {
-                let next = i + 1 < audio.samples.count ? audio.samples[i + 1] : s
-                doubled += [s, (s + next) / 2]
-            }
-            XCTAssertEqual(decode(doubled, sampleRate: audio.sampleRate * 2).count, count, name)
-        }
+    /// The same recording halved to 8 kHz, the rate used when High-quality audio is off, by
+    /// averaging pairs of samples. Here too the ten frames include repaired ones (nine without).
+    func testDecodeRecordedSessionAt8kHz() throws {
+        let audio = try sessionAudio()
+        let s = audio.samples
+        let halved = stride(from: 0, to: s.count - 1, by: 2).map { (s[$0] + s[$0 + 1]) / 2 }
+        checkSession(decode(halved, sampleRate: audio.sampleRate / 2), "8 kHz")
     }
 
     func testSlicerGainsIncludeUnity() {

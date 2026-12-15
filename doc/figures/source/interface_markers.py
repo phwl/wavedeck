@@ -1,5 +1,5 @@
 # Crops the WaveDeck window from a screenshot (window content below the macOS title bar), writes ui.png and
-# callouts.json for the deck, and draws the numbered markers for Figure 13 of the manual.
+# callouts.json for the deck, and draws the numbered markers for Figure 14 of the manual.
 # Usage: python3 interface_markers.py screenshot.png ui.png callouts.json ../fig14-interface.png
 from PIL import Image, ImageDraw, ImageFont
 import json, sys

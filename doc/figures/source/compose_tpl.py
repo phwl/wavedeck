@@ -1180,7 +1180,7 @@ set_notes(bc, "The station page of aprs.fi is shown for a position beacon sent b
 pw = slides[32]
 prepare_content(pw, "Software", "APRS Received and Sent",
                 "Packets heard on the air are decoded by WaveDeck, and its own beacon reaches the APRS network.")
-rx_w = 5.55; rx_h = rx_w * 874 / 1868
+rx_w = 5.55; rx_h = rx_w * 871 / 1907                 # fig16-packet-window.png
 tx_w = 3.0; tx_h = tx_w * 381 / 889
 top = 1.72
 for x, w, tag, caption in [(0.61, rx_w, "RX", "Received and decoded in the Packet window"),

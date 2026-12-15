@@ -147,10 +147,16 @@ static int addr_strict(const uint8_t *b, int n) {     // every address is letter
     }
     return 0;
 }
-static int aprs_ui(const uint8_t *b, int n) {     // -U: a repaired frame must be UI with no layer 3 (03 F0)
-    if (!R_UI) return 1;
+static int aprs_ui(const uint8_t *b, int n) {     // a repaired frame must be UI with no layer 3 (03 F0)
+    if (!R_UI) return 1;                          // and hold only APRS characters (Dire Wolf's test); -u: off
     int i = 0; while (i + 7 <= n && !(b[i + 6] & 1)) i += 7;
-    i += 7; return i + 1 < n && b[i] == 0x03 && b[i + 1] == 0xF0;
+    i += 7; if (!(i + 1 < n && b[i] == 0x03 && b[i + 1] == 0xF0)) return 0;
+    for (int j = i + 2; j < n; j++) {
+        int c = b[j];
+        if (!((c >= 0x1c && c <= 0x7f) || c == 0x0a || c == 0x0d || c == 0x80 || c == 0x9f
+              || c == 0xc2 || c == 0xb0 || c == 0xf8)) return 0;
+    }
+    return 1;
 }
 typedef struct { double cost; int idx[4]; int n; } Combo;
 // ---- Analysis: errors of failed segments against a frame decoded by another slicer ----------

@@ -12,6 +12,7 @@
 //     -k  bit-clock gain (default 0.3)       -w  correlator window in ms (default 1.125)
 //     -d  peak decay in s (default 0.5)      -v  list each frame (R: repaired)
 //     -n  no repair (the receiver before repair was added)
+//     -x  list each frame with its bytes in hexadecimal (without FCS)
 // Prints the number of distinct frames as PacketReceiver reports them (duplicate window: half
 // the frame's own duration, so that a frame sent twice back to back counts twice),
 // and which path and slicer found each first. 16-bit WAV, any rate, channels averaged.
@@ -105,14 +106,22 @@ static int frame_from_raw(const uint8_t *R, int n, uint8_t *out) {   // unstuff,
     for (int i = 0; i < nb; i++) if (bits[i]) out[i / 8] |= 1 << (i % 8);
     return fcs(out, len - 2) == (out[len - 2] | out[len - 1] << 8) ? len - 2 : 0;
 }
-static int plausible(const uint8_t *b, int n) {       // call-sign addresses, 2 to 10, then 03 F0
+static int plausible(const uint8_t *b, int n) {  // call-sign addresses, 2 to 10, 03 F0, APRS characters
     int i = 0;
     for (int count = 1; count <= 10; count++) {
         if (i + 7 > n) return 0;
         for (int k = 0; k < 6; k++) { int c = b[i + k] >> 1;
             if ((b[i + k] & 1) || !((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == ' ')) return 0; }
         int last = b[i + 6] & 1; i += 7;
-        if (last) return count >= 2 && i + 1 < n && b[i] == 0x03 && b[i + 1] == 0xF0;
+        if (last) {
+            if (!(count >= 2 && i + 1 < n && b[i] == 0x03 && b[i + 1] == 0xF0)) return 0;
+            for (int j = i + 2; j < n; j++) {                // APRS characters (Dire Wolf's test)
+                int c = b[j];
+                if (!((c >= 0x1c && c <= 0x7f) || c == 0x0a || c == 0x0d || c == 0x80 || c == 0x9f
+                      || c == 0xc2 || c == 0xb0 || c == 0xf8)) return 0;
+            }
+            return 1;
+        }
     }
     return 0;
 }
@@ -168,12 +177,13 @@ static Rec recent[256]; static int nrecent = 0;
 
 int main(int argc, char **argv) {
     const char *file = NULL; double gains[MAXS] = {-3, -1.5, 0, 1.5, 3, 4.5, 6, 7.5, 9}; int ng = 9;
-    int useRaw = 1, useBp = 1, verbose = 0, noRepair = 0; double kpll = 0.3, wins = 1.125e-3, decs = 0.5;
+    int useRaw = 1, useBp = 1, verbose = 0, noRepair = 0, hexOut = 0; double kpll = 0.3, wins = 1.125e-3, decs = 0.5;
     for (int a = 1; a < argc; a++) {
         if (!strcmp(argv[a], "-g")) { ng = 0; char *s = strtok(argv[++a], ","); while (s) { gains[ng++] = atof(s); s = strtok(NULL, ","); } }
         else if (!strcmp(argv[a], "-p")) { a++; useRaw = strcmp(argv[a], "bp") != 0; useBp = strcmp(argv[a], "raw") != 0; }
         else if (!strcmp(argv[a], "-v")) verbose = 1;
         else if (!strcmp(argv[a], "-n")) noRepair = 1;
+        else if (!strcmp(argv[a], "-x")) { verbose = 1; hexOut = 1; }
         else if (!strcmp(argv[a], "-k")) kpll = atof(argv[++a]);
         else if (!strcmp(argv[a], "-w")) wins = atof(argv[++a]) * 1e-3;
         else if (!strcmp(argv[a], "-d")) decs = atof(argv[++a]);
@@ -252,6 +262,7 @@ int main(int argc, char **argv) {
                     for (int i = 7; i < 13; i++) if ((out[i] >> 1) != ' ') putchar(out[i] >> 1);
                     printf("-%d>", (out[13] >> 1) & 15);
                     for (int i = 0; i < 6; i++) if ((out[i] >> 1) != ' ') putchar(out[i] >> 1);
+                    if (hexOut) { putchar(' '); for (int i = 0; i < n; i++) printf("%02x", out[i]); }
                     putchar('\n');
                 }
             }

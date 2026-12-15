@@ -17,24 +17,28 @@ aprs-tests/
   scripts/dw2truth.py        atest -h output to a list of frames (time and bytes)
   scripts/compare_frames.py  matches frames of WaveDeck and Dire Wolf by time
   scripts/make_noise.py      30 minutes of white noise, for false decodes
+  scripts/segments.py        where the ten packets of the unit-test recording lie
+  scripts/rf_sweep.py        WaveDeck and Dire Wolf on those packets through an FM link with RF noise
   python/                    development models of the receiver (slow; kept as used)
-  results/                   benchmark, missed frames, clock variants and the check of repaired
-                             frames (reproduce.sh also writes the parts, repair and noise files)
+  results/                   benchmark, missed frames, clock variants, the check of repaired
+                             frames and the RF noise sweep (reproduce.sh also writes the parts,
+                             repair and noise files)
 ```
 
 ## Quick start
 
 ```
 cc -O2 -o packet-bench c/packet-bench.c -lm
-./packet-bench ../app/WaveDeckTests/aprs-ic705-vk2rhr-twist.wav            # 1 frame
-./packet-bench ../app/WaveDeckTests/aprs-ic705-vk2rhr-twist.wav -g 0 -p raw  # a plain decoder: 0
+./packet-bench ../app/WaveDeckTests/aprs-ic705-20261215.wav           # 10 frames
+./packet-bench ../app/WaveDeckTests/aprs-ic705-20261215.wav -n        # without repair: 8
 ```
 
-`packet-bench` must be changed whenever the Swift receiver is: its counts on the three
-recordings in `app/WaveDeckTests` (VK2RAG 1, VK2RHR twist 1, VK2RHR weak 2) are the check
-that the two agree. Options: `-g` slicer gains in dB, `-p both|raw|bp` paths, `-k` bit-clock
-gain, `-w` correlator window in ms, `-d` peak decay in s, `-n` no repair, `-v` list each frame
-(R marks a frame first reported through repair).
+`packet-bench` must be changed whenever the Swift receiver is: its count on the recording in
+`app/WaveDeckTests` (145.175 MHz at 16 kHz on 15 December 2026, cut to the 25 s around its
+ten packets by `scripts/segments.py`: 10 frames, 8 without repair, and 10 at 8 kHz) is the
+check that the two agree. Options: `-g` slicer gains in
+dB, `-p both|raw|bp` paths, `-k` bit-clock gain, `-w` correlator window in ms, `-d` peak decay
+in s, `-n` no repair, `-v` list each frame (R marks a frame first reported through repair).
 
 `packet-lab` decodes exactly as the app does when given no option. Its options are listed at
 the top of `c/packet-lab.c`: repair (`-r F T`, `-r 0 0` for none, `-s`, `-l K`, `-u`), bit-clock
@@ -62,8 +66,9 @@ Dire Wolf (GPL version 2) is only run for comparison; none of its code is used i
 
 Frames decoded (`results/1-benchmark.txt`). WaveDeck is the app's receiver, which repairs a frame
 that fails its check after a preamble by inverting one or two of its 12 least reliable tone
-decisions (78 tries at most), keeping the result only if the addresses are call signs and it is
-a UI frame with PID F0. "Without repair" is `packet-bench -n`.
+decisions (78 tries at most), keeping the result only if the addresses are call signs, it is a
+UI frame with PID F0, and its information field holds only APRS characters (Dire Wolf's sanity
+test). "Without repair" is `packet-bench -n`.
 
 | Track | Rate | Dire Wolf | Dire Wolf A+ | WaveDeck without repair | Dire Wolf A+ -F 1 | WaveDeck |
 |---|---|---|---|---|---|---|
@@ -97,8 +102,39 @@ a UI frame with PID F0. "Without repair" is `packet-bench -n`.
   Wolf A+ -F 1, and 21 more by the same text elsewhere or an NMEA checksum. Four of the other five
   are one Mic-E frame repaired to the same bytes from four versions of the audio; the last, a
   Track 4 beacon, fits its neighbours' positions but cannot be confirmed. No frame came from 30
-  minutes of white noise at 16 or 8 kHz (about 15,000 repair attempts each). The UI/PID check
-  changed none of these results; it is kept as a cheap safeguard.
+  minutes of white noise at 16 or 8 kHz (about 15,000 repair attempts each). The UI/PID and
+  character checks changed none of these results.
+
+## RF noise, 15 December 2026
+
+`scripts/rf_sweep.py` sends the stretch around each of the ten packets of the unit-test
+recording through a simulated FM link: the recorded audio is pre-emphasised again, modulates a
+carrier with 3 kHz peak deviation only while the station was transmitting (`CARRIERS` in
+`segments.py`), receives complex white noise at a set carrier-to-noise ratio in a 12 kHz IF
+bandwidth, and is demodulated by a discriminator, de-emphasised and delivered at 16 kHz as the
+radio does. Without noise the link returns the recorded audio (10, 8, 9 and 10 frames, as below
+at high C/N). Each decoder's exact frames are counted, 40 noise seeds per level, 400 packets per
+point (`results/6-rf-sweep.txt`).
+
+| C/N | about | WaveDeck | WaveDeck, no repair | Dire Wolf A+ | Dire Wolf A+ -F 1 |
+|---|---|---|---|---|---|
+| 12 dB | -116 dBm | 99.5% | 87.5% | 88.5% | 96.8% |
+| 10 dB | -118 dBm | 98.2% | 85.8% | 87.5% | 95.0% |
+| 9 dB | -119 dBm | 97.2% | 79.2% | 79.5% | 91.0% |
+| 8.5 dB | -120 dBm | 91.8% | 67.2% | 72.2% | 87.5% |
+| 8 dB | -120 dBm | 84.2% | 51.8% | 55.2% | 78.5% |
+| 7.5 dB | -121 dBm | 67.8% | 31.0% | 35.0% | 60.0% |
+| 7 dB | -121 dBm | 42.5% | 16.2% | 18.8% | 38.5% |
+| 6.5 dB | -122 dBm | 24.0% | 5.2% | 5.5% | 18.2% |
+| 6 dB | -122 dBm | 7.5% | 0.8% | 1.5% | 5.8% |
+
+The FM threshold makes the fall-off steep: from nearly all packets to almost none in about 4 dB.
+Half of them are decoded at about 7.2 dB C/N by WaveDeck, 7.3 dB by Dire Wolf A+ -F 1, 7.9 dB by
+Dire Wolf A+ and 8.0 dB by WaveDeck without repair: WaveDeck needs about 0.7 dB less than A+, and
+is level with Dire Wolf's repair at that point but ahead of it above (98% against 95% at 10 dB),
+where Dire Wolf does not recover one of the packets as often. In 8,400 packets, the false frames
+were 2 for WaveDeck, 1 for WaveDeck without repair, none for Dire Wolf A+ and 6 for Dire Wolf A+
+-F 1, all below 9 dB. The dBm column assumes a receiver noise figure of 5 dB.
 
 ## Python models (python/)
 

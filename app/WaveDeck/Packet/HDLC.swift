@@ -159,8 +159,8 @@ enum HDLCEncoder {
 /// (WA8LMF TNC Test CD, aprs-tests). The least reliable decisions, those with the smallest
 /// |mark − g × space| when the bit was sampled, are inverted one or two at a time, cheapest
 /// first, until the FCS is correct. A repaired frame is kept only if every address is a
-/// plausible call sign and it is a UI frame with no layer 3 (control 03, PID F0), as APRS
-/// frames are. On the CD this adds 10 to 14 frames per track on Tracks 1 and 2; no frame came
+/// plausible call sign, it is a UI frame with no layer 3 (control 03, PID F0), as APRS frames
+/// are, and its information field holds only characters found in APRS (the test of Dire Wolf). On the CD this adds 10 to 14 frames per track on Tracks 1 and 2; no frame came
 /// from 30 minutes of noise. Used by PacketReceiver only for frames that followed a preamble.
 enum FrameRepair {
     /// How many of the least reliable tones are candidates.
@@ -232,8 +232,15 @@ enum FrameRepair {
         return FrameCheck.verified(bytes)
     }
 
-    /// Every address is letters, digits and spaces, there are 2 to 10 of them, and the frame
-    /// is UI with no layer 3, as every APRS frame is.
+    /// Bytes found in the information field of real APRS frames: printable ASCII, the Mic-E
+    /// characters 1C to 1F and 7F, line feed, carriage return, and 80, 9F, C2, B0 and F8, as in
+    /// the sanity test of Dire Wolf. Noise that happens to pass the FCS usually brings others.
+    static func isAPRSCharacter(_ byte: UInt8) -> Bool {
+        (0x1C...0x7F).contains(byte) || [0x0A, 0x0D, 0x80, 0x9F, 0xC2, 0xB0, 0xF8].contains(byte)
+    }
+
+    /// Every address is letters, digits and spaces, there are 2 to 10 of them, the frame is UI
+    /// with no layer 3, as every APRS frame is, and its information field has only APRS characters.
     static func isPlausible(_ frame: [UInt8]) -> Bool {
         var i = 0
         for count in 1...10 {
@@ -247,6 +254,7 @@ enum FrameRepair {
             i += 7
             if last {
                 return count >= 2 && i + 1 < frame.count && frame[i] == 0x03 && frame[i + 1] == 0xF0
+                    && frame[(i + 2)...].allSatisfy(isAPRSCharacter)
             }
         }
         return false

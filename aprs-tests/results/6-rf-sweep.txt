@@ -1,0 +1,30 @@
+6. WaveDeck and Dire Wolf on the ten packets of the unit-test recording (IC-705, 145.175 MHz, 16 kHz,
+   15 December 2026) sent through a simulated FM link with RF noise (scripts/rf_sweep.py): pre-emphasis,
+   3 kHz peak deviation, complex white noise at the C/N given in a 12 kHz IF bandwidth, discriminator,
+   de-emphasis, 16 kHz audio. 40 noise seeds per level, so 400 packets per entry. A frame counts only
+   if its bytes equal the clean decode. dBm: the signal for an assumed noise figure of 5 dB.
+   Per-trial counts in 6-rf-sweep.csv.
+
+through the channel without noise: WaveDeck 10, WaveDeck, no repair 8, Dire Wolf A+ 9, Dire Wolf A+ -F 1 10
+C/N dB    dBm             WaveDeck  WaveDeck, no repair         Dire Wolf A+    Dire Wolf A+ -F 1   (per cent of frames; false frames)
+  14.0 -114.2    99.5%                85.0%                90.2%                98.2%            
+  13.5 -114.7   100.0%                86.8%                90.5%                97.5%            
+  13.0 -115.2   100.0%                86.0%                90.2%                96.8%            
+  12.5 -115.7    99.2%                87.2%                90.8%                95.0%            
+  12.0 -116.2    99.5%                87.5%                88.5%                96.8%            
+  11.5 -116.7    99.8%                84.8%                89.5%                95.5%            
+  11.0 -117.2    99.8%                85.0%                87.5%                95.8%            
+  10.5 -117.7    98.5%                86.0%                88.2%                94.5%            
+  10.0 -118.2    98.2%                85.8%                87.5%                95.0%            
+   9.5 -118.7    96.5%                82.0%                83.2%                91.5%            
+   9.0 -119.2    97.2%                79.2%                79.5%                91.0%            
+   8.5 -119.7    91.8%   (1 false)    67.2%                72.2%                87.5%   (1 false)
+   8.0 -120.2    84.2%                51.8%                55.2%                78.5%   (1 false)
+   7.5 -120.7    67.8%                31.0%                35.0%                60.0%   (3 false)
+   7.0 -121.2    42.5%                16.2%                18.8%                38.5%   (1 false)
+   6.5 -121.7    24.0%   (1 false)     5.2%   (1 false)     5.5%                18.2%            
+   6.0 -122.2     7.5%                 0.8%                 1.5%                 5.8%            
+   5.5 -122.7     0.8%                 0.0%                 0.5%                 1.5%            
+   5.0 -123.2     0.2%                 0.0%                 0.0%                 0.0%            
+   4.5 -123.7     0.0%                 0.0%                 0.0%                 0.0%            
+   4.0 -124.2     0.0%                 0.0%                 0.0%                 0.0%            

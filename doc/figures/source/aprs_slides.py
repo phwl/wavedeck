@@ -3,12 +3,15 @@
     python3 aprs_slides.py WaveDeck-overview.pptx WaveDeck-overview.pptx
 
 Updates the notes of "APRS Decoder" (the duplicate rule), removes "APRS Decoder Evaluation" and
-"APRS Beacon on the Air",
+"APRS Beacon on the Air", adds "APRS Decoding in RF Noise" after the benchmark
+(aprs-tests/results/6-rf-sweep.csv),
 rebuilds "APRS Decoder Benchmark" with the results of 15 December 2026 for Tracks 1 to 4
 (aprs-tests/README.md), lists aprs-tests on "Repository Organisation", and updates the sizes on
-"Implementation in Swift" for the repair of frames. Running it again gives the same deck.
+"Implementation in Swift" for the repair of frames, and replaces the screenshot on "APRS Received
+and Sent" with doc/figures/fig16-packet-window.png, and the main window on the title slide and
+"The Main Window" with figures/source/main-window.png. Running it again gives the same deck.
 """
-import copy, re, sys
+import copy, os, re, sys
 from pptx import Presentation
 from pptx.chart.data import CategoryChartData
 from pptx.dml.color import RGBColor
@@ -96,6 +99,14 @@ def prepare_content(slide, tag, title, lead):
 def new_slide_after(model, after_index):
     """A slide with the frame (top bar, section tag, title, lead) of model, placed after after_index."""
     s = prs.slides.add_slide(model.slide_layout)
+    # python-pptx names a new slide after the number of slides, which can be the name of a kept slide
+    # once others have been removed; take the first name that no part of the package uses.
+    from pptx.opc.packuri import PackURI
+    used = {str(p.partname) for p in prs.part.package.iter_parts() if p is not s.part}
+    n = 1
+    while f"/ppt/slides/slide{n}.xml" in used:
+        n += 1
+    s.part.partname = PackURI(f"/ppt/slides/slide{n}.xml")
     for sh in list(s.shapes):
         sh._element.getparent().remove(sh._element)
     for sh in model.shapes:
@@ -119,7 +130,8 @@ def slide_for(title, model, after_index):
 ABBR = {
     "APRS": "Automatic Packet Reporting System", "AX.25": "Amateur X.25", "CD": "compact disc",
     "CRC": "cyclic redundancy check", "DCD": "data carrier detect", "FCS": "frame check sequence",
-    "FIR": "finite impulse response", "FM": "frequency modulation", "HDLC": "High-Level Data Link Control",
+    "FIR": "finite impulse response", "FM": "frequency modulation", "IF": "intermediate frequency",
+    "C/N": "carrier-to-noise ratio", "HDLC": "High-Level Data Link Control",
     "LSB": "least significant bit", "NRZI": "non-return-to-zero inverted", "PCM": "pulse code modulation",
     "PID": "protocol identifier", "PLL": "phase-locked loop", "SSID": "secondary station identifier",
     "TNC": "terminal node controller", "UI": "unnumbered information",
@@ -236,6 +248,82 @@ set_notes(bm, "The receiver was compared with Dire Wolf 1.8.2 on the TNC Test CD
     "the rule now merges only copies that end within half a frame of each other. The programs, scripts and results "
     "are kept in the folder aprs-tests of the repository, and the CD can be downloaded from wa8lmf.net/TNCtest.")
 
+# ---- APRS Decoding in RF Noise (after the benchmark): aprs-tests/results/6-rf-sweep.csv -----------
+import csv
+from collections import defaultdict
+from pptx.enum.dml import MSO_LINE_DASH_STYLE
+from pptx.enum.chart import XL_MARKER_STYLE, XL_TICK_LABEL_POSITION
+RF_CSV = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "aprs-tests", "results", "6-rf-sweep.csv")
+bm_i, bm = find("APRS Decoder Benchmark")
+rfs = slide_for("APRS Decoding in RF Noise", dec, bm_i)
+prepare_content(rfs, "Software", "APRS Decoding in RF Noise",
+                "Through a simulated FM link, WaveDeck needs 0.7 dB less signal than Dire Wolf A+.")
+found, trials = defaultdict(lambda: defaultdict(int)), defaultdict(int)
+RF_NAMES = ["Dire Wolf A+", "Dire Wolf A+ -F 1", "WaveDeck, no repair", "WaveDeck"]
+for row in csv.DictReader(open(RF_CSV)):
+    lv = float(row["cnr_db"]); trials[lv] += 1
+    for n in RF_NAMES:
+        found[n][lv] += int(row[f"{n} found"])
+levels = sorted((l for l in trials if l >= 5), reverse=True)
+cd = CategoryChartData()
+cd.categories = [f"{l:g}" for l in levels]
+labels = {"Dire Wolf A+": "Dire Wolf A+", "Dire Wolf A+ -F 1": "Dire Wolf A+, 1-bit repair",
+          "WaveDeck, no repair": "WaveDeck without repair", "WaveDeck": "WaveDeck"}
+for n in RF_NAMES:
+    cd.add_series(labels[n], [round(100 * found[n][l] / (10 * trials[l]), 1) for l in levels])
+gf = rfs.shapes.add_chart(XL_CHART_TYPE.LINE_MARKERS, Inches(0.55), Inches(1.32), Inches(6.05), Inches(3.45), cd)
+gf.name = "RF noise chart"; ch = gf.chart
+ch.has_legend = True; ch.legend.position = XL_LEGEND_POSITION.BOTTOM; ch.legend.include_in_layout = False
+ch.legend.font.size = Pt(9.5); ch.legend.font.name = "Arial"; ch.legend.font.color.rgb = GREY_TXT
+STY = {0: (GREY, False, XL_MARKER_STYLE.CIRCLE), 1: (NAVY, False, XL_MARKER_STYLE.SQUARE),
+       2: (OCHRE, True, XL_MARKER_STYLE.TRIANGLE), 3: (OCHRE, False, XL_MARKER_STYLE.DIAMOND)}
+for k, ser in enumerate(ch.plots[0].series):
+    colour, dashed, mark = STY[k]
+    ser.smooth = False
+    ser.format.line.color.rgb = colour; ser.format.line.width = Pt(2.25 if k == 3 else 1.5)
+    if dashed:
+        ser.format.line.dash_style = MSO_LINE_DASH_STYLE.DASH
+    ser.marker.style = mark; ser.marker.size = 5
+    ser.marker.format.fill.solid(); ser.marker.format.fill.fore_color.rgb = colour
+    ser.marker.format.line.color.rgb = colour
+cat = ch.category_axis; cat.tick_labels.font.size = Pt(9); cat.tick_labels.font.name = "Arial"
+cat.tick_labels.font.color.rgb = RGBColor(0x59, 0x59, 0x59); cat.format.line.color.rgb = RGBColor(0xBF, 0xBF, 0xBF)
+cat.has_title = True; cat.axis_title.text_frame.text = "C/N in a 12 kHz IF bandwidth (dB)"
+r_ = cat.axis_title.text_frame.paragraphs[0].runs[0]; r_.font.size = Pt(9.5); r_.font.bold = False
+r_.font.name = "Arial"; r_.font.color.rgb = GREY_TXT
+val = ch.value_axis; val.minimum_scale = 0; val.maximum_scale = 100; val.major_unit = 20
+val.has_major_gridlines = True; val.major_gridlines.format.line.color.rgb = RGBColor(0xE3, 0xE3, 0xE3)
+val.tick_labels.font.size = Pt(9); val.tick_labels.font.name = "Arial"; val.tick_labels.number_format = '0"%"'
+val.tick_labels.number_format_is_linked = False
+val.tick_labels.font.color.rgb = RGBColor(0x59, 0x59, 0x59); val.format.line.fill.background()
+textbox(rfs, 0.55, 4.82, 6.05, 0.4, "Ten recorded packets, pre-emphasised, at 3 kHz deviation, with RF noise, a "
+        "discriminator and de-emphasis; 400 packets per point. 7 dB C/N is about −121 dBm for a 5 dB noise figure.",
+        size=8.5, color=GREY_TXT, name="Method note", anchor=MSO_ANCHOR.TOP)
+RF_CALLS = [("7.2 dB", "C/N at which WaveDeck decodes half the packets; Dire Wolf A+ needs 7.9 dB"),
+            ("98% / 95%", "decoded at 10 dB, WaveDeck and Dire Wolf with its repair"),
+            ("2 / 6", "false frames in 8,400 packets, WaveDeck and Dire Wolf with its repair")]
+for i, (big, small) in enumerate(RF_CALLS):
+    y = 1.38 + i * 1.15
+    card(rfs, 6.8, y, 2.65, 1.02, f"Callout card {i + 1}")
+    textbox(rfs, 6.93, y + 0.06, 2.4, 0.42, big, size=22, bold=True, color=OCHRE, name=f"Callout figure {i + 1}")
+    textbox(rfs, 6.93, y + 0.47, 2.4, 0.5, small, size=9.5, color=GREY_TXT, name=f"Callout text {i + 1}")
+set_notes(rfs, "To compare the decoders on weak signals, the ten packets of the recording among the unit tests were "
+    "sent through a simulated FM link. The recorded audio was pre-emphasised again and modulated a carrier with a "
+    "peak deviation of 3 kHz for as long as each station had transmitted, white noise was added at a chosen "
+    "carrier-to-noise ratio in an IF bandwidth of 12 kHz, and the signal was demodulated by a discriminator, "
+    "de-emphasised and delivered at 16 kHz, as by the radio. Without noise the link returns the recorded audio, so "
+    "every decoder starts from what it decoded from the radio. Forty sets of noise were drawn at each ratio, giving "
+    "400 packets per point, and only frames identical to those of the clean recording were counted. Because of the "
+    "FM threshold, every decoder passes from nearly all packets to almost none within about 4 dB. WaveDeck decoded "
+    "half of the packets at about 7.2 dB, Dire Wolf with A+ and its repair of single bits at 7.3 dB, Dire Wolf with "
+    "A+ alone at 7.9 dB, and WaveDeck without repair at 8.0 dB, so the advantage of about 0.7 dB over A+ comes from "
+    "repair: near the threshold the noise arrives as clicks that upset every slicer at once. Above the threshold "
+    "WaveDeck decoded 98 per cent of the packets at 10 dB, against 95 per cent for Dire Wolf with repair. In 8,400 "
+    "packets WaveDeck produced two false frames and Dire Wolf with repair six, all below 9 dB. A ratio of 7 dB "
+    "corresponds to about minus 121 dBm at the antenna if the receiver noise figure is 5 dB, which is assumed. The "
+    "simulation has no fading and does not reproduce the IF filter of the IC-705, so it compares the decoders rather "
+    "than predicting the range of a station. The script is aprs-tests/scripts/rf_sweep.py.")
+
 # ---- Repository Organisation: the aprs-tests folder ------------------------------------------
 _, repo = find("Repository Organisation")
 for sh in repo.shapes:
@@ -254,11 +342,10 @@ if "aprs-tests" not in notes:
               "Wolf, among them a copy of the receiver in C, together with their results.")
     set_notes(repo, notes)
 
-# ---- Implementation in Swift: sizes after repair was added (packet layer 769 lines of code; 82 tests)
+# ---- Implementation in Swift: sizes after repair was added (packet layer 769 lines of code; still 80 tests)
 _, im = find("Implementation in Swift")
 for sh in im.shapes:
     if sh.name == "Stat 1 value": set_text(sh, "7,300")
-    if sh.name == "Stat 3 value": set_text(sh, "82")
     if sh.name == "Code per layer":
         old = sh.chart.plots[0]
         labels = [str(c) for c in old.categories]
@@ -267,15 +354,97 @@ for sh in im.shapes:
         cd.add_series(old.series[0].name, vals); sh.chart.replace_data(cd)
 para = im.notes_slide.notes_text_frame.paragraphs[0]
 notes = para.text
-for a, b in (("about 9,350 lines", "about 9,500 lines"), ("about 7,200 are code", "about 7,300 are code"),
-             ("Eighty unit tests", "Eighty-two unit tests")):
+for a, b in (("about 9,350 lines", "about 9,500 lines"), ("about 7,200 are code", "about 7,300 are code")):
     notes = notes.replace(a, b)
 set_notes(im, notes)
-for sh in repo.shapes:
-    if sh.name == "Folder group 2 text":
-        for p_ in sh.text_frame.paragraphs:
-            for r in p_.runs:
-                r.text = r.text.replace("80 unit tests", "82 unit tests")
+
+# ---- APRS Received and Sent: the screenshot of 15 December 2026 (doc/figures/fig16-packet-window.png)
+FIG16 = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "fig16-packet-window.png")
+_, pw = find("APRS Received and Sent")
+for sh in list(pw.shapes):
+    if sh.name == "Main and Packet windows":
+        el = sh._element; parent = el.getparent(); index = parent.index(el)
+        rid = el.blipFill.blip.rEmbed; descr = el.nvPicPr.cNvPr.get("descr")
+        pic = pw.shapes.add_picture(FIG16, sh.left, sh.top, sh.width)          # height from the image
+        pic.name = "Main and Packet windows"
+        pic._element.nvPicPr.cNvPr.set("descr", "WaveDeck's main window and Packet window on the Mac, with twelve "
+                                       "APRS frames from eight stations decoded on 145.175 MHz")
+        parent.remove(pic._element); parent.insert(index, pic._element)
+        parent.remove(el)
+        if rid != pic._element.blipFill.blip.rEmbed:      # the same image again keeps its relationship
+            pw.part.drop_rel(rid)
+        for c in pw.shapes:
+            if c.name == "RX card":
+                c.height = pic.height + Inches(0.1)
+notes = pw.notes_slide.notes_text_frame.paragraphs[0].text
+tail = notes[notes.index("On the right, the station page of aprs.fi"):]
+tail = tail.replace("at 22:48 the same evening", "at 22:48 on 14 December 2026")
+set_notes(pw, "Reception and transmission are shown together. On the left, the main window and the Packet window are "
+    "shown side by side on the Mac. The radio is tuned to 145.175 MHz, the APRS frequency in Australia, in FM with "
+    "the squelch fully open, and the scope is paused on a strong packet transmission, whose spectrum rises well above "
+    "the noise at the centre of the display. The Packet window lists twelve frames from eight stations, received over "
+    "about ten minutes, each with the time, the source station, a summary and the raw frame, and its top row reports "
+    "that no received audio was lost on the network. Most were relayed by the VK2AMW-3 digipeater. They include two "
+    "bush fire incident objects passed on from the Internet as third-party traffic by VK2HFF-5, an object for the "
+    "repeater on 146.850 MHz, the beacons of the digipeaters VK2RHR-1 and VK2RAG-1, the first with its voltage and "
+    "temperature and a telemetry frame, two weather reports and a node beacon from VK2RZ, and three Mic-E reports "
+    "from the handheld station VK2APL. " + tail)
+
+# ---- Title slide and "The Main Window": the main window of 15 December 2026 (figures/source/main-window.png,
+# 958 x 835 pixels, the window below its title bar), which is narrower than the earlier screenshot.
+MAIN = os.path.join(os.path.dirname(os.path.abspath(__file__)), "main-window.png")
+MAIN_W, MAIN_H = 958, 835
+
+
+def swap_picture(slide, name, x, y, h, descr=None):
+    """Replace the picture called name by MAIN, h inches high at (x, y), keeping its place in the z-order."""
+    for sh in list(slide.shapes):
+        if sh.name == name:
+            el = sh._element; parent = el.getparent(); index = parent.index(el)
+            rid = el.blipFill.blip.rEmbed; old_descr = el.nvPicPr.cNvPr.get("descr")
+            pic = slide.shapes.add_picture(MAIN, Inches(x), Inches(y), height=Inches(h))
+            pic.name = name
+            if descr or old_descr:
+                pic._element.nvPicPr.cNvPr.set("descr", descr or old_descr)
+            parent.remove(pic._element); parent.insert(index, pic._element)
+            parent.remove(el)
+            if rid != pic._element.blipFill.blip.rEmbed:
+                slide.part.drop_rel(rid)
+            return pic
+
+
+# Title slide: the drawn window keeps its height and right edge and narrows to the picture.
+title_slide = prs.slides[0]
+H1 = 3.08; W1 = H1 * MAIN_W / MAIN_H; X1 = 9.7 - W1
+swap_picture(title_slide, "App screenshot", X1, 1.39, H1)
+for sh in title_slide.shapes:
+    if sh.name == "Window frame":
+        sh.left = Inches(X1); sh.width = Inches(W1)
+    elif sh.name.startswith("Window button "):
+        k = int(sh.name.split()[-1]); sh.left = Inches(X1 + 0.12 + 0.15 * (k - 1))
+    elif sh.name == "Window title":
+        sh.left = Inches(X1 + W1 / 2 - sh.width / 914400 / 2)
+
+# The Main Window: the picture keeps its height and is centred in the space it had; markers follow it.
+_, mw = find("The Main Window")
+H4 = 3.45; W4 = H4 * MAIN_W / MAIN_H; X4 = 0.61 + (4.82 - W4) / 2; Y4 = 1.38
+swap_picture(mw, "Main window", X4, Y4, H4)
+MARKERS = {1: (282, 31), 2: (150, 60), 3: (504, 60), 4: (735, 60), 5: (878, 60), 6: (722, 147), 7: (62, 183),
+           8: (808, 183), 9: (678, 210), 10: (712, 246), 11: (785, 307), 12: (592, 337), 13: (545, 600)}
+for sh in mw.shapes:
+    if sh.name.startswith("Marker "):
+        px, py = MARKERS[int(sh.name.split()[-1])]
+        sh.left = Inches(X4 + px * W4 / MAIN_W) - sh.width // 2
+        sh.top = Inches(Y4 + py * H4 / MAIN_H) - sh.height // 2
+para = mw.notes_slide.notes_text_frame.paragraphs[0]
+notes = para.text
+old = notes[notes.index("In the example,"):]
+notes = notes.replace(old, "In the example, the repeater on 146.825 MHz is received, with a negative offset of 600 kHz "
+    "set for transmission, the narrowest FM filter selected and the scope centred on the tuned frequency with a span of "
+    "plus or minus 5 kHz. A transmission on the repeater appears in the spectrum and fills the waterfall around the red "
+    "line. In a narrower window the mode buttons are replaced by a menu and the transmit meters move to a row of their "
+    "own, as here.")
+set_notes(mw, notes)
 
 # Shapes added with python-pptx carry a theme style that adds a shadow; the template uses none.
 for sl in prs.slides:
