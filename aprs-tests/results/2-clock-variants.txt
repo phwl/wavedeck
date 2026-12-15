@@ -1,4 +1,4 @@
-3. Bit-clock variants (packet-lab; frames decoded, then slips counted by -a)
+3. Bit-clock variants, without repair (packet-lab -r 0 0; frames decoded, then slips counted by -a)
 variant                      t1-16 t2-16  t1-8  t2-8  slips: t1-16 t2-16 t1-8 t2-8
 base                          1014  1005  1011  1005  615  761  632  893
 I                             1013  1006  1013  1001  527  793  695  961

@@ -3,10 +3,11 @@
 //
 // 1. Repair (-r). When the frame between two flags fails its CRC, and the frame followed a preamble
 //    (three flags within 120 bits), the least reliable tone decisions are flipped, in order of
-//    the summed |mark - g*space| margins, until the CRC passes and every address is a valid
-//    call sign. A flipped tone changes two adjacent bits after NRZI. Optionally single bits
-//    (-s, as Dire Wolf's -F 1 does) and clock slips (-l: delete or repeat one tone) are tried.
-//    Repair is an experiment: it is not in the app.
+//    the summed |mark - g*space| margins, until the CRC passes, every address is a valid call
+//    sign and the frame is UI with no layer 3 (03 F0; -u drops that last check). A flipped tone
+//    changes two adjacent bits after NRZI. The app uses up to 2 flips in 78 tries (-r 2 78, the
+//    default here); -r 0 0 turns repair off. Optionally single bits (-s, as Dire Wolf's -F 1
+//    does) and clock slips (-l: delete or repeat one tone) are tried as well.
 // 2. Slicer failures (-a). When a slicer fails on a frame that another slicer decodes, the
 //    decoded copy is re-encoded and compared with what the failing slicer heard: the number of
 //    bit errors, whether the length differs (a clock slip), and how the wrong bits ranked by margin.
@@ -27,7 +28,8 @@
 //    dropped. The app uses f = 0.5 (the default here); -W 0 restores the former rule, 2 s.
 //
 //   packet-lab file.wav [options]
-//     -r F T  repair with up to F tone flips (1..3) among the 12 least reliable, at most T tries
+//     -r F T  repair with up to F tone flips (0..3) among the 12 least reliable, at most T tries
+//             (default 2 78, as the app; 0 0 = no repair)   -u  repaired frames need not be UI
 //     -s      also single-bit flips        -l K   also slips at the K least reliable tones
 //     -a      slicer-failure analysis      -T f   missed-frame analysis against truth file f
 //     -v      list frames: time, path, slicer gain, R if repaired, addresses and info
@@ -120,7 +122,7 @@ typedef struct { float gain; double step, phase; int level, lastTone; HDLC h;
 // -L kl ks locked/searching gains; -M m: 1 = locked while after a preamble, 2 = locked by edge timing (DCD)
 static int C_INTERP = 0, C_LOCK = 0; static double C_HYST = 0, C_DEB = 0, C_KL = 0.3, C_KS = 0.3;
 static long C_edges = 0; static double DUP_FRAC = 0.5; // -W f: duplicates only within f x the frame's duration (0 = 2 s)
-static int R_K = 12, R_MAXF = 3, R_TRIES = 300, R_ON = 0, R_SINGLE = 0, R_SLIP = 0; static long slipRepaired = 0;
+static int R_K = 12, R_MAXF = 2, R_TRIES = 78, R_ON = 1, R_SINGLE = 0, R_SLIP = 0, R_UI = 1; static long slipRepaired = 0;   // repair as the app
 static long repairAttempts = 0, repaired = 0;
 // raw (stuffed, NRZI-decoded) bits from tones; returns body length or 0
 static int frame_from_raw(const uint8_t *R, int n, uint8_t *out) {
@@ -144,6 +146,11 @@ static int addr_strict(const uint8_t *b, int n) {     // every address is letter
         int last = b[i + 6] & 1; i += 7; if (last) return a >= 1;
     }
     return 0;
+}
+static int aprs_ui(const uint8_t *b, int n) {     // -U: a repaired frame must be UI with no layer 3 (03 F0)
+    if (!R_UI) return 1;
+    int i = 0; while (i + 7 <= n && !(b[i + 6] & 1)) i += 7;
+    i += 7; return i + 1 < n && b[i] == 0x03 && b[i + 1] == 0xF0;
 }
 typedef struct { double cost; int idx[4]; int n; } Combo;
 // ---- Analysis: errors of failed segments against a frame decoded by another slicer ----------
@@ -213,7 +220,7 @@ static int repair(Slicer *sl, uint8_t *out) {
         for (int k = 0; k < C[t].n; k++) { int u = C[t].idx[k], i = pos[u % K]; R[i] ^= 1; if (u < K) R[i + 1] ^= 1; }
         int len = frame_from_raw(R, n, out);
         for (int k = 0; k < C[t].n; k++) { int u = C[t].idx[k], i = pos[u % K]; R[i] ^= 1; if (u < K) R[i + 1] ^= 1; }
-        if (len && addr_strict(out, len)) { repaired++; return len; }
+        if (len && addr_strict(out, len) && aprs_ui(out, len)) { repaired++; return len; }
     }
     if (!R_SLIP) return 0;
     // clock slips: delete or duplicate one of the least reliable tone decisions
@@ -229,7 +236,7 @@ static int repair(Slicer *sl, uint8_t *out) {
         for (int i = 0; i < n; i++) { if (i == i0) { if (ins) T2[m++] = sl->tone[i]; else continue; } T2[m++] = sl->tone[i]; }
         int lastT = sl->prevTone; for (int i = 0; i < m; i++) { R2[i] = T2[i] == lastT; lastT = T2[i]; }
         int len = frame_from_raw(R2, m, out);
-        if (len && addr_strict(out, len)) { repaired++; slipRepaired++; return len; }
+        if (len && addr_strict(out, len) && aprs_ui(out, len)) { repaired++; slipRepaired++; return len; }
     }
     return 0;
 }
@@ -360,9 +367,11 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[a], "-p")) { a++; useRaw = strcmp(argv[a], "bp") != 0; useBp = strcmp(argv[a], "raw") != 0; }
         else if (!strcmp(argv[a], "-v")) verbose = 1;
         else if (!strcmp(argv[a], "-s")) R_SINGLE = 1;
+        else if (!strcmp(argv[a], "-U")) R_UI = 1;
+        else if (!strcmp(argv[a], "-u")) R_UI = 0;
         else if (!strcmp(argv[a], "-a")) A_ON = 1;
         else if (!strcmp(argv[a], "-l")) R_SLIP = atoi(argv[++a]);
-        else if (!strcmp(argv[a], "-r")) { R_ON = 1; R_MAXF = atoi(argv[++a]); R_TRIES = atoi(argv[++a]); }
+        else if (!strcmp(argv[a], "-r")) { R_MAXF = atoi(argv[++a]); R_TRIES = atoi(argv[++a]); R_ON = R_MAXF > 0; }
         else if (!strcmp(argv[a], "-k")) kpll = atof(argv[++a]);
         else if (!strcmp(argv[a], "-I")) C_INTERP = 1;
         else if (!strcmp(argv[a], "-T")) T_FILE = argv[++a];

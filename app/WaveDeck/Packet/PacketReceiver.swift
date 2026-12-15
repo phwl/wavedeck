@@ -16,6 +16,9 @@
 // only at +1.5 to +4.5 dB. A frame decoded by more than one slicer is reported once,
 // and a frame sent twice is reported twice.
 //
+// When a frame that followed a preamble fails its FCS, the slicer tries to repair it by
+// inverting one or two of its least reliable tone decisions (FrameRepair, in HDLC.swift).
+//
 // Busy detection (DCD) uses only the 0 dB slicers, so extra slicers do not make the
 // channel look busy more often.
 //
@@ -104,21 +107,48 @@ struct PacketReceiver {
 
     /// One comparison of the tones, with its own bit clock, NRZI and HDLC decoder.
     private struct Slicer {
+        /// Tone decisions kept for repair between two flags (a longest frame is about 3,300).
+        static let maximumHistory = 4000
+
         let spaceGain: Float
         var clock: BitClock
         var hdlc = HDLCDecoder()
         var lastTone = true
+        // Tone decisions since the last flag, with their margins |mark − g × space|, for repair
+        var recentTones: [Bool] = []
+        var recentMargins: [Float] = []
+        var toneBeforeFrame = true
+        var historyOverflowed = false
 
         init(sampleRate: Double, gainDB: Double) {
             spaceGain = Float(pow(10, gainDB / 20))
             clock = BitClock(sampleRate: sampleRate)
+            recentTones.reserveCapacity(Self.maximumHistory)
+            recentMargins.reserveCapacity(Self.maximumHistory)
         }
 
         mutating func process(_ tones: (mark: Float, space: Float)) -> [UInt8]? {
-            guard let tone = clock.process(tones.mark - spaceGain * tones.space) else { return nil }
+            let decision = tones.mark - spaceGain * tones.space
+            guard let tone = clock.process(decision) else { return nil }
             let bit = tone == lastTone                      // NRZI: no change of tone = 1
             lastTone = tone
-            return hdlc.process(bit)
+            if recentTones.count < Self.maximumHistory {
+                recentTones.append(tone)
+                recentMargins.append(abs(decision))
+            } else {
+                historyOverflowed = true
+            }
+            var frame = hdlc.process(bit)
+            if hdlc.flagReceived {
+                if frame == nil, hdlc.closedFrameFollowedPreamble, !historyOverflowed {
+                    frame = FrameRepair.repair(tones: recentTones, margins: recentMargins, previous: toneBeforeFrame)
+                }
+                recentTones.removeAll(keepingCapacity: true)
+                recentMargins.removeAll(keepingCapacity: true)
+                toneBeforeFrame = tone
+                historyOverflowed = false
+            }
+            return frame
         }
     }
 }

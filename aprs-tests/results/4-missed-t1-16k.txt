@@ -1,4 +1,4 @@
-4. t1-16k: WaveDeck against the frames of Dire Wolf A+ (missed frames aligned with every slicer)
+4. t1-16k: WaveDeck without repair against the frames of Dire Wolf A+ (missed frames aligned with every slicer)
 1014 frames  (first found by: unfiltered 999, band-pass 15)
   reported, not in Dire Wolf:  290.59 s  59 bytes
   reported, not in Dire Wolf:  468.07 s  36 bytes

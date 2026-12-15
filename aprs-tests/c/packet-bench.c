@@ -6,11 +6,12 @@
 // model of the receiver on every IC-705 recording, and a 26-minute track in a few seconds.
 // It is not part of the app: when the Swift receiver changes, change this copy to match.
 //
-//   packet-bench file.wav [-g gains] [-p both|raw|bp] [-k pll] [-w ms] [-d s] [-v]
+//   packet-bench file.wav [-g gains] [-p both|raw|bp] [-k pll] [-w ms] [-d s] [-n] [-v]
 //     -g  slicer gains in dB, comma separated (default -3,-1.5,0,...,9)
 //     -p  paths: both (default), raw (unfiltered only) or bp (band-pass only)
 //     -k  bit-clock gain (default 0.3)       -w  correlator window in ms (default 1.125)
-//     -d  peak decay in s (default 0.5)      -v  list each frame
+//     -d  peak decay in s (default 0.5)      -v  list each frame (R: repaired)
+//     -n  no repair (the receiver before repair was added)
 // Prints the number of distinct frames as PacketReceiver reports them (duplicate window: half
 // the frame's own duration, so that a frame sent twice back to back counts twice),
 // and which path and slicer found each first. 16-bit WAV, any rate, channels averaged.
@@ -56,7 +57,7 @@ static float fir_proc(FIR *f, float x) {
     f->idx = (f->idx + 1) % f->n; return s;
 }
 
-typedef struct { int ones, inFrame, nbits; uint8_t bits[MAXBITS]; } HDLC;
+typedef struct { int ones, inFrame, nbits, flag; long bitno, flags[8]; int nflags; uint8_t bits[MAXBITS]; } HDLC;
 static uint16_t fcs(const uint8_t *b, int n) {
     uint16_t crc = 0xFFFF;
     for (int i = 0; i < n; i++) { crc ^= b[i]; for (int k = 0; k < 8; k++) crc = (crc & 1) ? (crc >> 1) ^ 0x8408 : crc >> 1; }
@@ -78,17 +79,76 @@ static int h_finish(HDLC *h, uint8_t *out) {
     return fcs(out, nb - 2) == rx ? nb - 2 : 0;
 }
 static int h_proc(HDLC *h, int bit, uint8_t *out) {
+    h->bitno++; h->flag = 0;
     if (bit) {
         if (++h->ones >= 7) { h->inFrame = 0; h->nbits = 0; return 0; }
         h_append(h, 1); return 0;
     }
     int ones = h->ones; h->ones = 0;
-    if (ones == 6) { int r = h_finish(h, out); h->inFrame = 1; h->nbits = 0; return r; }
+    if (ones == 6) { h->flag = 1; int r = h_finish(h, out); h->inFrame = 1; h->nbits = 0; return r; }
     if (ones == 5) return 0;
     h_append(h, 0); return 0;
 }
 
-typedef struct { float gain; double step, phase; int level, lastTone; HDLC h; } Slicer;
+// ---- FrameRepair (HDLC.swift): invert one or two of the 12 least reliable tones, cheapest first
+#define MAXRAW 4000
+typedef struct { float gain; double step, phase; int level, lastTone; HDLC h;
+                 uint8_t tone[MAXRAW]; float margin[MAXRAW]; int nraw, prevTone, overflow, preamble; } Slicer;
+static int frame_from_raw(const uint8_t *R, int n, uint8_t *out) {   // unstuff, length, FCS
+    static uint8_t bits[MAXRAW]; int nb = 0, ones = 0;
+    for (int i = 0; i < n; i++) {
+        if (R[i]) { if (++ones > 5) return 0; bits[nb++] = 1; }
+        else { if (ones == 5) { ones = 0; continue; } ones = 0; bits[nb++] = 0; }
+    }
+    if (nb % 8 || nb / 8 < 18 || nb / 8 > 400) return 0;
+    int len = nb / 8; memset(out, 0, len);
+    for (int i = 0; i < nb; i++) if (bits[i]) out[i / 8] |= 1 << (i % 8);
+    return fcs(out, len - 2) == (out[len - 2] | out[len - 1] << 8) ? len - 2 : 0;
+}
+static int plausible(const uint8_t *b, int n) {       // call-sign addresses, 2 to 10, then 03 F0
+    int i = 0;
+    for (int count = 1; count <= 10; count++) {
+        if (i + 7 > n) return 0;
+        for (int k = 0; k < 6; k++) { int c = b[i + k] >> 1;
+            if ((b[i + k] & 1) || !((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == ' ')) return 0; }
+        int last = b[i + 6] & 1; i += 7;
+        if (last) return count >= 2 && i + 1 < n && b[i] == 0x03 && b[i + 1] == 0xF0;
+    }
+    return 0;
+}
+typedef struct { float cost; int order, a, b; } Try;
+static int cmp_try(const void *x, const void *y) {
+    const Try *p = x, *q = y;
+    if (p->cost != q->cost) return p->cost < q->cost ? -1 : 1;
+    return p->order - q->order;
+}
+static long repairs = 0;
+static int repair(const Slicer *sl, uint8_t *out) {
+    int n = sl->nraw - 8;                               // without the closing flag
+    if (n < 18 * 8 || n > 330 * 8) return 0;
+    int pos[12], used[MAXRAW] = {0};
+    for (int k = 0; k < 12; k++) {                      // least reliable, earlier first on ties
+        int best = -1;
+        for (int i = 0; i < n - 1; i++) if (!used[i] && (best < 0 || sl->margin[i] < sl->margin[best])) best = i;
+        pos[k] = best; used[best] = 1;
+    }
+    Try T[78]; int nt = 0;
+    for (int i = 0; i < 12; i++) {
+        T[nt] = (Try){sl->margin[pos[i]], nt, pos[i], -1}; nt++;
+        for (int j = i + 1; j < 12; j++) { T[nt] = (Try){sl->margin[pos[i]] + sl->margin[pos[j]], nt, pos[i], pos[j]}; nt++; }
+    }
+    qsort(T, nt, sizeof *T, cmp_try);
+    static uint8_t R[MAXRAW]; int last = sl->prevTone;
+    for (int i = 0; i < n; i++) { R[i] = sl->tone[i] == last; last = sl->tone[i]; }
+    for (int t = 0; t < nt && t < 78; t++) {
+        int ab[2] = {T[t].a, T[t].b};
+        for (int k = 0; k < 2; k++) if (ab[k] >= 0) { R[ab[k]] ^= 1; R[ab[k] + 1] ^= 1; }
+        int len = frame_from_raw(R, n, out);
+        for (int k = 0; k < 2; k++) if (ab[k] >= 0) { R[ab[k]] ^= 1; R[ab[k] + 1] ^= 1; }
+        if (len && plausible(out, len)) { repairs++; return len; }
+    }
+    return 0;
+}
 typedef struct { int filtered; FIR fir; Corr m, s; float mp, sp, att, dec; Slicer sl[MAXS]; int ns; } Path;
 
 static int ax25_ok(const uint8_t *b, int n) {         // AX25Frame(bytes:) succeeds
@@ -108,11 +168,12 @@ static Rec recent[256]; static int nrecent = 0;
 
 int main(int argc, char **argv) {
     const char *file = NULL; double gains[MAXS] = {-3, -1.5, 0, 1.5, 3, 4.5, 6, 7.5, 9}; int ng = 9;
-    int useRaw = 1, useBp = 1, verbose = 0; double kpll = 0.3, wins = 1.125e-3, decs = 0.5;
+    int useRaw = 1, useBp = 1, verbose = 0, noRepair = 0; double kpll = 0.3, wins = 1.125e-3, decs = 0.5;
     for (int a = 1; a < argc; a++) {
         if (!strcmp(argv[a], "-g")) { ng = 0; char *s = strtok(argv[++a], ","); while (s) { gains[ng++] = atof(s); s = strtok(NULL, ","); } }
         else if (!strcmp(argv[a], "-p")) { a++; useRaw = strcmp(argv[a], "bp") != 0; useBp = strcmp(argv[a], "raw") != 0; }
         else if (!strcmp(argv[a], "-v")) verbose = 1;
+        else if (!strcmp(argv[a], "-n")) noRepair = 1;
         else if (!strcmp(argv[a], "-k")) kpll = atof(argv[++a]);
         else if (!strcmp(argv[a], "-w")) wins = atof(argv[++a]) * 1e-3;
         else if (!strcmp(argv[a], "-d")) decs = atof(argv[++a]);
@@ -145,7 +206,7 @@ int main(int argc, char **argv) {
         q->ns = ng;
         for (int k = 0; k < ng; k++) { Slicer *s = &q->sl[k]; memset(s, 0, sizeof *s); s->gain = (float)pow(10, gains[k] / 20); s->step = 1200.0 / fs; s->lastTone = 1; }
     }
-    long total = 0, byPath[2] = {0}, bySlicer[MAXS] = {0}, window = (long)fs * 2;
+    long total = 0, repairedReported = 0, byPath[2] = {0}, bySlicer[MAXS] = {0}, window = (long)fs * 2;
     uint8_t out[512];
     for (long t = 0; t < frames; t++) {
         float x = 0; for (int c = 0; c < ch; c++) x += pcm[t * ch + c]; x = x / ch / 32768.0f;
@@ -158,13 +219,24 @@ int main(int argc, char **argv) {
             float mn = m / fmaxf(q->mp, 1e-6f), sn = s / fmaxf(q->sp, 1e-6f);
             for (int k = 0; k < q->ns; k++) {
                 Slicer *sl = &q->sl[k];
-                int now = (mn - sl->gain * sn) > 0;
+                float v = mn - sl->gain * sn; int now = v > 0;
                 if (now != sl->level) { sl->phase -= kpll * (sl->phase - 0.5); sl->level = now; }
                 sl->phase += sl->step;
                 if (sl->phase < 1) continue;
                 sl->phase -= 1;
                 int tone = sl->level, bit = tone == sl->lastTone; sl->lastTone = tone;
-                int n = h_proc(&sl->h, bit, out);
+                if (sl->nraw < MAXRAW) { sl->tone[sl->nraw] = tone; sl->margin[sl->nraw] = fabsf(v); sl->nraw++; }
+                else sl->overflow = 1;
+                int n = h_proc(&sl->h, bit, out), wasRepair = 0;
+                if (sl->h.flag) {
+                    if (!n && !noRepair && sl->preamble && !sl->overflow) { n = repair(sl, out); wasRepair = n > 0; }
+                    // preamble for the next frame: three flags within 120 bits (HDLCDecoder)
+                    HDLC *h = &sl->h; if (h->nflags == 8) { memmove(h->flags, h->flags + 1, 7 * sizeof(long)); h->nflags = 7; }
+                    h->flags[h->nflags++] = h->bitno;
+                    int recentFlags = 0; for (int r = 0; r < h->nflags; r++) if (h->bitno - h->flags[r] <= 120) recentFlags++;
+                    sl->preamble = recentFlags >= 3;
+                    sl->nraw = 0; sl->overflow = 0; sl->prevTone = tone;
+                }
                 if (!n) continue;
                 // isNew: drop entries older than 2 s, then look for the same bytes ending within half
                 // the frame's duration (the same transmission heard by another slicer)
@@ -174,9 +246,9 @@ int main(int argc, char **argv) {
                 if (dup) continue;
                 if (nrecent < 256) { memcpy(recent[nrecent].b, out, n); recent[nrecent].n = n; recent[nrecent].t = t; nrecent++; }
                 if (!ax25_ok(out, n)) continue;
-                total++; byPath[q->filtered]++; bySlicer[k]++;
+                total++; byPath[q->filtered]++; bySlicer[k]++; if (wasRepair) repairedReported++;
                 if (verbose) {
-                    printf("%7.2f s p%d g%+.1f ", (double)t / fs, q->filtered, gains[k]);
+                    printf("%7.2f s p%d g%+.1f %s ", (double)t / fs, q->filtered, gains[k], wasRepair ? "R" : "-");
                     for (int i = 7; i < 13; i++) if ((out[i] >> 1) != ' ') putchar(out[i] >> 1);
                     printf("-%d>", (out[13] >> 1) & 15);
                     for (int i = 0; i < 6; i++) if ((out[i] >> 1) != ' ') putchar(out[i] >> 1);
@@ -186,6 +258,7 @@ int main(int argc, char **argv) {
         }
     }
     printf("%ld frames", total);
+    if (!noRepair) printf("  [repaired %ld]", repairedReported);
     if (np == 2) printf("  (first found by: unfiltered %ld, band-pass %ld)", byPath[0], byPath[1]);
     printf("\n  first found by slicer:");
     for (int k = 0; k < ng; k++) printf(" %+.1f:%ld", gains[k], bySlicer[k]);

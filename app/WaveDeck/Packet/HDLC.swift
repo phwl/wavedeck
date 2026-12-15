@@ -57,6 +57,15 @@ struct HDLCDecoder {
     private var recentFlags: [Int] = []                 // bit numbers of recent flags
     private var busyLatched = false
 
+    // For FrameRepair
+    private var openedAfterPreamble = false
+
+    /// The last bit completed a flag (which closed the frame before it, if there was one).
+    private(set) var flagReceived = false
+    /// The frame closed by that flag had begun after a preamble: three flags within 120 bits.
+    /// Only such frames are worth repairing; noise rarely produces a preamble.
+    private(set) var closedFrameFollowedPreamble = false
+
     /// A packet is being received (or its opening flags are being heard).
     var isBusy: Bool {
         recentFlags.count >= flagsForBusy || (busyLatched && inFrame)
@@ -64,6 +73,7 @@ struct HDLCDecoder {
 
     mutating func process(_ bit: Bool) -> [UInt8]? {
         bitCount += 1
+        flagReceived = false
         if let oldest = recentFlags.first, bitCount - oldest > flagWindowBits {
             recentFlags.removeFirst()
         }
@@ -83,6 +93,9 @@ struct HDLCDecoder {
         case 6:                                         // flag: 0 111111 0
             recentFlags.append(bitCount)
             if recentFlags.count >= flagsForBusy { busyLatched = true }
+            flagReceived = true
+            closedFrameFollowedPreamble = openedAfterPreamble
+            openedAfterPreamble = recentFlags.count >= flagsForBusy
             let frame = finishFrame()
             inFrame = true                              // a flag also opens the next frame
             bits.removeAll(keepingCapacity: true)
@@ -138,5 +151,104 @@ enum HDLCEncoder {
         }
         for _ in 0..<trailingFlags { out += flag }
         return out
+    }
+}
+
+/// Repair of a frame that failed its FCS. A wrong tone decision inverts two adjacent bits
+/// after NRZI decoding, and most frames that no slicer decodes have one to three wrong tones
+/// (WA8LMF TNC Test CD, aprs-tests). The least reliable decisions, those with the smallest
+/// |mark − g × space| when the bit was sampled, are inverted one or two at a time, cheapest
+/// first, until the FCS is correct. A repaired frame is kept only if every address is a
+/// plausible call sign and it is a UI frame with no layer 3 (control 03, PID F0), as APRS
+/// frames are. On the CD this adds 10 to 14 frames per track on Tracks 1 and 2; no frame came
+/// from 30 minutes of noise. Used by PacketReceiver only for frames that followed a preamble.
+enum FrameRepair {
+    /// How many of the least reliable tones are candidates.
+    static let candidates = 12
+    /// At most this many inversions are tried: 12 single and 66 double, so all of them.
+    static let maximumTries = 78
+    /// Longest frame repaired, in bits (330 bytes, with stuffing).
+    static let maximumBits = 330 * 8
+
+    /// tones: the slicer's tone decisions (true = mark) after the flag before the frame,
+    /// up to and including the closing flag; margins: their reliabilities; previous: the
+    /// tone before the first. Returns the frame without FCS, or nil.
+    static func repair(tones: [Bool], margins: [Float], previous: Bool) -> [UInt8]? {
+        let n = tones.count - 8                                 // without the closing flag
+        guard n >= HDLCDecoder.minimumBytes * 8, n <= maximumBits, margins.count == tones.count else {
+            return nil
+        }
+        // The least reliable tones, not the last one of the frame (its bit pair would
+        // reach into the flag); ties go to the earlier tone.
+        let weakest = Array((0..<(n - 1)).sorted { (margins[$0], $0) < (margins[$1], $1) }.prefix(candidates))
+        // Single and double inversions, cheapest (smallest summed margin) first.
+        var tries: [(cost: Float, order: Int, a: Int, b: Int?)] = []
+        for i in weakest.indices {
+            tries.append((cost: margins[weakest[i]], order: tries.count, a: weakest[i], b: nil))
+            for j in (i + 1)..<weakest.count {
+                tries.append((cost: margins[weakest[i]] + margins[weakest[j]], order: tries.count,
+                              a: weakest[i], b: weakest[j]))
+            }
+        }
+        tries.sort { ($0.cost, $0.order) < ($1.cost, $1.order) }
+
+        var raw = [Bool](repeating: false, count: n)            // NRZI: no change of tone = 1
+        var last = previous
+        for i in 0..<n {
+            raw[i] = tones[i] == last
+            last = tones[i]
+        }
+        for t in tries.prefix(maximumTries) {
+            for i in [t.a, t.b].compactMap({ $0 }) { raw[i].toggle(); raw[i + 1].toggle() }
+            let candidate = frame(fromRaw: raw)
+            for i in [t.a, t.b].compactMap({ $0 }) { raw[i].toggle(); raw[i + 1].toggle() }
+            if let candidate, isPlausible(candidate) { return candidate }
+        }
+        return nil
+    }
+
+    /// Unstuffs data bits (as received, between the flags) into a frame with a correct FCS.
+    static func frame(fromRaw raw: [Bool]) -> [UInt8]? {
+        var bits: [Bool] = []
+        bits.reserveCapacity(raw.count)
+        var ones = 0
+        for bit in raw {
+            if bit {
+                ones += 1
+                if ones > 5 { return nil }                      // a flag or an abort inside
+                bits.append(true)
+            } else {
+                if ones == 5 { ones = 0; continue }             // stuffed 0
+                ones = 0
+                bits.append(false)
+            }
+        }
+        guard bits.count % 8 == 0,
+              (HDLCDecoder.minimumBytes...HDLCDecoder.maximumBytes).contains(bits.count / 8) else { return nil }
+        var bytes = [UInt8](repeating: 0, count: bits.count / 8)
+        for (i, bit) in bits.enumerated() where bit {
+            bytes[i / 8] |= 1 << (i % 8)
+        }
+        return FrameCheck.verified(bytes)
+    }
+
+    /// Every address is letters, digits and spaces, there are 2 to 10 of them, and the frame
+    /// is UI with no layer 3, as every APRS frame is.
+    static func isPlausible(_ frame: [UInt8]) -> Bool {
+        var i = 0
+        for count in 1...10 {
+            guard i + 7 <= frame.count else { return false }
+            for byte in frame[i..<(i + 6)] {
+                let c = byte >> 1
+                let ok = (0x41...0x5A).contains(c) || (0x30...0x39).contains(c) || c == 0x20
+                if byte & 1 != 0 || !ok { return false }
+            }
+            let last = frame[i + 6] & 1 != 0
+            i += 7
+            if last {
+                return count >= 2 && i + 1 < frame.count && frame[i] == 0x03 && frame[i + 1] == 0xF0
+            }
+        }
+        return false
     }
 }

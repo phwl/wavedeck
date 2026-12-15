@@ -177,8 +177,9 @@ into Swift Playgrounds), so this script is what enforces the rules.
 tool (`packet-lab.c`: repair, bit-clock variants, frame-by-frame comparison with Dire Wolf),
 the scripts that run them on the WA8LMF TNC Test CD, and the results. `sh
 aprs-tests/scripts/run-tnc-test.sh <folder>` compares WaveDeck with Dire Wolf's `atest` if
-installed. On Track 2 at 16 kHz WaveDeck decodes 1005 frames against Dire Wolf's 980 (default)
-and 996 (`-P A+`); see `aprs-tests/README.md` and manual Section 5.6.4.
+installed. On Track 2 at 16 kHz WaveDeck decodes 1019 frames against Dire Wolf's 996 (`-P A+`)
+and 1014 (`-P A+ -F 1`, with its repair of single bits); see `aprs-tests/README.md` and manual
+Section 5.6.4.
 
 **Threading:** the transport runs on its own background queue. `RadioController`,
 `CommandQueue`, `RadioStore` and `ScopeModel` are `@MainActor`; `RadioController`
@@ -232,7 +233,7 @@ Paths are relative to `app/WaveDeck`.
 | `PacketReceiver.swift` | Audio in, AX.25 frames out: two receive chains, one band-passed, each with nine slicers (space-tone gain −3 to +9 dB) |
 | `BandPassFilter.swift` | 900 to 2500 Hz FIR filter for the second chain |
 | `AFSKDemodulator.swift` | Bell 202 tone correlators with twist correction; `BitClock` (PLL) |
-| `HDLC.swift` | Flags, bit stuffing, FCS (CRC-16/X-25); decoder (with busy-channel detection) and encoder |
+| `HDLC.swift` | Flags, bit stuffing, FCS (CRC-16/X-25); decoder (with busy-channel detection), encoder, and repair of frames with one or two wrong tones |
 | `AX25Frame.swift` | Addresses, control, PID, information; monitor text |
 | `AFSKModulator.swift` | Frame to AFSK audio for transmit (and test signals); TX delay flags |
 | `APRS.swift` | APRS decoding (plain, compressed and Mic-E positions, objects, items, messages, status) and encoding (positions, messages, acknowledgements) |

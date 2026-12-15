@@ -65,6 +65,54 @@ final class PacketTests: XCTestCase {
         XCTAssertEqual(out, [bytes])
     }
 
+    /// The tones a slicer would hold for a frame: after the opening flag, to the closing flag.
+    private func tones(for bytes: [UInt8], previous: Bool = true) -> [Bool] {
+        var tone = previous
+        return HDLCEncoder.bits(for: bytes, leadingFlags: 0, trailingFlags: 1).map { bit in
+            if !bit { tone.toggle() }                       // NRZI: a 0 is a change of tone
+            return tone
+        }
+    }
+
+    func testFrameRepairInvertsTheLeastReliableTones() {
+        let bytes = frame("!3351.20S/15112.40E>repair test").bytes
+        let good = tones(for: bytes)
+        for wrong in [[40], [40, 101], [57, 58]] {           // one tone, two tones, two adjacent
+            var t = good
+            var m = good.map { _ in Float(1) }
+            for (k, i) in wrong.enumerated() { t[i].toggle(); m[i] = 0.1 + 0.05 * Float(k) }
+            XCTAssertEqual(FrameRepair.repair(tones: t, margins: m, previous: true), bytes, "wrong tones \(wrong)")
+        }
+        // Three wrong tones are beyond it.
+        var t = good
+        var m = good.map { _ in Float(1) }
+        for i in [30, 70, 110] { t[i].toggle(); m[i] = 0.1 }
+        XCTAssertNil(FrameRepair.repair(tones: t, margins: m, previous: true))
+        // A wrong tone that is not among the least reliable is not found.
+        t = good
+        m = good.map { _ in Float(1) }
+        t[40].toggle()
+        for i in 60..<80 { m[i] = 0.1 }
+        XCTAssertNil(FrameRepair.repair(tones: t, margins: m, previous: true))
+    }
+
+    func testFrameRepairAcceptsOnlyAPRSFrames() {
+        XCTAssertTrue(FrameRepair.isPlausible(frame("!3351.20S/15112.40E>").bytes))
+        var connected = frame("text")
+        connected.control = 0x10                            // an I frame, not UI
+        XCTAssertFalse(FrameRepair.isPlausible(connected.bytes))
+        var lowercase = frame("text").bytes
+        lowercase[0] = UInt8(ascii: "a") << 1               // not a call sign character
+        XCTAssertFalse(FrameRepair.isPlausible(lowercase))
+        // Random tones are never turned into a frame.
+        var noise = Noise()
+        for _ in 0..<50 {
+            let t = (0..<400).map { _ in noise.next() > 0 }
+            let m = (0..<400).map { _ in abs(noise.next()) }
+            XCTAssertNil(FrameRepair.repair(tones: t, margins: m, previous: true))
+        }
+    }
+
     // MARK: Modem
 
     func testDecodeGeneratedAudioAtRadioRates() {

@@ -5,8 +5,8 @@
 Updates the notes of "APRS Decoder" (the duplicate rule), removes "APRS Decoder Evaluation" and
 "APRS Beacon on the Air",
 rebuilds "APRS Decoder Benchmark" with the results of 15 December 2026 for Tracks 1 to 4
-(aprs-tests/README.md), and lists aprs-tests on "Repository Organisation". Running it again
-gives the same deck.
+(aprs-tests/README.md), lists aprs-tests on "Repository Organisation", and updates the sizes on
+"Implementation in Swift" for the repair of frames. Running it again gives the same deck.
 """
 import copy, re, sys
 from pptx import Presentation
@@ -164,12 +164,14 @@ from pptx.chart.data import CategoryChartData
 from pptx.enum.chart import XL_CHART_TYPE, XL_LABEL_POSITION, XL_LEGEND_POSITION
 _, bm = find("APRS Decoder Benchmark")
 prepare_content(bm, "Software", "APRS Decoder Benchmark",
-                "WaveDeck matches or beats Dire Wolf A+ on Tracks 1 to 3, and trails by 2 or 3 on Track 4.")
+                "With repair, WaveDeck leads Dire Wolf on Track 2, ties on 3 and 4, and trails on Track 1 at 16 kHz.")
+GREY = RGBColor(0xA6, 0xA6, 0xA6)
 
 
-def bench_chart(x, w, title, cats, dw, wd, lo, hi, step, name, legend):
+def bench_chart(x, w, title, cats, series, lo, hi, step, name, legend):
     cd = CategoryChartData(); cd.categories = cats
-    cd.add_series("Dire Wolf, A+", dw); cd.add_series("WaveDeck", wd)
+    for label, values in series:
+        cd.add_series(label, values)
     gf = bm.shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED, Inches(x), Inches(1.32), Inches(w), Inches(2.75), cd)
     gf.name = name; ch = gf.chart
     ch.has_title = True; ch.chart_title.text_frame.text = title
@@ -179,11 +181,11 @@ def bench_chart(x, w, title, cats, dw, wd, lo, hi, step, name, legend):
     if legend:
         ch.legend.include_in_layout = False; ch.legend.position = XL_LEGEND_POSITION.BOTTOM
         ch.legend.font.size = Pt(10); ch.legend.font.name = "Arial"; ch.legend.font.color.rgb = GREY_TXT
-    plot = ch.plots[0]; plot.gap_width = 70; plot.overlap = -5; plot.has_data_labels = True
+    plot = ch.plots[0]; plot.gap_width = 60; plot.overlap = -5; plot.has_data_labels = True
     dl = plot.data_labels; dl.position = XL_LABEL_POSITION.OUTSIDE_END; dl.number_format = "0"
     dl.number_format_is_linked = False
-    dl.font.size = Pt(8.5); dl.font.name = "Arial"; dl.font.color.rgb = GREY_TXT
-    for ser, colour in zip(plot.series, (NAVY, OCHRE)):
+    dl.font.size = Pt(7.5); dl.font.name = "Arial"; dl.font.color.rgb = GREY_TXT
+    for ser, colour in zip(plot.series, (GREY, NAVY, OCHRE)):
         ser.format.fill.solid(); ser.format.fill.fore_color.rgb = colour
     cat = ch.category_axis; cat.tick_labels.font.size = Pt(9.5); cat.tick_labels.font.name = "Arial"
     cat.format.line.color.rgb = RGBColor(0xBF, 0xBF, 0xBF); cat.has_major_gridlines = False
@@ -195,35 +197,44 @@ def bench_chart(x, w, title, cats, dw, wd, lo, hi, step, name, legend):
 
 bench_chart(0.55, 5.35, "Tracks 1 and 2, Los Angeles traffic",
             ["Track 1\n16 kHz", "Track 1\n8 kHz", "Track 2\n16 kHz", "Track 2\n8 kHz"],
-            (1015, 1008, 996, 986), (1014, 1011, 1005, 1005), 960, 1025, 20, "Benchmark chart", True)
+            [("Dire Wolf A+", (1015, 1008, 996, 986)), ("Dire Wolf A+, 1-bit repair", (1032, 1024, 1014, 1004)),
+             ("WaveDeck", (1024, 1026, 1019, 1015))], 960, 1045, 20, "Benchmark chart", True)
 bench_chart(6.05, 3.4, "Tracks 3 and 4",
             ["Track 3\n16 kHz", "Track 3\n8 kHz", "Track 4\n16 kHz", "Track 4\n8 kHz"],
-            (100, 100, 108, 105), (100, 100, 105, 103), 90, 112, 5, "Benchmark chart, Tracks 3 and 4", False)
+            [("Dire Wolf A+", (100, 100, 108, 105)), ("Dire Wolf A+, 1-bit repair", (100, 100, 111, 110)),
+             ("WaveDeck", (100, 100, 110, 110))], 90, 115, 5, "Benchmark chart, Tracks 3 and 4", False)
 textbox(bm, 6.1, 4.05, 3.35, 0.2, "Axes start at 960 and 90 frames.",
         size=8.5, color=GREY_TXT, name="Axis note")
-CALLOUTS = [("+20", "frames per track on Tracks 1 and 2 restored by the new rule for duplicates"),
-            ("+9, +19", "frames ahead of Dire Wolf A+ on the de-emphasised Track 2, at 16 and 8 kHz"),
-            ("0 to 3", "frames lost by WaveDeck from 16 to 8 kHz, against 3 to 10 for Dire Wolf A+")]
+CALLOUTS = [("+20", "frames per track restored by the new rule for duplicates"),
+            ("+10 to +14", "frames per file on Tracks 1 and 2 from repairing one or two tones"),
+            ("202 / 207", "repaired frames confirmed by Dire Wolf, another copy or a checksum")]
 for i, (big, small) in enumerate(CALLOUTS):
     x = 0.55 + i * 3.0
     card(bm, x, 4.3, 2.9, 0.7, f"Callout card {i + 1}")
-    textbox(bm, x + 0.1, 4.34, 1.0, 0.62, big, size=18, bold=True, color=OCHRE, name=f"Callout figure {i + 1}")
-    textbox(bm, x + 1.1, 4.34, 1.72, 0.62, small, size=9, color=GREY_TXT, name=f"Callout text {i + 1}")
-set_notes(bm, "The receiver was compared with Dire Wolf 1.8.2, with its demodulator A+, the best of those it offers for "
-    "1200 baud, on the TNC Test CD of WA8LMF, the usual benchmark for software TNCs. Track 1 holds 26 minutes of APRS "
-    "traffic at rush hour in Los Angeles, taken from the discriminator of the receiver, and Track 2 the same audio with "
-    "the de-emphasis of a receiver's speaker output. Track 3 holds one packet repeated 100 times, which both decoders "
-    "decoded in full, and Track 4 a mobile station beaconing as it drove 8 to 10 miles from the receiver. Each track "
-    "was converted to the two rates at which the IC-705 delivers audio, and WaveDeck was run as a copy of its receiver "
-    "in C that follows the Swift code step by step. WaveDeck decoded 1014 frames from Track 1 at 16 kHz against 1015 "
-    "for A+, and 1005 from Track 2 against 996, and at 8 kHz it was ahead on both tracks. About 20 frames on each of "
-    "these tracks had been lost earlier by the rule that merged equal frames within 2 s. Seventeen of them were "
-    "relayed by the digipeater W6SCE-10, which sends each frame twice in succession, and Dire Wolf counts both copies. "
-    "The rule now merges only copies that end within half a frame of each other. Track 4, with its flutter and loss of "
-    "quieting, is the only track on which A+ remains ahead, by three frames at 16 kHz and two at 8 kHz. The frames "
-    "missed there have one or two wrong tones, the kind that the repair of tones, an experiment not yet in the app, "
-    "recovers. The reduction from 16 to 8 kHz cost WaveDeck at most three frames and A+ between three and ten. The "
-    "programs, scripts and results are kept in the folder aprs-tests of the repository.")
+    textbox(bm, x + 0.1, 4.34, 1.25, 0.62, big, size=16, bold=True, color=OCHRE, name=f"Callout figure {i + 1}")
+    textbox(bm, x + 1.35, 4.34, 1.47, 0.62, small, size=8.5, color=GREY_TXT, name=f"Callout text {i + 1}")
+src = textbox(bm, 0.55, 5.05, 6.0, 0.24, "Source: WA8LMF TNC Test CD, ", size=9, color=GREY_TXT, name="Source")
+link = src.text_frame.paragraphs[0].add_run(); link.text = "wa8lmf.net/TNCtest"
+link.font.size = Pt(9); link.font.name = "Arial"; link.font.color.rgb = OCHRE
+link.hyperlink.address = "http://wa8lmf.net/TNCtest/"
+set_notes(bm, "The receiver was compared with Dire Wolf 1.8.2 on the TNC Test CD of WA8LMF, the usual benchmark for "
+    "software TNCs, with its demodulator A+, the best of those it offers for 1200 baud, both without and with its "
+    "repair of single-bit errors. Track 1 holds 26 minutes of APRS traffic at rush hour in Los Angeles, taken from "
+    "the discriminator of the receiver, and Track 2 the same audio with the de-emphasis of a receiver's speaker "
+    "output. Track 3 holds one packet repeated 100 times, which every decoder decoded in full, and Track 4 a mobile "
+    "station beaconing as it drove 8 to 10 miles from the receiver. Each track was converted to the two rates at "
+    "which the IC-705 delivers audio, and WaveDeck was run as a copy of its receiver in C that follows the Swift code "
+    "step by step. When a frame that followed a preamble fails its check, WaveDeck now inverts one or two of its least "
+    "reliable tone decisions, 78 attempts at most, and keeps the result if the check passes, the addresses are call "
+    "signs and the frame is an APRS frame. That added 10 to 14 frames per file on Tracks 1 and 2 and 5 to 7 on Track "
+    "4. WaveDeck is then ahead of Dire Wolf with repair by 5 and 11 frames on Track 2, by 2 frames on Track 1 at 8 kHz, "
+    "level on Tracks 3 and 4 within one frame, and 8 frames behind on Track 1 at 16 kHz. Of 207 frames repaired on the "
+    "six files, 202 were confirmed, by Dire Wolf, by the same text decoded elsewhere or by an NMEA checksum, four of "
+    "the other five are one frame repaired to the same bytes from four versions of the audio, and no frame was "
+    "produced from 30 minutes of noise. About 20 frames on each of Tracks 1 and 2 had been lost earlier by the rule "
+    "that merged equal frames within 2 s, 17 of them relayed by the digipeater W6SCE-10, which sends each frame twice; "
+    "the rule now merges only copies that end within half a frame of each other. The programs, scripts and results "
+    "are kept in the folder aprs-tests of the repository, and the CD can be downloaded from wa8lmf.net/TNCtest.")
 
 # ---- Repository Organisation: the aprs-tests folder ------------------------------------------
 _, repo = find("Repository Organisation")
@@ -242,6 +253,29 @@ if "aprs-tests" not in notes:
     notes += (" The folder aprs-tests holds the programs and scripts with which the APRS decoder was compared with Dire "
               "Wolf, among them a copy of the receiver in C, together with their results.")
     set_notes(repo, notes)
+
+# ---- Implementation in Swift: sizes after repair was added (packet layer 769 lines of code; 82 tests)
+_, im = find("Implementation in Swift")
+for sh in im.shapes:
+    if sh.name == "Stat 1 value": set_text(sh, "7,300")
+    if sh.name == "Stat 3 value": set_text(sh, "82")
+    if sh.name == "Code per layer":
+        old = sh.chart.plots[0]
+        labels = [str(c) for c in old.categories]
+        vals = list(old.series[0].values); vals[labels.index("Packet (TNC)")] = 769
+        cd = CategoryChartData(); cd.categories = labels
+        cd.add_series(old.series[0].name, vals); sh.chart.replace_data(cd)
+para = im.notes_slide.notes_text_frame.paragraphs[0]
+notes = para.text
+for a, b in (("about 9,350 lines", "about 9,500 lines"), ("about 7,200 are code", "about 7,300 are code"),
+             ("Eighty unit tests", "Eighty-two unit tests")):
+    notes = notes.replace(a, b)
+set_notes(im, notes)
+for sh in repo.shapes:
+    if sh.name == "Folder group 2 text":
+        for p_ in sh.text_frame.paragraphs:
+            for r in p_.runs:
+                r.text = r.text.replace("80 unit tests", "82 unit tests")
 
 # Shapes added with python-pptx carry a theme style that adds a shadow; the template uses none.
 for sl in prs.slides:
