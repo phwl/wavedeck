@@ -127,6 +127,7 @@ app/                 the application
   Info.plist           permission texts
   scripts/             layer and bracket checks
 doc/                 manual, overview deck, figures and their source
+aprs-tests/          APRS decoder tests: C copy of the receiver, experiments, results
 LICENSE              MIT License for WaveDeck
 LICENSES/            third-party licence texts
 README.md
@@ -170,6 +171,14 @@ any Swift file without needing Xcode.
 **Check the boundaries:** `sh app/scripts/check-layers.sh` reports any file that reaches
 past the layer below it. The layers share one build target (so the code still drops
 into Swift Playgrounds), so this script is what enforces the rules.
+
+**APRS decoder tests:** `aprs-tests` holds a C copy of the APRS receiver
+(`aprs-tests/c/packet-bench.c`) that decodes a 26-minute recording in seconds, an experiment
+tool (`packet-lab.c`: repair, bit-clock variants, frame-by-frame comparison with Dire Wolf),
+the scripts that run them on the WA8LMF TNC Test CD, and the results. `sh
+aprs-tests/scripts/run-tnc-test.sh <folder>` compares WaveDeck with Dire Wolf's `atest` if
+installed. On Track 2 at 16 kHz WaveDeck decodes 1005 frames against Dire Wolf's 980 (default)
+and 996 (`-P A+`); see `aprs-tests/README.md` and manual Section 5.6.4.
 
 **Threading:** the transport runs on its own background queue. `RadioController`,
 `CommandQueue`, `RadioStore` and `ScopeModel` are `@MainActor`; `RadioController`

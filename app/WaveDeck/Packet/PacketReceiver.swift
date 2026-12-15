@@ -13,12 +13,16 @@
 // differs from station to station, and one of the gains usually suits it. This is the
 // multiple-slicer method that Dire Wolf uses [WB2OSZ, "A Better APRS Packet Demodulator"].
 // A weak telemetry packet recorded from the IC-705, with the space tone 5 dB down, decodes
-// only at +1.5 to +4.5 dB. A frame decoded by more than one slicer is reported once.
+// only at +1.5 to +4.5 dB. A frame decoded by more than one slicer is reported once,
+// and a frame sent twice is reported twice.
 //
 // Busy detection (DCD) uses only the 0 dB slicers, so extra slicers do not make the
 // channel look busy more often.
 //
 // Not thread-safe: feed it from one thread (the GUI feeds it on the main thread).
+//
+// A C copy for benchmarks on long recordings is aprs-tests/c/packet-bench.c; change it to
+// match when this receiver changes.
 
 import Foundation
 
@@ -56,11 +60,16 @@ struct PacketReceiver {
         return frames
     }
 
-    /// False for a frame already reported by another slicer in the last 2 s.
+    /// False for a frame already reported by another slicer: the same bytes ending within half
+    /// the frame's own duration. Slicers that decode one transmission finish within a few bits of
+    /// each other, while a frame sent again (stations often send a frame twice back to back) ends
+    /// at least one frame later and is reported again, as Dire Wolf does. A 2 s window merged those
+    /// copies and cost about 20 frames per WA8LMF track. Suppressing repeats is the APRS layer's job.
     private mutating func isNew(_ bytes: [UInt8]) -> Bool {
         let window = Int(sampleRate * 2)
+        let same = Int(0.5 * Double(bytes.count + 2) * 8 / AFSKDemodulator.baud * sampleRate)
         recent.removeAll { sampleCount - $0.sample > window }
-        if recent.contains(where: { $0.bytes == bytes }) { return false }
+        if recent.contains(where: { $0.bytes == bytes && sampleCount - $0.sample <= same }) { return false }
         recent.append((bytes: bytes, sample: sampleCount))
         return true
     }

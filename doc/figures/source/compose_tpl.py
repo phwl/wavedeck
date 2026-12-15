@@ -1,4 +1,6 @@
-"""Fill the template-derived base deck: title, section breaks, figure slides, interface tour, notes."""
+"""Fill the template-derived base deck: title, section breaks, figure slides, interface tour, notes.
+
+Then run aprs_slides.py on the result, which adds and updates the APRS decoder slides."""
 import re
 import copy, json, sys
 from pptx import Presentation
@@ -395,7 +397,7 @@ GROUPS = [
     ("1A", "Settings", "Band stacking, filter width, menu items (1A 05), DATA mode (1A 06)", True),
     ("1C 17 28", "Transmit", "PTT, antenna tuner, TX frequency, CW and voice messages", True),
     ("27", "Scope (16)", "Waveform data, mode, span, edges, reference, speed", True),
-    ("18 19 13", "Radio", "Power on/off, transceiver ID, speech announcement", False),
+    ("19 18 13", "Radio", "Transceiver ID read at login, power on/off, speech", True),
     ("FB FA", "Replies", "Acknowledgement (OK) or refusal (NG) of a set command", True),
 ]
 cs = slides[10]
@@ -433,8 +435,11 @@ set_notes(cs, "CI-V commands are identified by their first byte, and many groups
     "with the waveform data. The group 1A is the most varied, since it gives access to memory contents, band stacking "
     "registers and filter widths, and its subcommand 05 reaches almost every item of the set mode menu by number, which "
     "is how the MOD input is set to WLAN. Commands 00 and 01 are sent by the radio without a request whenever the dial or "
-    "mode changes, and FB and FA are the replies that confirm or refuse a setting. Further commands for D-STAR and GPS data "
-    "are documented in the reference guide but are omitted here.")
+    "mode changes, and FB and FA are the replies that confirm or refuse a setting. The command 19 00 returns the transceiver "
+    "ID, which identifies the model whatever name the owner has given the radio, and it is read at login to choose the "
+    "profile. The profile for the IC-9700 also uses 07 D0 and 07 D2 to select and read the main band and 16 5A to read "
+    "satellite mode, which the IC-705 does not have. Further commands for D-STAR and GPS data are documented in the "
+    "reference guide but are omitted here.")
 
 # ---- Implementation in Swift (slide 14): figures, chart of code per layer, frameworks
 from pptx.chart.data import CategoryChartData
@@ -910,9 +915,124 @@ set_notes(dc, "The receiving half of the TNC is shown in more detail. Audio arri
     "minus 3 to plus 9 dB, so that any remaining twist is matched by one of them. This is the multiple-slicer method "
     "published by John Langner, WB2OSZ, for Dire Wolf, reimplemented here without its code. Each slicer has its own bit "
     "clock, a digital phase-locked loop, and its own NRZI and HDLC decoder with a check of the frame check sequence. A "
-    "frame found by several slicers within 2 s is reported once. Only the 0 dB slicers are used to judge whether the "
+    "frame found by several slicers is reported once, if the copies end within half the length of the frame. Only the 0 dB slicers are used to judge whether the "
     "channel is busy, so that the extra slicers do not delay transmission. Because the tones are measured once per path, "
     "the eighteen slicers add little work.")
+
+# ---- Twist, correlators and slicers (extra slide, moved after the APRS decoder)
+tw = slides[33]
+prepare_content(tw, "Software", "Twist, Correlators and Slicers",
+                "Twist, an unequal level of the two tones, is absorbed by normalisation and by slicers.")
+TW_NAVY = RGBColor(0x1A, 0x34, 0x5E); TW_TEAL = RGBColor(0x3E, 0x8E, 0x7E); TW_DARK = RGBColor(0x59, 0x59, 0x59)
+
+
+def tw_line(x0, y0, x1, y1, name, color=GREY, width=1.25, arrow=False, dash=False):
+    ln = tw.shapes.add_connector(1, Inches(x0), Inches(y0), Inches(x1), Inches(y1))
+    ln.name = name; ln.line.color.rgb = color; ln.line.width = Pt(width)
+    if dash: ln.line.dash_style = 4                     # dash
+    if arrow: ln.line._get_or_add_ln().append(copy.deepcopy(ARROW_END))
+    return ln
+
+
+def tw_caption(x, y, w, h, text, name, size=10, color=GREY_TXT, align=PP_ALIGN.LEFT, top=True):
+    tb = textbox(tw, x, y, w, h, text, size=size, color=color, align=align, name=name)
+    if top: tb.text_frame.vertical_anchor = MSO_ANCHOR.TOP
+    return tb
+
+
+heads = ["Twist", "Tone correlators", "Slicers"]
+captions = [
+    "The emphasis applied by the transmitter and by the receiver seldom matches, so that one tone arrives weaker "
+    "than the other.",
+    "Each tone is measured by correlation over 1.125 ms, about one bit, and divided by its own decaying peak, which "
+    "removes most of the twist.",
+    "Nine slicers weight the space tone by gains from −3 to +9 dB, so that any remaining twist is matched. Each "
+    "has its own bit clock and HDLC decoder."]
+CW, CY, CH = 2.87, 1.35, 2.55
+for i in range(3):
+    cx = 0.55 + i * 3.03
+    card(tw, cx, CY, CW, CH, f"Stage card {i + 1}")
+    marker(tw, cx + 0.3, CY + 0.28, 0.3, i + 1, f"Stage number {i + 1}")
+    textbox(tw, cx + 0.52, CY + 0.1, 2.3, 0.36, heads[i], size=13, bold=True, name=f"Stage heading {i + 1}")
+    tw_caption(cx + 0.1, CY + 1.72, CW - 0.2, 0.8, captions[i], f"Stage caption {i + 1}")
+
+# 1 Twist: the two tone levels, 5 dB apart
+cx = 0.55; yb = CY + 1.42; hm = 0.8; hs = hm * 10 ** (-5 / 20)
+tw_line(cx + 0.35, yb, cx + 2.52, yb, "Twist baseline", color=GREY, width=1)
+for name, x, h, fill in (("Mark bar", cx + 0.55, hm, TW_NAVY), ("Space bar", cx + 1.75, hs, OCHRE)):
+    b = tw.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(x), Inches(yb - h), Inches(0.55), Inches(h))
+    b.name = name; b.fill.solid(); b.fill.fore_color.rgb = fill; b.line.fill.background(); b.shadow.inherit = False
+tw_line(cx + 1.12, yb - hm, cx + 2.4, yb - hm, "Mark level", color=TW_NAVY, width=1, dash=True)
+textbox(tw, cx + 1.6, yb - hm + 0.03, 0.85, 0.3, "−5 dB", size=10, bold=True, color=OCHRE, align=PP_ALIGN.CENTER,
+        name="Twist amount")
+for name, x, text in (("Mark label", cx + 0.32, "1200 Hz mark"), ("Space label", cx + 1.52, "2200 Hz space")):
+    textbox(tw, x, yb + 0.01, 1.0, 0.24, text, size=9, color=GREY_TXT, align=PP_ALIGN.CENTER, name=name)
+
+# 2 Correlators: a burst of 1200 then 2200 Hz, measured against each tone, then normalised
+cx = 3.58; x0, x1, yc, amp = cx + 0.15, cx + 1.05, CY + 0.98, 0.2
+import math as _m
+pts, ph, n = [], 0.0, 90
+for k in range(n + 1):
+    f = 2.4 if k < n * 0.42 else 4.4                   # cycles across the width: 1200, then 2200 Hz
+    ph += 2 * _m.pi * f / n
+    pts.append((Inches(x0 + (x1 - x0) * k / n), Inches(yc - amp * _m.sin(ph))))
+fb = tw.shapes.build_freeform(pts[0][0], pts[0][1])
+fb.add_line_segments(pts[1:], close=False)
+wave = fb.convert_to_shape(); wave.name = "Audio waveform"
+wave.fill.background(); wave.line.color.rgb = TW_DARK; wave.line.width = Pt(1.5); wave.shadow.inherit = False
+tw_line(x0, yc + 0.32, x1, yc + 0.32, "Window bracket", color=GREY, width=1)
+for xx in (x0, x1):
+    tw_line(xx, yc + 0.26, xx, yc + 0.38, "Window tick", color=GREY, width=1)
+textbox(tw, x0 - 0.05, yc + 0.37, x1 - x0 + 0.1, 0.24, "1.125 ms", size=9, color=GREY_TXT, align=PP_ALIGN.CENTER,
+        name="Window length")
+for name, y, text, fill in (("Mark correlator", CY + 0.6, "× 1200 Hz", TW_NAVY),
+                            ("Space correlator", CY + 1.06, "× 2200 Hz", OCHRE)):
+    chip(tw, cx + 1.25, y, 0.74, 0.3, text, fill, WHITE, size=9, name=name)
+    tw_line(x1 + 0.03, yc, cx + 1.23, y + 0.15, name + " input", arrow=True)
+    tw_line(cx + 2.0, y + 0.15, cx + 2.09, y + 0.15, name + " output", arrow=True)
+chip(tw, cx + 2.11, CY + 0.6, 0.64, 0.76, "÷ own\npeak", TW_TEAL, WHITE, size=9, name="Normalisation")
+
+# 3 Slicers: the decision, and the chain behind each slicer
+cx = 6.61
+chip(tw, cx + 0.15, CY + 0.58, CW - 0.3, 0.36, "mark − g × space > 0  →  1", WHITE, DARK, size=10.5,
+     name="Slicer decision")
+lx = cx + 0.12
+for j, (text, w, fill) in enumerate((("gain g", 0.62, TW_TEAL), ("bit clock", 0.72, TW_DARK), ("HDLC, FCS", 0.84, TW_DARK))):
+    chip(tw, lx, CY + 1.06, w, 0.32, text, fill, WHITE, size=9, name=f"Slicer chain {j + 1}")
+    if j < 2:
+        tw_line(lx + w + 0.01, CY + 1.22, lx + w + 0.13, CY + 1.22, f"Slicer chain arrow {j + 1}", arrow=True)
+    lx += w + 0.15
+textbox(tw, cx + 0.1, CY + 1.4, CW - 0.2, 0.24, "nine of these on each of two paths", size=9, color=GREY_TXT,
+        align=PP_ALIGN.CENTER, name="Slicer count")
+
+# Example: which slicers decoded the twisted telemetry packet of 17:47
+card(tw, 0.55, 4.05, 8.93, 0.95, "Example card")
+lines_box(tw, 0.68, 4.12, 2.35, 0.8, [("Example, 17:47 recording", 10.5, True, DARK, None),
+                                     ("VK2RHR-1 telemetry, with the 2200 Hz tone 5 dB weaker", 9.5, False, GREY_TXT, None)],
+          "Example label")
+gains = ["−3", "−1.5", "0", "+1.5", "+3", "+4.5", "+6", "+7.5", "+9"]
+for j, g in enumerate(gains):
+    ok = g in ("+1.5", "+3")
+    chip(tw, 3.12 + j * 0.7, 4.14, 0.62, 0.38, g + " dB", TW_TEAL if ok else WHITE, WHITE if ok else GREY,
+         size=9, bold=ok, name=f"Slicer {g} dB")
+tw_caption(3.1, 4.56, 6.26, 0.4, "Space gain of each slicer. The frame was decoded only by the +1.5 and +3 dB slicers, "
+           "whereas the 0 dB slicer of a single-slicer decoder failed.", "Example caption", size=9.5, top=False)
+set_notes(tw, "The slide explains the three ideas behind the decoder of the previous slide. An APRS signal carries its "
+    "bits as two audio tones, 1200 Hz for mark and 2200 Hz for space, and an FM transmitter normally emphasises the higher "
+    "tone while the receiver removes that emphasis again. The two steps seldom match exactly, and a handheld or a "
+    "digipeater may omit one of them, so that the tones arrive at different levels. This difference is called twist, and "
+    "a decoder that simply compares the two tones misreads many bits when it is large. The tones are measured by "
+    "correlation, in which the audio is multiplied by a 1200 Hz and a 2200 Hz reference over a window of 1.125 ms, "
+    "slightly longer than one bit of 0.833 ms, and the strength of each tone over that window is obtained. Each strength "
+    "is then divided by its own peak, which decays slowly, so that both tones are brought to a similar scale and most of "
+    "the twist is removed. The remainder is handled by nine slicers, which compare the mark strength with the space "
+    "strength multiplied by a gain between minus 3 and plus 9 dB. The range extends further on the positive side because "
+    "a weak space tone is the more common case. Each slicer drives its own bit clock and its own HDLC decoder, and a frame "
+    "is accepted from whichever slicer first yields a valid frame check sequence. The example comes from the telemetry "
+    "frame recorded at 17:47, whose 2200 Hz tone was about 5 dB weaker than its 1200 Hz tone. After normalisation only "
+    "the slicers at plus 1.5 and plus 3 dB decoded it, and the 0 dB slicer, which corresponds to a decoder with a single "
+    "slicer, did not. The results are taken from the Python model of the Swift receiver, run on both paths.")
+
 
 # ---- Decoder evaluation (extra slide, moved after the APRS decoder)
 ev = slides[30]
@@ -969,10 +1089,65 @@ set_notes(ev, "The decoder was compared with Dire Wolf, the software TNC written
     "stood only a few decibels above the noise, against about 6 to 7 dB in the packets that were decoded. A strong "
     "packet from a nearby handheld, recorded later, was decoded by both without difficulty, so the failures are "
     "attributed to weak signals rather than to the receivers. Six "
-    "recordings are too few to rank the two decoders, and a longer recording is planned for that purpose. The WaveDeck "
+    "recordings are too few to rank the two decoders, and the longer comparison of the next slide serves that purpose. The WaveDeck "
     "figures were obtained with a Python model that follows the Swift receiver step by step, and the three recordings "
     "kept among the unit tests check the Swift code itself. Dire Wolf is distributed under the GNU General Public "
     "License and was only run for comparison, none of its code being used in WaveDeck.")
+
+# ---- Decoder benchmark on the WA8LMF TNC Test CD (extra slide, moved after the evaluation)
+bm = slides[34]
+prepare_content(bm, "Software", "APRS Decoder Benchmark",
+                "Tracks 1 and 2 of the WA8LMF TNC Test CD were decoded at the two sampling rates of the IC-705.")
+bcd = CategoryChartData()
+bcd.categories = ["Track 1, 16 kHz", "Track 1, 8 kHz", "Track 2, 16 kHz", "Track 2, 8 kHz"]
+bcd.add_series("Dire Wolf, default", (1002, 978, 980, 923))
+bcd.add_series("Dire Wolf, A+", (1015, 1008, 996, 986))
+bcd.add_series("WaveDeck", (994, 991, 985, 985))
+gf = bm.shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED, Inches(0.55), Inches(1.32), Inches(5.95), Inches(3.3), bcd)
+gf.name = "Benchmark chart"
+ch = gf.chart
+ch.has_title = True
+ch.chart_title.text_frame.text = "Frames decoded"
+tr = ch.chart_title.text_frame.paragraphs[0].runs[0]
+tr.font.size = Pt(11); tr.font.bold = True; tr.font.name = "Arial"; tr.font.color.rgb = RGBColor(0x40, 0x40, 0x40)
+ch.has_legend = True; ch.legend.include_in_layout = False
+from pptx.enum.chart import XL_LEGEND_POSITION
+ch.legend.position = XL_LEGEND_POSITION.BOTTOM
+ch.legend.font.size = Pt(10); ch.legend.font.name = "Arial"; ch.legend.font.color.rgb = RGBColor(0x40, 0x40, 0x40)
+plot = ch.plots[0]; plot.gap_width = 70; plot.overlap = -5; plot.has_data_labels = True
+dl = plot.data_labels; dl.position = XL_LABEL_POSITION.OUTSIDE_END; dl.number_format = "0"; dl.number_format_is_linked = False
+dl.font.size = Pt(8.5); dl.font.name = "Arial"; dl.font.color.rgb = RGBColor(0x40, 0x40, 0x40)
+for ser, colour in zip(plot.series, (RGBColor(0xA6, 0xA6, 0xA6), RGBColor(0x1A, 0x34, 0x5E), OCHRE)):
+    ser.format.fill.solid(); ser.format.fill.fore_color.rgb = colour
+cat = ch.category_axis; cat.tick_labels.font.size = Pt(10); cat.tick_labels.font.name = "Arial"
+cat.format.line.color.rgb = RGBColor(0xBF, 0xBF, 0xBF); cat.has_major_gridlines = False
+val = ch.value_axis; val.minimum_scale = 900; val.maximum_scale = 1030; val.major_unit = 25
+val.has_major_gridlines = True; val.major_gridlines.format.line.color.rgb = RGBColor(0xE3, 0xE3, 0xE3)
+val.tick_labels.font.size = Pt(9); val.tick_labels.font.name = "Arial"
+val.tick_labels.font.color.rgb = RGBColor(0x59, 0x59, 0x59); val.format.line.fill.background()
+textbox(bm, 0.6, 4.62, 5.9, 0.3, "The axis starts at 900 frames, so that the differences can be seen.", size=9,
+        color=GREY_TXT, name="Axis note")
+callouts = [("+48", "frames added on Track 2 at 16 kHz by the slicers and the band-pass path, from 937 to 985"),
+            ("0", "frames lost by WaveDeck on Track 2 from 16 to 8 kHz, against 57 for the default demodulator of Dire Wolf"),
+            ("12 of 16", "frames missed on Track 2 came through one digipeater, W6SCE-10, for a reason not yet found")]
+for i, (big, small) in enumerate(callouts):
+    y = 1.32 + i * 1.12
+    card(bm, 6.75, y, 2.69, 1.0, f"Callout card {i + 1}")
+    textbox(bm, 6.88, y + 0.06, 2.45, 0.42, big, size=22, bold=True, color=OCHRE, name=f"Callout figure {i + 1}")
+    textbox(bm, 6.88, y + 0.46, 2.45, 0.5, small, size=9.5, color=GREY_TXT, name=f"Callout text {i + 1}")
+set_notes(bm, "A longer comparison was made with the TNC Test CD of WA8LMF, which is the usual benchmark for software "
+    "TNCs. Its first two tracks hold the same 26 minutes of APRS traffic, recorded once with a flat audio response and "
+    "once with the de-emphasis of a typical FM receiver, which resembles the audio of the IC-705 more closely. Each track "
+    "was converted to the two rates at which the IC-705 delivers audio. Dire Wolf was run with its default demodulator "
+    "and with A+, the best of its demodulators for 1200 baud, and WaveDeck with a copy of its receiver in C that follows "
+    "the Swift code step by step and decodes a track in a few seconds. On the de-emphasised track at 16 kHz WaveDeck "
+    "decoded 985 frames, more than the 980 of Dire Wolf with its default demodulator and 11 fewer than with A+. Sixteen "
+    "frames were decoded by Dire Wolf alone and fourteen by WaveDeck alone, and twelve of the sixteen had been relayed "
+    "by the digipeater W6SCE-10, of whose 188 frames about 94 per cent were decoded by WaveDeck. At 8 kHz WaveDeck lost "
+    "no frames on that track and three on the flat one, whereas the default demodulator of Dire Wolf lost 57 and 24. "
+    "A receiver with a single slicer and no band-pass filter decoded 937 frames from the de-emphasised track, so that the "
+    "slicers and the filtered path add 48. Constants tuned to the flat track lost frames on the other, and none were "
+    "changed. The copy in C and a script that repeats the comparison are kept in the folder aprs-tests.")
 
 # ---- APRS beacon on the air (extra slide, moved after the decoder evaluation)
 bc = slides[31]
@@ -1134,6 +1309,8 @@ move_slide(28, 21)  # APRS decoder after packet radio
 move_slide(29, 22)  # decoder evaluation after the APRS decoder
 move_slide(30, 23)  # APRS beacon on the air after the evaluation
 move_slide(31, 21)  # packet window screenshot after packet radio
+move_slide(32, 23)  # twist, correlators and slicers after the APRS decoder
+move_slide(33, 25)  # decoder benchmark after the decoder evaluation
 
 prs.save(OUT)
 print("saved", OUT)

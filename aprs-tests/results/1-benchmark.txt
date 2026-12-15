@@ -1,0 +1,15 @@
+1. Frames decoded (WaveDeck: the app's receiver; 2 s rule: the former duplicate rule;
+   repair F: up to F tone flips, an experiment not in the app)
+File      WaveDeck 2 s rule  repair 2  repair 3  Dire Wolf     DW A+ DW A+ -F 1
+t1-cd         1011      991      1024      1027       1005      1015       1031
+t1-16k        1014      994      1024      1026       1002      1015       1032
+t1-8k         1011      991      1026      1028        978      1008       1024
+t2-cd         1006      986      1021      1024        983      1002       1017
+t2-16k        1005      985      1019      1023        980       996       1014
+t2-8k         1005      985      1015      1017        923       986       1004
+t3-cd          100      100       100       100        100       100        100
+t3-16k         100      100       100       100        100       100        100
+t3-8k          100      100       100       100        100       100        100
+t4-cd          105      105       110       110        102       107        111
+t4-16k         105      105       110       110         99       108        111
+t4-8k          103      103       110       110         98       105        110
